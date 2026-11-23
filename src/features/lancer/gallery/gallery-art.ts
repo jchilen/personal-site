@@ -76,7 +76,7 @@ export const GALLERY: Art[] = [
     {
         slug: 'lafayette',
         title: 'Lafayette',
-        alt: 'Lafayette frame art, a battlefield commandder with a 3d digital map projecting from its hand.',
+        alt: 'Lafayette frame art, a battlefield commander with a 3d digital map projecting from its hand.',
         artist: ARTISTS.frames,
     },
     {

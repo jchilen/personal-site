@@ -55,7 +55,7 @@ export function GalleryPage() {
         <ToolLayout
             eyebrow="Lancer"
             title="Frontier Foundry Gallery"
-            intro="Art from Frontier Foundry, my supplement's in-universe  manufacturer."
+            intro="Art from Frontier Foundry, my supplement's in-universe manufacturer."
         >
             <section
                 aria-labelledby="featured-title"
