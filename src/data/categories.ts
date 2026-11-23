@@ -9,6 +9,7 @@ import {
     IconTargetArrow,
     IconPuzzle,
     IconBooks,
+    IconPhoto,
 } from '@tabler/icons-react'
 import {
     ChartLineUpIcon,
@@ -94,6 +95,14 @@ export const categories: Category[] = [
                     'Which Lancer frames can take the most punishment.',
                 href: '/lancer/survivability',
                 icon: IconHeartPlus,
+            },
+            {
+                title: 'Frontier Foundry Gallery',
+                description:
+                    'Art from my Lancer project, Frontiers of the Infinite.',
+                href: '/lancer/gallery',
+                icon: IconPhoto,
+                actionLabel: 'View gallery',
             },
             {
                 title: 'Foundry Modules, Content, & More',

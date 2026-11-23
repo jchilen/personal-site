@@ -14,6 +14,7 @@ import { AdminPage } from '@/features/tools/polls/admin-page'
 import { ResultsPage } from '@/features/tools/polls/results-page'
 import { ChanceToHitPage } from '@/features/lancer/chance-to-hit/chance-to-hit-page'
 import { SurvivabilityPage } from '@/features/lancer/survivability/survivability-page'
+import { GalleryPage } from '@/features/lancer/gallery/gallery-page'
 
 function App() {
     const { pathname } = useLocation()
@@ -70,6 +71,7 @@ function App() {
                         path="/lancer/survivability"
                         element={<SurvivabilityPage />}
                     />
+                    <Route path="/lancer/gallery" element={<GalleryPage />} />
                     <Route
                         path="/articles/the-article"
                         element={<ImprovingEfficientlyPage />}

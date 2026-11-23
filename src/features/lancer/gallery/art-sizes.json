@@ -1,0 +1,38 @@
+{
+    "arminius": {
+        "width": 2000,
+        "height": 1742
+    },
+    "ataturk": {
+        "width": 1252,
+        "height": 1109
+    },
+    "geronimo": {
+        "width": 2000,
+        "height": 1772
+    },
+    "lafayette": {
+        "width": 2000,
+        "height": 1936
+    },
+    "logo-teal": {
+        "width": 1836,
+        "height": 2000
+    },
+    "pancho": {
+        "width": 2000,
+        "height": 1742
+    },
+    "spartacus": {
+        "width": 1347,
+        "height": 1193
+    },
+    "takamori": {
+        "width": 2000,
+        "height": 1793
+    },
+    "zizka": {
+        "width": 2000,
+        "height": 1755
+    }
+}

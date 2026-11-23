@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 .wrangler
 .dev.vars*
+
+# Full-size gallery art. Only the web versions the image script makes get committed
+art-originals

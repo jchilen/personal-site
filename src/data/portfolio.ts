@@ -89,7 +89,7 @@ export const portfolio: PortfolioItem[] = [
         hue: 92,
     },
     {
-        title: 'The Kuala Lumpur Recap', // TODO: confirm the published headline
+        title: 'The Kuala Lumpur Recap',
         source: 'LiquidDota',
         description: 'A tournament recap for LiquidDota.',
         href: 'https://tl.net/forum/dota-2-general/539235-the-kuala-lumpur-recap',
