@@ -108,7 +108,7 @@ function EnemyCard({
                         />
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        {npc.role} · {defenseName}{' '}
+                        {npc.role}, {defenseName}{' '}
                         {targetDefense(npc, attackType, tier)}
                     </p>
                 </div>

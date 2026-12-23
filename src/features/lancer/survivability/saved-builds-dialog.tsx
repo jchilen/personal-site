@@ -198,7 +198,7 @@ export function SavedBuildsDialog({
                                         />
                                         <p className="-mt-2 text-sm text-muted-foreground">
                                             {results
-                                                ? `${results.frame.name} · ${results.frame.source} · ${results.frame.roles.join(', ')}`
+                                                ? `${results.frame.source} ${results.frame.name} (${results.frame.roles.join(', ')})`
                                                 : save.frame}
                                         </p>
                                         <div className="mt-auto flex items-end justify-between gap-3">

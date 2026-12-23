@@ -299,8 +299,8 @@ export function BuildCard({
                         />
                         <p className="mt-1 flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
                             <span>
-                                {frame.name} · {frame.source} ·{' '}
-                                {frame.roles.join(', ')}
+                                {frame.source} {frame.name} (
+                                {frame.roles.join(', ')})
                             </span>
                             {/* With the results folded away, the number that matters stays in sight */}
                             {collapsed && (
@@ -623,10 +623,10 @@ export function BuildCard({
                                             }
                                             onHide={() => setLit([])}
                                         >
-                                            Total HP {results.totalHp}
+                                            {results.totalHp} total HP
                                         </Explained>
                                     </span>{' '}
-                                    ·{' '}
+                                    at{' '}
                                     <span className={litClass('blastDamage')}>
                                         {results.blastDamage.toFixed(1)} damage
                                         per blast

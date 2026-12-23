@@ -185,9 +185,7 @@ function PickerContents({ frames, onPick }: PickerContentsProps) {
                 {groups.map(([name, members]) => (
                     <section key={name}>
                         <div className="mb-2">
-                            <SectionTitle as="h3">
-                                {name} · {members.length}
-                            </SectionTitle>
+                            <SectionTitle as="h3">{name}</SectionTitle>
                         </div>
                         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                             {members.map((frame) => (
