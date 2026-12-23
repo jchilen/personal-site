@@ -7,11 +7,19 @@ import { oneOf } from '@/lib/one-of'
 const STORAGE_KEY = 'theme'
 const DEFAULT_THEME: Theme = 'system'
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-    const [theme, setTheme] = useState<Theme>(
+// Browser storage can be unavailable (some private windows, or cookies turned off), so this never throws
+function loadTheme(): Theme {
+    try {
         // Anything else in storage (missing, edited by hand, or from an old version) means the default
-        () => oneOf(localStorage.getItem(STORAGE_KEY), THEMES, DEFAULT_THEME),
-    )
+        return oneOf(localStorage.getItem(STORAGE_KEY), THEMES, DEFAULT_THEME)
+    } catch {
+        return DEFAULT_THEME
+    }
+}
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+    // Passing the function, not its result, loads the theme on the first render only
+    const [theme, setTheme] = useState<Theme>(loadTheme)
 
     useEffect(() => {
         const root = window.document.documentElement
@@ -40,8 +48,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const value = {
         theme,
         setTheme: (theme: Theme) => {
-            localStorage.setItem(STORAGE_KEY, theme)
             setTheme(theme)
+            try {
+                localStorage.setItem(STORAGE_KEY, theme)
+            } catch {
+                // Storage is unavailable or full; the theme still changes, it just won't be remembered
+            }
         },
     }
 
