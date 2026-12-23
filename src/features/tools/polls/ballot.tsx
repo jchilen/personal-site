@@ -1,10 +1,9 @@
 import { useRef, useState, type RefCallback } from 'react'
-import { IconArrowDown, IconArrowUp } from '@tabler/icons-react'
 import { SectionTitle } from '@/components/section-title'
 import { glideClass } from '@/components/motion-styles'
 import { ariaDisabledClass } from '@/components/field-styles'
 import { Button } from '@/components/ui/button'
-import { Hint } from '@/components/hint'
+import { MoveButton } from '@/components/move-button'
 import { useFocusAfterRender } from '@/hooks/use-focus-after-render'
 import { animateLayout } from '@/lib/animate-layout'
 import { errorMessage, postJson } from '@/lib/api'
@@ -171,44 +170,24 @@ export function Ballot({ poll, onVoted }: BallotProps) {
                                 </button>
                                 {/* Tooltips open to the right, into the margin, instead of over the rows
                                     above and below */}
-                                <Hint label={`Move ${option} up`} side="right">
-                                    <Button
-                                        ref={buttonRef('up', option)}
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        aria-label={`Move ${option} up`}
-                                        aria-disabled={index === 0}
-                                        onClick={() => {
-                                            if (index > 0) move(index, -1)
-                                        }}
-                                        className={ariaDisabledClass}
-                                    >
-                                        <IconArrowUp />
-                                    </Button>
-                                </Hint>
-                                <Hint
-                                    label={`Move ${option} down`}
+                                <MoveButton
+                                    itemName={option}
+                                    direction="up"
+                                    atEnd={index === 0}
+                                    buttonRef={buttonRef('up', option)}
+                                    onMove={() => move(index, -1)}
+                                    variant="ghost"
                                     side="right"
-                                >
-                                    <Button
-                                        ref={buttonRef('down', option)}
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        aria-label={`Move ${option} down`}
-                                        aria-disabled={
-                                            index === ranked.length - 1
-                                        }
-                                        onClick={() => {
-                                            if (index < ranked.length - 1)
-                                                move(index, 1)
-                                        }}
-                                        className={ariaDisabledClass}
-                                    >
-                                        <IconArrowDown />
-                                    </Button>
-                                </Hint>
+                                />
+                                <MoveButton
+                                    itemName={option}
+                                    direction="down"
+                                    atEnd={index === ranked.length - 1}
+                                    buttonRef={buttonRef('down', option)}
+                                    onMove={() => move(index, 1)}
+                                    variant="ghost"
+                                    side="right"
+                                />
                             </li>
                         ))}
                     </ol>
