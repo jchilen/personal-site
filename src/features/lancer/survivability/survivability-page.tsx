@@ -76,7 +76,7 @@ export function SurvivabilityPage() {
         <ToolLayout
             eyebrow="Lancer"
             title="Frame Survivability"
-            intro="See how tanky your Lancer build is, and compare it to others frames or builds."
+            intro="See how tanky your Lancer build is, and compare it to other frames or builds."
         >
             <Builds
                 survivability={survivability.state}

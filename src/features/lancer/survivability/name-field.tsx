@@ -81,7 +81,7 @@ export function NameField({
                     className,
                 )}
             />
-            <Hint label="Rename">
+            <Hint label={`Rename ${name}`}>
                 <Button
                     type="button"
                     variant="ghost"
