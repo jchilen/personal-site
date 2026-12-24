@@ -22,11 +22,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select'
+import { isOneOf } from '@/lib/one-of'
 import {
+    COMPARISON_KEYS,
     COMPARISONS,
     FILTER_STATS,
     filtersOn,
-    type Comparison,
     type Filters,
     type FilterStat,
     type StatFilter,
@@ -151,12 +152,10 @@ function FilterRow({ name, filter, range, onChange }: FilterRowProps) {
             </span>
             <Select
                 value={filter.comparison}
-                onValueChange={(comparison) =>
-                    onChange({
-                        ...filter,
-                        comparison: comparison as Comparison,
-                    })
-                }
+                onValueChange={(comparison) => {
+                    if (isOneOf(comparison, COMPARISON_KEYS))
+                        onChange({ ...filter, comparison })
+                }}
             >
                 <SelectTrigger
                     size="sm"
@@ -170,8 +169,9 @@ function FilterRow({ name, filter, range, onChange }: FilterRowProps) {
                 </SelectTrigger>
                 {/* Opens below the menu rather than over it, so the rows around it stay readable */}
                 <SelectContent position="popper" className="bg-popover">
-                    {Object.entries(COMPARISONS).map(
-                        ([value, { name, symbol }]) => (
+                    {COMPARISON_KEYS.map((value) => {
+                        const { name, symbol } = COMPARISONS[value]
+                        return (
                             // The symbol sits on the right where the check mark would be, so the
                             // check (the item's first span) is hidden and its space given back
                             <SelectItem
@@ -189,8 +189,8 @@ function FilterRow({ name, filter, range, onChange }: FilterRowProps) {
                                     {symbol}
                                 </span>
                             </SelectItem>
-                        ),
-                    )}
+                        )
+                    })}
                 </SelectContent>
             </Select>
             <div className="flex items-center gap-1">

@@ -4,6 +4,8 @@ import {
     formatPercent,
     killMilestones,
     killsNeeded,
+    killsText,
+    killsUnit,
 } from './confidence'
 
 /** One labeled bar under Milestones */
@@ -34,7 +36,7 @@ export function killsNeededSummary(
             ? []
             : CONFIDENCE_MILESTONES.map((level) => ({
                   label: `${Math.round(level * 100)}% sure`,
-                  value: `${killsNeeded(dropChance, level).toLocaleString()} kills`,
+                  value: killsText(killsNeeded(dropChance, level)),
                   percent: level * 100,
               }))
 
@@ -47,12 +49,10 @@ export function killsNeededSummary(
         }
     }
 
+    const needed = killsNeeded(dropChance, confidence)
     return {
         title: 'Kills needed',
-        readout: {
-            value: killsNeeded(dropChance, confidence).toLocaleString(),
-            unit: 'kills',
-        },
+        readout: { value: needed.toLocaleString(), unit: killsUnit(needed) },
         note: `for at least a ${confidencePercent}% chance.`,
         milestones,
     }
@@ -75,11 +75,11 @@ export function chanceSummary(
     return {
         title: 'Chance of a drop',
         readout: { value: formatPercent(chanceAfter(dropChance, kills)) },
-        note: `of at least one drop in ${kills.toLocaleString()} kills.`,
+        note: `of at least one drop in ${killsText(kills)}.`,
         milestones: killMilestones(kills).map((count) => {
             const odds = chanceAfter(dropChance, count)
             return {
-                label: `${count.toLocaleString()} kills`,
+                label: killsText(count),
                 value: formatPercent(odds),
                 percent: odds * 100,
             }

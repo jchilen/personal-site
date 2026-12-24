@@ -582,9 +582,10 @@ export function BuildCard({
                                     </Explained>
                                 ))}
                             </dl>
-                            <div aria-live="polite" className="border-t pt-3">
+                            <div className="border-t pt-3">
                                 <p className={eyebrowClass}>Blasts to kill</p>
                                 <p
+                                    aria-live="polite"
                                     className="font-heading text-5xl font-semibold tabular-nums"
                                     style={{ color: blastsColor }}
                                 >

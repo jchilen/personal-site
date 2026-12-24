@@ -56,6 +56,15 @@ export function MethodologyLayout({
     const toolRef = useRef<HTMLDivElement>(null)
     const layout = LAYOUTS[wide ? 'wide' : 'normal']
 
+    function backToTool() {
+        toolRef.current?.scrollIntoView()
+        // Focus goes up too, to the page's heading, or the next Tab would jump back down here.
+        // preventScroll leaves the scroll above to finish on its own
+        document
+            .querySelector<HTMLElement>('main h1')
+            ?.focus({ preventScroll: true })
+    }
+
     const toggle = (
         <Button
             variant="framed"
@@ -124,7 +133,7 @@ export function MethodologyLayout({
                             variant="link"
                             size="sm"
                             className={cn('mt-6 h-auto p-0', layout.belowOnly)}
-                            onClick={() => toolRef.current?.scrollIntoView()}
+                            onClick={backToTool}
                         >
                             Back to tool
                             <IconArrowUp data-icon="inline-end" />

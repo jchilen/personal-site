@@ -24,6 +24,17 @@ describe('killsNeededSummary', () => {
         ])
     })
 
+    test('an answer of one kill is written "1 kill"', () => {
+        const summary = killsNeededSummary(0.95, 0.9, 90)
+        expect(summary.readout).toEqual({ value: '1', unit: 'kill' })
+        expect(shownMilestones(summary)).toEqual([
+            ['50% sure', '1 kill'],
+            ['90% sure', '1 kill'],
+            ['95% sure', '1 kill'],
+            ['99% sure', '2 kills'],
+        ])
+    })
+
     test('an answer that lands exactly on a whole number is not rounded up past it', () => {
         // 3 kills at 25% each is exactly 57.8125%, but the division comes out as 3.0000000000000004
         expect(killsNeededSummary(0.25, 0.578125, 57.8125).readout?.value).toBe(
@@ -42,6 +53,16 @@ describe('chanceSummary', () => {
             ['28 kills', '76.2%'],
             ['56 kills', '94.3%'],
             ['84 kills', '98.7%'],
+        ])
+    })
+
+    test('a single kill is written "1 kill", and no milestone is listed twice', () => {
+        const summary = chanceSummary(0.95, 1)
+        expect(summary.note).toBe('of at least one drop in 1 kill.')
+        expect(shownMilestones(summary)).toEqual([
+            ['1 kill', '95.0%'],
+            ['2 kills', '99.8%'],
+            ['3 kills', '>99.9%'],
         ])
     })
 

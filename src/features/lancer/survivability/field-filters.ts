@@ -18,17 +18,24 @@ export const FILTER_STATS = [
 export type FilterStat = (typeof FILTER_STATS)[number]['key']
 
 /**
- * How a frame's stat is compared with the filter's value, in menu order, each with its name and a
- * symbol shown beside it in the menu. "any" means the filter is off
+ * The ways a frame's stat can be compared with the filter's value, in menu order. "any" means the
+ * filter is off
  */
+export const COMPARISON_KEYS = [
+    'any',
+    'exactly',
+    'moreThan',
+    'lessThan',
+] as const
+export type Comparison = (typeof COMPARISON_KEYS)[number]
+
+/** Each comparison's name, and the symbol shown beside it in the menu */
 export const COMPARISONS = {
     any: { name: 'Any', symbol: '∗' },
     exactly: { name: 'Exactly', symbol: '=' },
     moreThan: { name: 'More Than', symbol: '>' },
     lessThan: { name: 'Less Than', symbol: '<' },
-} as const
-
-export type Comparison = keyof typeof COMPARISONS
+} satisfies Record<Comparison, { name: string; symbol: string }>
 
 export type StatFilter = { comparison: Comparison; value: number }
 

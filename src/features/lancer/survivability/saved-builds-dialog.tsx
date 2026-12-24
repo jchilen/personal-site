@@ -159,9 +159,11 @@ export function SavedBuildsDialog({
                     <p className="mt-2 text-sm text-muted-foreground">
                         {saves.length} of {MAX_SAVED_BUILDS} saved.
                     </p>
+                    {/* Never hidden, even while empty: screen readers only announce a message that
+                        appears somewhere they're already watching */}
                     <p
                         aria-live="polite"
-                        className="mt-1 text-sm text-destructive empty:hidden"
+                        className="text-sm text-destructive not-empty:mt-1"
                     >
                         {renameError}
                     </p>

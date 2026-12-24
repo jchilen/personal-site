@@ -12,6 +12,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog'
 import { useFocusAfterRender } from '@/hooks/use-focus-after-render'
+import { useMediaQuery } from '@/hooks/use-media-query'
 
 /** One part of the explanation, with its own place in the list down the side */
 export type Chapter = {
@@ -78,6 +79,8 @@ type ChaptersProps = {
 // The chapter list, the open chapter, and Back and Next
 function Chapters({ chapters, current, onChange }: ChaptersProps) {
     const focusAfterRender = useFocusAfterRender()
+    // Tailwind's sm breakpoint, where the row of chips becomes a list down the side
+    const isList = useMediaQuery('(width >= 40rem)')
     const backRef = useRef<HTMLButtonElement>(null)
     const nextRef = useRef<HTMLButtonElement>(null)
     // Each chapter's button in the list, so the open one can be scrolled into view
@@ -107,11 +110,12 @@ function Chapters({ chapters, current, onChange }: ChaptersProps) {
     }, [current])
 
     return (
-        // Tabs gives the list and chapters their roles and lets the arrow keys move through the list
+        // Tabs gives the list and chapters their roles and lets the arrow keys move through the list:
+        // left and right along the row of chips, up and down in the list
         <Tabs.Root
             value={String(current)}
             onValueChange={(value) => onChange(Number(value))}
-            orientation="vertical"
+            orientation={isList ? 'vertical' : 'horizontal'}
             className="flex min-h-0 flex-1 flex-col"
         >
             {/* Scrolls only when the screen is too short for a chapter, like on a phone */}

@@ -20,9 +20,10 @@ import { collapseClass } from '@/components/motion-styles'
 
 const STAGE_IDS = CAREER_STAGES.map((stage) => stage.id)
 
+// On phones the detail sits under the label, since two of these side by side don't fit on one line
 const stageItemClass = cn(
     eyebrowClass,
-    'corner-brackets h-auto gap-2 px-3 py-2 hover:bg-transparent hover:text-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground dark:data-[state=on]:text-primary',
+    'corner-brackets h-auto gap-2 px-3 py-2 hover:bg-transparent hover:text-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground max-sm:flex-col max-sm:gap-1 dark:data-[state=on]:text-primary',
 )
 
 export function ExperienceSection() {

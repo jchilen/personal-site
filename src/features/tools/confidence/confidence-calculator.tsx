@@ -18,7 +18,12 @@ import {
     killsNeededSummary,
     type Summary,
 } from './calculator-summary'
-import { chanceAfter, formatPercent, percentToFraction } from './confidence'
+import {
+    chanceAfter,
+    formatPercent,
+    killsText,
+    percentToFraction,
+} from './confidence'
 import { eyebrowClass } from '@/components/text-styles'
 
 const MODES = ['kills', 'chance'] as const
@@ -159,7 +164,7 @@ export function ConfidenceCalculator({
 
     return (
         <div className={`divide-y border bg-card ${glideClass}`}>
-            <section aria-live="polite" className="p-4">
+            <section className="p-4">
                 <div className="flex min-h-8 items-center justify-between gap-2">
                     <SectionTitle
                         focusRef={autoFocus ? focusOnMount : undefined}
@@ -180,10 +185,12 @@ export function ConfidenceCalculator({
                         </Hint>
                     )}
                 </div>
-                <p className="mt-1 font-heading text-4xl font-semibold text-cat-tools">
-                    <Readout readout={readout} />
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">{note}</p>
+                <div aria-live="polite">
+                    <p className="mt-1 font-heading text-4xl font-semibold text-cat-tools">
+                        <Readout readout={readout} />
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">{note}</p>
+                </div>
             </section>
 
             <section className="flex flex-col gap-4 p-4">
@@ -244,7 +251,9 @@ export function ConfidenceCalculator({
                     </div>
                 ) : (
                     <p className="mt-3 text-sm text-muted-foreground">
-                        Enter a drop chance to fill these in.
+                        {dropChance === null
+                            ? 'Enter a drop chance to fill these in.'
+                            : 'Enter a number of kills to fill these in.'}
                     </p>
                 )}
             </section>
@@ -264,8 +273,7 @@ export function ConfidenceCalculator({
                                 {formatPercent(haveIt)}
                             </span>{' '}
                             of players would have it by{' '}
-                            {killsSoFar.number.toLocaleString()} kills, so
-                            you're in the{' '}
+                            {killsText(killsSoFar.number)}, so you're in the{' '}
                             <span className="whitespace-nowrap">
                                 bottom {formatPercent(1 - haveIt)}
                             </span>
