@@ -13,10 +13,14 @@ import { reducedMotionClass } from '@/components/motion-styles'
 type FigureProps = {
     src: string
     alt: string
+    // The image file's own size in pixels. The browser keeps that much room before the image loads, so
+    // the page doesn't grow as you read, and links to a heading land in the right place
+    width: number
+    height: number
     float?: 'left' | 'right'
 }
 
-export function Figure({ src, alt, float }: FigureProps) {
+export function Figure({ src, alt, width, height, float }: FigureProps) {
     const [isZoomed, setIsZoomed] = useState(false)
 
     function handleZoomClick(event: MouseEvent<HTMLButtonElement>) {
@@ -65,6 +69,8 @@ export function Figure({ src, alt, float }: FigureProps) {
                         <img
                             src={src}
                             alt={alt}
+                            width={width}
+                            height={height}
                             loading="lazy"
                             className="w-full"
                         />
