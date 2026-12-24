@@ -25,8 +25,8 @@ type NameFieldProps = {
  *
  * It's a one-line textarea rather than an input, because an input never wraps: on a narrow screen
  * a long name would be cut off. A textarea wraps onto more lines instead, and field-sizing grows it
- * to fit. Enter still finishes editing, and pasted line breaks become spaces, so it stays one line
- * of text
+ * to fit, breaking a long word if it has to. Enter still finishes editing, and pasted line breaks
+ * become spaces, so it stays one line of text
  */
 export function NameField({
     name,
@@ -77,7 +77,7 @@ export function NameField({
                     }
                 }}
                 className={cn(
-                    'field-sizing-content max-w-full min-w-16 resize-none border-b border-dashed border-muted-foreground bg-transparent font-heading font-semibold tracking-widest uppercase outline-none focus-visible:border-solid focus-visible:border-cat-lancer',
+                    'field-sizing-content max-w-full min-w-16 resize-none border-b border-dashed border-muted-foreground bg-transparent font-heading font-semibold tracking-widest wrap-anywhere uppercase outline-none focus-visible:border-solid focus-visible:border-cat-lancer',
                     className,
                 )}
             />
