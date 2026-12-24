@@ -135,10 +135,12 @@ export function BuildCards({
                         setSaves((current) => deleteSave(current, id))
                     }
                 />
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-y-2">
+                    {/* Always here, so screen readers announce the text when it appears. The space beside
+                        it only comes with the text, or the button would sit off to the right without it */}
                     <p
                         aria-live="polite"
-                        className="text-xs text-muted-foreground"
+                        className="text-xs text-muted-foreground not-empty:mr-2"
                     >
                         {full && `${LOCK_REASONS.cardsFull}.`}
                     </p>
