@@ -47,7 +47,7 @@ function ResultsContent({ id, state }: ResultsContentProps) {
         <div className="flex flex-col gap-4">
             <section className="border bg-card p-4">
                 <SectionTitle>Winner</SectionTitle>
-                <p className="mt-1 font-heading text-4xl font-semibold text-cat-tools">
+                <p className="mt-1 font-heading text-4xl font-semibold wrap-anywhere text-cat-tools">
                     {first.option}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -74,7 +74,7 @@ function ResultsContent({ id, state }: ResultsContentProps) {
                             >
                                 {index + 1}
                             </span>
-                            <span className="min-w-0 truncate">
+                            <span className="min-w-0 wrap-anywhere">
                                 {place.option}
                             </span>
                         </li>

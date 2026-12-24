@@ -40,6 +40,12 @@ function fromVotedPoll(poll: VotedPoll): PollListItem {
     }
 }
 
+// Why a list couldn't load, or couldn't update after a new poll
+function listError(state: ApiState<unknown>): string | null {
+    if (state.status === 'error') return state.error
+    return state.status === 'success' ? (state.reloadError ?? null) : null
+}
+
 type PollsHomeProps = {
     mine: ApiState<MyPollsResponse>
     voted: ApiState<VotedPollsResponse>
@@ -83,10 +89,12 @@ function PollsHome({ mine, voted, onCreated }: PollsHomeProps) {
                 <PollList
                     title="Polls you made"
                     items={myPolls.map(fromMyPoll)}
+                    error={listError(mine)}
                 />
                 <PollList
                     title="Polls you voted in"
                     items={votedPolls.map(fromVotedPoll)}
+                    error={listError(voted)}
                 />
             </div>
         </div>

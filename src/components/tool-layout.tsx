@@ -25,10 +25,11 @@ export function ToolLayout({
             <section className="pt-12 pb-16">
                 <header className="flex flex-col items-center text-center">
                     <Eyebrow>{eyebrow}</Eyebrow>
-                    {/* tabIndex -1 and no outline: App focuses this heading after moving to the page */}
+                    {/* tabIndex -1 and no outline: App focuses this heading after moving to the page.
+                        wrap-anywhere: a poll's title can hold a word too long for the screen */}
                     <h1
                         tabIndex={-1}
-                        className="mt-3 font-heading text-3xl font-semibold tracking-widest uppercase outline-none sm:text-5xl"
+                        className="mt-3 font-heading text-3xl font-semibold tracking-widest wrap-anywhere uppercase outline-none sm:text-5xl"
                     >
                         {title}
                     </h1>

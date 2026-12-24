@@ -19,10 +19,17 @@ import { pollTitle } from './poll-title'
 type PollManagerProps = {
     id: string
     status: PollStatus
+    // Why the last Refresh failed, if it did. The votes shown are from before it
+    refreshError?: string
     onRefresh: () => void
 }
 
-function PollManager({ id, status, onRefresh }: PollManagerProps) {
+function PollManager({
+    id,
+    status,
+    refreshError,
+    onRefresh,
+}: PollManagerProps) {
     const navigate = useNavigate()
     const [confirming, setConfirming] = useState(false)
     const [closing, setClosing] = useState(false)
@@ -30,6 +37,16 @@ function PollManager({ id, status, onRefresh }: PollManagerProps) {
     const focusAfterRender = useFocusAfterRender()
     const confirmRef = useRef<HTMLButtonElement>(null)
     const closePollRef = useRef<HTMLButtonElement>(null)
+    // Whether these controls are still on screen, so a close that finishes after you've left the page
+    // doesn't pull you to the results
+    const onScreen = useRef(false)
+
+    useEffect(() => {
+        onScreen.current = true
+        return () => {
+            onScreen.current = false
+        }
+    }, [])
 
     // Close poll and its confirm buttons swap places, so focus goes with them each way
     function startConfirming() {
@@ -54,7 +71,7 @@ function PollManager({ id, status, onRefresh }: PollManagerProps) {
         setClosing(true)
         try {
             await postJson(`/api/polls/${id}/close`, {})
-            navigate(`/tools/polls/${id}/results`)
+            if (onScreen.current) navigate(`/tools/polls/${id}/results`)
         } catch (caught) {
             setError(errorMessage(caught))
             setClosing(false)
@@ -94,6 +111,7 @@ function PollManager({ id, status, onRefresh }: PollManagerProps) {
                         More votes than expected. Every one still counts.
                     </p>
                 )}
+                <FormError message={refreshError ?? null} />
             </section>
 
             <section className="p-4">
@@ -180,7 +198,14 @@ function AdminContent({ id, claimError, state, onRefresh }: AdminContentProps) {
     }
 
     if (state.status !== 'success') return null
-    return <PollManager id={id} status={state.data} onRefresh={onRefresh} />
+    return (
+        <PollManager
+            id={id}
+            status={state.data}
+            refreshError={state.reloadError}
+            onRefresh={onRefresh}
+        />
+    )
 }
 
 export function AdminPage() {

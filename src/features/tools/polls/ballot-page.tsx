@@ -33,7 +33,8 @@ function BallotContent({ state, justVoted, onVoted }: BallotContentProps) {
     const poll = state.data
     if (poll.closed) return <PollClosedMessage id={poll.id} />
 
-    if (poll.hasVoted) {
+    // justVoted too, so the confirmation doesn't depend on the reload after voting
+    if (poll.hasVoted || justVoted) {
         return (
             <PollMessage title="Your vote is in" autoFocus={justVoted}>
                 <p className="text-muted-foreground">
@@ -43,7 +44,6 @@ function BallotContent({ state, justVoted, onVoted }: BallotContentProps) {
         )
     }
 
-    // After voting, reload asks the server again, which now answers hasVoted: true
     return <Ballot poll={poll} onVoted={onVoted} />
 }
 

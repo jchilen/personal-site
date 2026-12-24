@@ -166,7 +166,9 @@ export function Ballot({ poll, onVoted }: BallotProps) {
                                     <span className="flex size-6 shrink-0 items-center justify-center bg-primary font-heading text-sm text-primary-foreground">
                                         {index + 1}
                                     </span>
-                                    <span className="truncate">{option}</span>
+                                    <span className="min-w-0 wrap-anywhere">
+                                        {option}
+                                    </span>
                                 </button>
                                 {/* Tooltips open to the right, into the margin, instead of over the rows
                                     above and below */}
@@ -215,7 +217,9 @@ export function Ballot({ poll, onVoted }: BallotProps) {
                                         aria-hidden="true"
                                         className="size-6 shrink-0 border"
                                     />
-                                    <span className="truncate">{option}</span>
+                                    <span className="min-w-0 wrap-anywhere">
+                                        {option}
+                                    </span>
                                 </button>
                             </li>
                         ))}
