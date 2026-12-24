@@ -132,10 +132,16 @@ describe('grid lines', () => {
         expect(gridEdges(hexRowsEvenGrid(2, 2))).toHaveLength(23)
     })
 
-    test('the path draws each edge once', () => {
+    test('the path draws each edge once, and none down a hex map’s left or right side', () => {
         const path = gridLinesPath(hexRowsEvenGrid(2, 2), 100)
         const segments = path.split('M').slice(1)
-        expect(segments).toHaveLength(23)
-        expect(new Set(segments).size).toBe(23)
+        // Each of the 2 rows touches both sides, so 23 - 4 = 19
+        expect(segments).toHaveLength(19)
+        expect(new Set(segments).size).toBe(19)
+    })
+
+    test('a square map keeps the lines on all four sides', () => {
+        const path = gridLinesPath(squareGrid(2, 2), 100)
+        expect(path.split('M').slice(1)).toHaveLength(12)
     })
 })

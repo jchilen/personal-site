@@ -25,7 +25,7 @@ type IconButtonProps = {
     icon: ComponentType
     lockedReason?: string
     onClick: () => void
-    variant?: 'outline' | 'framed'
+    variant?: 'outline' | 'framed' | 'ghost'
 }
 
 /** An icon-only toolbar button, with its name as a tooltip */

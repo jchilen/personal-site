@@ -1,97 +1,207 @@
-import { useMemo } from 'react'
-import { parseCellId } from '@/lib/grid/cells'
-import { gridLinesPath, outlinePath } from '@/lib/grid/outline'
-import { mapObjects, placeText } from './derive'
-import { gridFor, type GridSize, type MapDoc } from './map-state'
-import { EXPORT_TILE_SIZE, heightLabel, mapSizeLabel } from './map-text'
-import { GRID_LINE_COLOR, MAP_BACKGROUND, numberColor } from './palette'
+import {
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    type RefObject,
+} from 'react'
+import { cellId } from '@/lib/grid/cells'
+import { outlinePath } from '@/lib/grid/outline'
+import type { Cell, Grid } from '@/lib/grid/types'
+import { cn } from 'cn'
+import { mapObjects, zoneAreas } from './derive'
+import { MapLayers } from './map-layers'
+import { gridFor, type MapDoc } from './map-state'
+import { describeTile, EXPORT_TILE_SIZE, mapSizeLabel } from './map-text'
+import { Ruler, RulerLines } from './ruler'
+import { useMapCursor } from './use-map-cursor'
+import { useMapGestures } from './use-map-gestures'
+import { useSpaceHeld } from './use-space-held'
+import type { Viewport } from './viewport-store'
 
-type Shape = { key: string; path: string; color: string }
-type NumberLabel = {
-    key: string
-    text: string
-    x: number
-    y: number
-    color: string
+// The least a zone's line may show on screen, and what shows at 100%: half of its 5.5px
+const SMALLEST_ZONE_LINE = 2
+const FULL_ZONE_LINE = 2.75
+
+type MapViewProps = {
+    doc: MapDoc
+    viewport: Viewport
+    mapRef: RefObject<HTMLDivElement | null>
+    showRulers: boolean
+    swapZoom: boolean
+    /** How much of the map's bottom is hidden behind something, in screen pixels */
+    coveredBottom?: number
 }
 
-/** Everything the map draws for its objects: their filled shapes, and the height on each */
-function objectDrawing(
-    size: GridSize,
-    tiles: MapDoc['tiles'],
-): { shapes: Shape[]; numbers: NumberLabel[] } {
-    const grid = gridFor(size)
-    const objects = mapObjects({ grid: size, tiles })
-    const shapes = objects.map(({ cells, color }) => {
-        // Objects never share a tile, so any one of its tiles identifies it
-        const [firstCell] = cells
-        return {
-            key: firstCell,
-            path: outlinePath(grid, cells, EXPORT_TILE_SIZE),
-            color,
-        }
-    })
-    const numbers = [...placeText(grid, objects, [])].flatMap(
-        ([id, { object }]) => {
-            if (!object) return []
-            const { x, y } = grid.toPixels(
-                grid.labelPoint(parseCellId(id)),
-                EXPORT_TILE_SIZE,
-            )
-            const text = heightLabel(object.height)
-            return { key: id, text, x, y, color: numberColor(object.color) }
-        },
+/** The map and its rulers, with zooming, panning, and the keyboard cursor */
+export function MapView({
+    doc,
+    viewport,
+    mapRef,
+    showRulers,
+    swapZoom,
+    coveredBottom = 0,
+}: MapViewProps) {
+    const { grid: size, tiles, zones } = doc
+    const grid = useMemo(() => gridFor(size), [size])
+    const content = useMemo(
+        () => ({ grid: size, tiles, zones }),
+        [size, tiles, zones],
     )
-    return { shapes, numbers }
-}
-
-/** The map, scaled to fit the space it's given. Drawn in the export's pixels */
-export function MapView({ doc }: { doc: MapDoc }) {
-    const { grid: size, tiles } = doc
-    const { width, height } = useMemo(
-        () => gridFor(size).pixelSize(EXPORT_TILE_SIZE),
-        [size],
-    )
-    const gridLines = useMemo(
-        () => gridLinesPath(gridFor(size), EXPORT_TILE_SIZE),
-        [size],
-    )
-    const { shapes, numbers } = useMemo(
-        () => objectDrawing(size, tiles),
+    const objects = useMemo(
+        () => mapObjects({ grid: size, tiles }),
         [size, tiles],
+    )
+    const areas = useMemo(() => zoneAreas({ grid: size, zones }), [size, zones])
+
+    const [columns, setColumns] = useState<number[]>([])
+    const [rows, setRows] = useState<number[]>([])
+    const drawingRef = useRef<SVGGElement>(null)
+    const spaceHeld = useSpaceHeld(mapRef)
+
+    useVisibleSize(viewport, mapRef, coveredBottom)
+    useLayoutEffect(() => {
+        viewport.open(grid.pixelSize(EXPORT_TILE_SIZE))
+    }, [viewport, grid])
+    useMovingDrawing(viewport, drawingRef)
+    useMapGestures(mapRef, { viewport, swapZoom, spaceHeld })
+    const cursor = useMapCursor(grid, viewport, (cell) =>
+        describeTile(cell, objects, areas),
     )
 
     return (
-        <svg
-            viewBox={`0 0 ${width} ${height}`}
-            role="img"
-            aria-label={mapSizeLabel(size)}
-            className="size-full"
+        <div
+            className={cn(
+                'grid size-full',
+                showRulers && 'grid-cols-[2rem_1fr] grid-rows-[2rem_1fr]',
+            )}
         >
-            <rect width={width} height={height} fill={MAP_BACKGROUND} />
-            {shapes.map(({ key, path, color }) => (
-                <path key={key} d={path} fill={color} fillRule="evenodd" />
-            ))}
+            {showRulers && (
+                <>
+                    <span />
+                    <Ruler
+                        axis="columns"
+                        grid={grid}
+                        viewport={viewport}
+                        lit={columns}
+                        onChange={setColumns}
+                    />
+                    <Ruler
+                        axis="rows"
+                        grid={grid}
+                        viewport={viewport}
+                        lit={rows}
+                        onChange={setRows}
+                    />
+                </>
+            )}
+            <div
+                ref={mapRef}
+                // Screen readers pass every key on to the page here, so the arrow keys reach it
+                role="application"
+                aria-label={mapSizeLabel(size)}
+                tabIndex={0}
+                {...cursor.mapProps}
+                className={cn(
+                    'relative min-h-0 min-w-0 touch-none overflow-clip select-none not-focus-visible:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                    spaceHeld && 'cursor-grab active:cursor-grabbing',
+                )}
+            >
+                <svg aria-hidden="true" className="absolute inset-0 size-full">
+                    <g ref={drawingRef}>
+                        <MapLayers
+                            grid={grid}
+                            content={content}
+                            objects={objects}
+                            areas={areas}
+                            viewport={viewport}
+                        />
+                        {showRulers && (
+                            <RulerLines
+                                grid={grid}
+                                columns={columns}
+                                rows={rows}
+                            />
+                        )}
+                        {cursor.cell && (
+                            <CursorTile grid={grid} cell={cursor.cell} />
+                        )}
+                    </g>
+                </svg>
+            </div>
+            <p role="status" className="sr-only">
+                {cursor.announcement}
+            </p>
+        </div>
+    )
+}
+
+/** Tells the viewport how much of the map area can be seen, as it changes */
+function useVisibleSize(
+    viewport: Viewport,
+    mapRef: RefObject<HTMLElement | null>,
+    coveredBottom: number,
+): void {
+    useLayoutEffect(() => {
+        const map = mapRef.current
+        if (!map) return
+        const update = (): void =>
+            viewport.setVisible({
+                width: Math.max(1, map.clientWidth),
+                height: Math.max(1, map.clientHeight - coveredBottom),
+            })
+        update()
+        const observer = new ResizeObserver(update)
+        observer.observe(map)
+        return () => observer.disconnect()
+    }, [viewport, mapRef, coveredBottom])
+}
+
+/** Moves and scales the drawing with the view, without rendering anything */
+function useMovingDrawing(
+    viewport: Viewport,
+    drawingRef: RefObject<SVGGElement | null>,
+): void {
+    useLayoutEffect(() => {
+        let lastZoom = 0
+        const update = (): void => {
+            const drawing = drawingRef.current
+            if (!drawing) return
+            const { x, y, zoom } = viewport.getState().view
+            drawing.setAttribute(
+                'transform',
+                `translate(${x} ${y}) scale(${zoom})`,
+            )
+            // Only zooming changes how thick the zone lines are drawn
+            if (zoom === lastZoom) return
+            lastZoom = zoom
+            const shown = FULL_ZONE_LINE * zoom
+            drawing.style.setProperty(
+                '--zone-scale',
+                String(Math.max(1, SMALLEST_ZONE_LINE / shown)),
+            )
+        }
+        update()
+        return viewport.subscribe(update)
+    }, [viewport, drawingRef])
+}
+
+function CursorTile({ grid, cell }: { grid: Grid; cell: Cell }) {
+    const path = outlinePath(grid, new Set([cellId(cell)]), EXPORT_TILE_SIZE)
+    return (
+        <g fill="none" data-testid="map-cursor">
             <path
-                d={gridLines}
-                fill="none"
-                stroke={GRID_LINE_COLOR}
+                d={path}
+                stroke="#000000"
+                strokeWidth={6}
                 vectorEffect="non-scaling-stroke"
             />
-            {numbers.map(({ key, text, x, y, color }) => (
-                <text
-                    key={key}
-                    x={x}
-                    y={y}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fontSize={EXPORT_TILE_SIZE * 0.45}
-                    fill={color}
-                    className="font-heading font-bold"
-                >
-                    {text}
-                </text>
-            ))}
-        </svg>
+            <path
+                d={path}
+                stroke="#ffffff"
+                strokeWidth={2.5}
+                vectorEffect="non-scaling-stroke"
+            />
+        </g>
     )
 }

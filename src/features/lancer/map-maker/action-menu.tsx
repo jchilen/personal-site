@@ -12,7 +12,7 @@ import {
 
 export type MenuAction = {
     label: string
-    icon: ComponentType
+    icon?: ComponentType
     lockedReason?: string
     /** Runs once the menu has closed and focus is back on its button, so a dialog can return it there */
     onSelect: () => void
@@ -74,7 +74,7 @@ export function ActionMenu({
                                         `${lockedClass} focus:bg-transparent`,
                                 )}
                             >
-                                <Icon />
+                                {Icon && <Icon />}
                                 {label}
                             </DropdownMenuItem>
                         </Hint>

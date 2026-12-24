@@ -11,6 +11,8 @@ import { LOCK_REASONS } from './lock-reasons'
 import type { LegendType } from './map-state'
 import { heightLabel } from './map-text'
 import { numberColor } from './palette'
+import { PanPad, ZoomControls } from './view-controls'
+import type { Viewport } from './viewport-store'
 
 function SidePanel({ children }: { children: ReactNode }) {
     return (
@@ -32,13 +34,23 @@ export function LegendZonesPanel() {
     )
 }
 
-export function SelectedPanel() {
+export function SelectedPanel({
+    viewport,
+    hasMap,
+}: {
+    viewport: Viewport
+    hasMap: boolean
+}) {
     return (
         <SidePanel>
             <PanelHeader number={3} label="Selected" />
             <p className="px-(--card-spacing) text-muted-foreground">
                 Nothing selected
             </p>
+            <div className="mt-auto flex flex-col items-center gap-4 border-t pt-(--card-spacing)">
+                <PanPad viewport={viewport} hasMap={hasMap} />
+                <ZoomControls viewport={viewport} hasMap={hasMap} />
+            </div>
         </SidePanel>
     )
 }

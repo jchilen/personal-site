@@ -116,9 +116,16 @@ export function gridEdges(grid: Grid): Edge[] {
     return [...new Map(edges.map((edge) => [edge.id, edge])).values()]
 }
 
-/** One SVG path for all the grid lines */
+/**
+ * One SVG path for all the grid lines. A map with half tiles has none down its left and right sides,
+ * where they'd be the cut through those tiles. Otherwise those lines are the tiles' own sides
+ */
 export function gridLinesPath(grid: Grid, tileSize: number): string {
+    const cutsTiles = grid.cells.some(grid.isHalf)
     return gridEdges(grid)
+        .filter(
+            ({ from, to, outside }) => !cutsTiles || outside || from.x !== to.x,
+        )
         .map(
             ({ from, to }) =>
                 `M${pathPoint(grid, from, tileSize)}L${pathPoint(grid, to, tileSize)}`,

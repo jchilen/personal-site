@@ -29,6 +29,8 @@ import { loadMapSettings, storeMapSettings } from './page-settings-storage'
 import { DESKTOP_QUERY } from './screen-sizes'
 import { ToolButtons } from './toolbar-parts'
 import { useMapState } from './use-map-state'
+import { ZoomPopover } from './view-controls'
+import { Viewport } from './viewport-store'
 
 type OpenDialog = 'newMap' | 'discard' | 'loadError' | 'settings'
 
@@ -37,6 +39,10 @@ export function MapMakerPage() {
     const { doc, history } = state
     const isDesktop = useMediaQuery(DESKTOP_QUERY)
     const [settings, setSettings] = useState(loadMapSettings)
+    const showRulers = settings.rulers ?? isDesktop
+    const [viewport] = useState(() => new Viewport())
+    // Counts the maps opened, so each one starts fitted, with no ruler numbers highlighted
+    const [mapNumber, setMapNumber] = useState(0)
 
     const [dialog, setDialog] = useState<OpenDialog | null>(null)
     // A loaded map waiting for the discard warning. Without one, the warning leads to a new map
@@ -58,8 +64,9 @@ export function MapMakerPage() {
 
     // Making or loading a map ends at the map
     function finishAtMap(): void {
-        returnFocusTo.current = mapRef.current
+        returnFocusTo.current = null
         focusAfterRender(() => mapRef.current)
+        setMapNumber((number) => number + 1)
         setDialog(null)
     }
 
@@ -68,7 +75,9 @@ export function MapMakerPage() {
         onCloseAutoFocus: (event: Event) => {
             event.preventDefault()
             // One dialog can lead straight to another, which takes the focus itself
-            if (dialog === null) returnFocusTo.current?.focus()
+            if (dialog !== null) return
+            const target = returnFocusTo.current ?? mapRef.current
+            target?.focus()
         },
     }
 
@@ -143,16 +152,23 @@ export function MapMakerPage() {
             >
                 {isDesktop && <LegendZonesPanel />}
                 <div
-                    ref={mapRef}
-                    // Lets code put focus here after a map is made
-                    tabIndex={-1}
                     className={cn(
-                        'flex min-h-0 min-w-0 overflow-y-auto outline-none',
+                        'flex min-h-0 min-w-0',
+                        // Ruler numbers stick out past the ends of the map, and must never make it
+                        // scroll. The new map form may need to on a small screen
+                        doc ? 'overflow-clip' : 'overflow-y-auto',
                         !isDesktop && 'border-y',
                     )}
                 >
                     {doc ? (
-                        <MapView doc={doc} />
+                        <MapView
+                            key={mapNumber}
+                            doc={doc}
+                            viewport={viewport}
+                            mapRef={mapRef}
+                            showRulers={showRulers}
+                            swapZoom={settings.swapZoom}
+                        />
                     ) : (
                         <EmptyMap
                             titleRef={formTitleRef}
@@ -161,17 +177,20 @@ export function MapMakerPage() {
                         />
                     )}
                 </div>
-                {isDesktop && <SelectedPanel />}
+                {isDesktop && (
+                    <SelectedPanel viewport={viewport} hasMap={doc !== null} />
+                )}
             </div>
 
             {!isDesktop && (
-                <div className="px-3 py-2">
+                <div className="flex justify-between px-3 py-2">
                     <ToolButtons
                         phoneLayout
                         lockedReason={
                             doc ? LOCK_REASONS.notReady : LOCK_REASONS.noMap
                         }
                     />
+                    <ZoomPopover viewport={viewport} hasMap={doc !== null} />
                 </div>
             )}
             {!isDesktop && brush && <BrushBar brush={brush} />}
@@ -201,7 +220,7 @@ export function MapMakerPage() {
             <SettingsDialog
                 {...dialogProps}
                 open={dialog === 'settings'}
-                rulers={settings.rulers ?? isDesktop}
+                rulers={showRulers}
                 swapZoom={settings.swapZoom}
                 onChangeRulers={(rulers) => changeSettings({ rulers })}
                 onChangeSwapZoom={(swapZoom) => changeSettings({ swapZoom })}

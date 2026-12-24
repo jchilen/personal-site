@@ -1,0 +1,114 @@
+// What a wheel turn or key press does to the view. Which wheel does what is in the Map Maker's
+// input table; everything here is a plain decision, so it can be tested without a browser.
+
+export type WheelInput = {
+    deltaX: number
+    deltaY: number
+    /** 0 for pixels, 1 for lines, 2 for pages, as in WheelEvent */
+    deltaMode: number
+    /** 120 per notch. Older than the standard fields, so it may be missing */
+    wheelDeltaY?: number
+    ctrlKey: boolean
+    metaKey: boolean
+    altKey: boolean
+    shiftKey: boolean
+}
+
+export type WheelAction =
+    /** Notches turned toward you, which zooms out. Can be part of one, or negative */
+    | { type: 'zoom'; notches: number }
+    /** Multiply the zoom by `factor` */
+    | { type: 'pinch'; factor: number }
+    | { type: 'pan'; dx: number; dy: number }
+
+// Firefox can report the wheel in lines or pages
+const PIXELS_PER_DELTA = [1, 16, 400]
+
+const DELTA_PER_NOTCH = 100
+const WHEEL_DELTA_PER_NOTCH = 120
+
+const PINCH_ZOOM_SPEED = 0.01
+// Keeps one stray large event from jumping straight to a limit
+const LARGEST_PINCH = 0.5
+
+function pinchFactor(delta: number): number {
+    const step = -delta * PINCH_ZOOM_SPEED
+    return Math.exp(Math.min(LARGEST_PINCH, Math.max(-LARGEST_PINCH, step)))
+}
+
+/**
+ * How far the wheel turned. The size of a notch depends on the system's scroll settings, so anything
+ * that looks like one counts as exactly one. Trackpads and smooth-scrolling wheels send small parts
+ * of a notch, which the older wheelDeltaY measures the same way whatever the settings
+ */
+function notchesTurned({ deltaY, deltaMode, wheelDeltaY }: WheelInput): number {
+    const isNotch = deltaMode !== 0 || Math.abs(deltaY) >= DELTA_PER_NOTCH
+    if (isNotch) return Math.sign(deltaY)
+    return wheelDeltaY
+        ? -wheelDeltaY / WHEEL_DELTA_PER_NOTCH
+        : deltaY / DELTA_PER_NOTCH
+}
+
+/**
+ * Browsers report a trackpad pinch as a wheel turn with Ctrl, even though nobody is holding it. So
+ * Ctrl without a real Ctrl key down is a pinch
+ */
+export function isTrackpadPinch(
+    { ctrlKey }: Pick<WheelInput, 'ctrlKey'>,
+    ctrlKeyHeld: boolean,
+): boolean {
+    return ctrlKey && !ctrlKeyHeld
+}
+
+export function wheelAction(
+    input: WheelInput,
+    { ctrlKeyHeld, swapZoom }: { ctrlKeyHeld: boolean; swapZoom: boolean },
+): WheelAction {
+    const scale = PIXELS_PER_DELTA[input.deltaMode] ?? 1
+    const deltaX = input.deltaX * scale
+    const deltaY = input.deltaY * scale
+
+    if (isTrackpadPinch(input, ctrlKeyHeld)) {
+        return { type: 'pinch', factor: pinchFactor(deltaY) }
+    }
+    // macOS already turns Shift + wheel sideways, and other systems leave that to the page
+    if (input.shiftKey) return { type: 'pan', dx: -(deltaX || deltaY), dy: 0 }
+    // A sideways swipe is never perfectly level, so whichever direction is stronger wins
+    if (Math.abs(deltaX) > Math.abs(deltaY)) {
+        return { type: 'pan', dx: -deltaX, dy: 0 }
+    }
+    const modified = input.ctrlKey || input.metaKey || input.altKey
+    if (modified === swapZoom) {
+        return {
+            type: 'zoom',
+            notches: notchesTurned(input),
+        }
+    }
+    return { type: 'pan', dx: 0, dy: -deltaY }
+}
+
+type KeyInput = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>
+
+export type MapKeyAction =
+    | { type: 'zoomIn' }
+    | { type: 'zoomOut' }
+    | { type: 'fit' }
+    | { type: 'moveCursor'; cols: number; rows: number }
+
+const MAP_KEYS = new Map<string, MapKeyAction>([
+    ['+', { type: 'zoomIn' }],
+    // The same key as + without Shift on many keyboards
+    ['=', { type: 'zoomIn' }],
+    ['-', { type: 'zoomOut' }],
+    ['0', { type: 'fit' }],
+    ['ArrowLeft', { type: 'moveCursor', cols: -1, rows: 0 }],
+    ['ArrowRight', { type: 'moveCursor', cols: 1, rows: 0 }],
+    ['ArrowUp', { type: 'moveCursor', cols: 0, rows: -1 }],
+    ['ArrowDown', { type: 'moveCursor', cols: 0, rows: 1 }],
+])
+
+/** What a key does while the map has focus. Ctrl with + − 0 stays the browser's own zoom */
+export function mapKeyAction(input: KeyInput): MapKeyAction | null {
+    if (input.ctrlKey || input.metaKey || input.altKey) return null
+    return MAP_KEYS.get(input.key) ?? null
+}
