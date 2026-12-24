@@ -17,7 +17,7 @@ import { Stepper } from '@/components/stepper'
 import { lowerLimitReason, upperLimitReason } from '@/lib/limit-reasons'
 
 // The next value up or down. Snaps to the step first, so a typed 7 goes to 10 or 5, not 12 or 2
-function stepFrom(value: number, step: number, direction: 1 | -1) {
+function stepFrom(value: number, step: number, direction: 1 | -1): number {
     return direction === 1
         ? Math.floor(value / step) * step + step
         : Math.ceil(value / step) * step - step

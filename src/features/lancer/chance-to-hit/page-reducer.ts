@@ -38,7 +38,7 @@ export function cardsReducer(
 ): RulesetState {
     const { targets } = ruleset
     const full = targets.length >= MAX_TARGETS
-    const withTargets = (next: typeof targets) => ({
+    const withTargets = (next: typeof targets): RulesetState => ({
         ...ruleset,
         targets: next,
     })

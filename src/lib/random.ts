@@ -1,5 +1,5 @@
 // Turns text into a number (an FNV-1a hash), so the same text always gives the same number
-export function hashString(text: string) {
+export function hashString(text: string): number {
     let hash = 2166136261
     for (const char of text) {
         hash = Math.imul(hash ^ char.charCodeAt(0), 16777619)
@@ -8,7 +8,7 @@ export function hashString(text: string) {
 }
 
 // A tiny seeded random number generator (mulberry32): the same seed always gives the same sequence
-export function seededRandom(seed: number) {
+export function seededRandom(seed: number): () => number {
     let state = seed
     return () => {
         state = (state + 0x6d2b79f5) | 0

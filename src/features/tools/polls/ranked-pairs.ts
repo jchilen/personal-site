@@ -16,7 +16,7 @@ export type Win = {
 export type TraceEntry = Win & { status: 'locked' | 'skipped' }
 
 // Turns a ballot of option IDs into option positions, rejecting any ID that isn't in the poll
-function toPositions(ballot: Ballot, positions: Map<string, number>) {
+function toPositions(ballot: Ballot, positions: Map<string, number>): number[] {
     return ballot.map((id) => {
         const position = positions.get(id)
         if (position === undefined) throw new Error(`Unknown option: ${id}`)
@@ -25,7 +25,10 @@ function toPositions(ballot: Ballot, positions: Map<string, number>) {
 }
 
 /** Step 1: headToHead[a][b] is how many voters ranked option a above option b */
-export function buildHeadToHead(options: string[], ballots: Ballot[]) {
+export function buildHeadToHead(
+    options: string[],
+    ballots: Ballot[],
+): number[][] {
     const positions = new Map(options.map((id, index) => [id, index]))
     const headToHead = options.map(() => options.map(() => 0))
 
@@ -43,7 +46,7 @@ export function buildHeadToHead(options: string[], ballots: Ballot[]) {
 }
 
 /** Step 2: every pair where one option got more votes than the other (an exact tie is no win) */
-export function findWins(headToHead: number[][]) {
+export function findWins(headToHead: number[][]): Win[] {
     const wins: Win[] = []
 
     for (let a = 0; a < headToHead.length; a++) {
@@ -61,7 +64,7 @@ export function findWins(headToHead: number[][]) {
  * Step 3: strongest wins first. Equal-strength wins get a fixed but arbitrary order here
  * (by option position); the tie-break chain decides whether that order changed the winner.
  */
-export function sortWins(wins: Win[]) {
+export function sortWins(wins: Win[]): Win[] {
     return [...wins].sort(
         (a, b) => b.votes - a.votes || a.winner - b.winner || a.loser - b.loser,
     )
@@ -83,7 +86,10 @@ function reaches(
 }
 
 /** Step 4: lock each win in order, skipping any that would create a loop */
-export function lockWins(sortedWins: Win[], optionCount: number) {
+export function lockWins(
+    sortedWins: Win[],
+    optionCount: number,
+): { locked: boolean[][]; trace: TraceEntry[] } {
     const locked = Array.from({ length: optionCount }, () =>
         Array<boolean>(optionCount).fill(false),
     )
@@ -103,7 +109,7 @@ export function lockWins(sortedWins: Win[], optionCount: number) {
 }
 
 /** Step 5: group options into tiers; tier 0 is the winner (more than one option means a tie) */
-export function rankTiers(locked: boolean[][]) {
+export function rankTiers(locked: boolean[][]): number[][] {
     const remaining = new Set(locked.map((_, index) => index))
     const tiers: number[][] = []
 
@@ -126,7 +132,7 @@ export function rankTiers(locked: boolean[][]) {
 export const ORDERING_BUDGET = 1000
 
 // Splits sorted wins into groups of equal strength, strongest group first
-export function groupByStrength(sortedWins: Win[]) {
+export function groupByStrength(sortedWins: Win[]): Win[][] {
     const groups: Win[][] = []
     for (const win of sortedWins) {
         const lastGroup = groups.at(-1)
@@ -144,7 +150,7 @@ function factorial(n: number): number {
 }
 
 /** How many different orders the equal-strength wins could be processed in */
-export function countOrderings(sortedWins: Win[]) {
+export function countOrderings(sortedWins: Win[]): number {
     return groupByStrength(sortedWins).reduce(
         (total, group) => total * factorial(group.length),
         1,
@@ -163,7 +169,7 @@ function permutations<T>(items: T[]): T[][] {
 
 // Every full order of wins: each group stays in strength order, but its own wins are shuffled
 // every possible way, combined with every possible order of the groups after it
-function allOrders(groups: Win[][]) {
+function allOrders(groups: Win[][]): Win[][] {
     return groups.reduce<Win[][]>(
         (orders, group) =>
             orders.flatMap((order) =>
@@ -184,7 +190,7 @@ export function findPossibleWinners(
     sortedWins: Win[],
     optionCount: number,
     budget = ORDERING_BUDGET,
-) {
+): number[] | null {
     // Quick check: if nothing was skipped, nothing conflicted, so every order gives this result
     const { locked, trace } = lockWins(sortedWins, optionCount)
     if (trace.every((entry) => entry.status === 'locked')) {
@@ -202,7 +208,7 @@ export function findPossibleWinners(
 }
 
 /** Borda score for each option: n−1 points for a first-place ranking, n−2 for second, …, 0 for last */
-export function bordaScores(options: string[], ballots: Ballot[]) {
+export function bordaScores(options: string[], ballots: Ballot[]): number[] {
     const positions = new Map(options.map((id, index) => [id, index]))
     const scores = options.map(() => 0)
 
@@ -216,13 +222,16 @@ export function bordaScores(options: string[], ballots: Ballot[]) {
 }
 
 /** The Smith set: the smallest group of options that each beat every option outside the group */
-export function smithSet(headToHead: number[][]) {
+export function smithSet(headToHead: number[][]): number[] {
     const count = headToHead.length
-    const beatsOrTies = (a: number, b: number) =>
+    const beatsOrTies = (a: number, b: number): boolean =>
         headToHead[a][b] >= headToHead[b][a]
 
     // Every option you can get to from `option` by following beat-or-tie results
-    const reachable = (option: number, seen = new Set<number>()) => {
+    const reachable = (
+        option: number,
+        seen = new Set<number>(),
+    ): Set<number> => {
         seen.add(option)
         for (let next = 0; next < count; next++) {
             if (!seen.has(next) && beatsOrTies(option, next))
@@ -246,7 +255,7 @@ export function pickByRandomBallot(
     options: string[],
     ballots: Ballot[],
     random: () => number,
-) {
+): { winner: number; ballotIndex: number } {
     const positions = new Map(options.map((id, index) => [id, index]))
     const ballotIndex = Math.floor(random() * ballots.length)
     const ranked = toPositions(ballots[ballotIndex], positions)

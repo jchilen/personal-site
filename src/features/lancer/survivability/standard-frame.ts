@@ -7,7 +7,7 @@ import type { Frame } from './survivability-types'
  */
 export function standardFrame(frames: Frame[]): Frame {
     if (frames.length === 0) throw new Error('There are no frames to average')
-    const average = (stat: (frame: Frame) => number) =>
+    const average = (stat: (frame: Frame) => number): number =>
         Math.round(
             frames.reduce((total, frame) => total + stat(frame), 0) /
                 frames.length,

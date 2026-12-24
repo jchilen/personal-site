@@ -29,11 +29,11 @@ export function useNumberField({
 
     const number = Number(text === '' ? previous : text) // empty → keep using the previous value
 
-    function setNumber(next: number) {
+    function setNumber(next: number): void {
         setText(String(Math.min(max, Math.max(0, next))))
     }
 
-    function clean(raw: string) {
+    function clean(raw: string): string {
         if (!decimal) return raw.replace(/\D/g, '')
         // Keep digits and only the first decimal point
         const [whole, ...rest] = raw.replace(/[^\d.]/g, '').split('.')

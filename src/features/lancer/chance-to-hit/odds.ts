@@ -119,7 +119,12 @@ function total(entries: [string, number][]): Total {
 export function attackTotals(
     you: YourSettings,
     target: TargetEffects = NO_TARGET_EFFECTS,
-) {
+): {
+    accuracy: Total
+    difficulty: Total
+    bonus: Total
+    netAccuracy: number
+} {
     const tech = you.attackType === 'tech'
     // Tech attacks ignore cover and aren't affected by Engaged, so both count as off
     const cover = tech ? 'none' : target.cover

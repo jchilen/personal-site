@@ -3,7 +3,7 @@ export type Point = { x: number; y: number }
 
 const SQRT3 = Math.sqrt(3)
 
-export function hexWidth(size: number) {
+export function hexWidth(size: number): number {
     return SQRT3 * size
 }
 

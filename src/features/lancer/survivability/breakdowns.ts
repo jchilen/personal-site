@@ -42,7 +42,7 @@ export function statParts(
     const sync = build.fullSubjectivitySync
         ? Math.min(2, Math.max(0, 20 - withEvasion))
         : 0
-    const parts = (...list: StatPart[]) =>
+    const parts = (...list: StatPart[]): StatPart[] =>
         list.filter((part, index) => index === 0 || part.amount !== 0)
 
     return {

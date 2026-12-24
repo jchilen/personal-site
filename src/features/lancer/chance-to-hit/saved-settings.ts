@@ -155,7 +155,8 @@ export function restoreState(saved: unknown): PageState {
         return typeof value === 'boolean' ? value : DEFAULT_STATE[key]
     }
     const rulesets = fields(s.rulesets)
-    const ruleset = (name: Ruleset) => restoreRuleset(rulesets?.[name])
+    const ruleset = (name: Ruleset): RulesetState =>
+        restoreRuleset(rulesets?.[name])
 
     return {
         attackType: oneOf(s.attackType, ATTACK_TYPES, DEFAULT_STATE.attackType),

@@ -35,13 +35,13 @@ const FOCUS_ODDS = 0.8
 const BASE_ODDS = 0.06
 const FOCUS_REACH = 140
 
-function emptyOddsAt(distance: number, reach: number) {
+function emptyOddsAt(distance: number, reach: number): number {
     const t = Math.min(distance / reach, 1)
     const eased = t * t * (3 - 2 * t) // "smoothstep": eases in and out instead of a straight line
     return BASE_ODDS + (FOCUS_ODDS - BASE_ODDS) * (1 - eased) ** 0.7
 }
 
-function randomSlot(emptyOdds: number) {
+function randomSlot(emptyOdds: number): number {
     if (Math.random() < emptyOdds) return EMPTY_SLOT
 
     let roll = Math.random() * TOTAL_WEIGHT

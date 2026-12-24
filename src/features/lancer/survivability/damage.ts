@@ -63,7 +63,7 @@ export function damageInstance(
     armor: number,
     traits: Defender['damageTraits'],
 ): number {
-    const order = (part: DamagePart) =>
+    const order = (part: DamagePart): number =>
         ARMOR_ORDER[traits[part.type] ?? 'unresisted']
     let armorLeft = armor
     const byType = new Map<DamageType, number>()
@@ -102,10 +102,10 @@ export function attackDamage(
     const chance = hitChance(defense, weapon.attackBonus, netAccuracy)
 
     const reliable = tags.Reliable ?? 0
-    const armorEligible = (type: DamageType) =>
+    const armorEligible = (type: DamageType): boolean =>
         !('AP' in tags) && type !== 'Burn' && type !== 'Heat'
     // Heat isn't damage, so it counts 0 everywhere, including after the Reliable floor
-    const amountOf = (type: DamageType, amount: number) =>
+    const amountOf = (type: DamageType, amount: number): number =>
         type === 'Heat' ? 0 : amount
 
     const parts: DamagePart[] = weapon.damage.map((damage) => ({

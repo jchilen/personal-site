@@ -99,9 +99,9 @@ const SIZES: Record<string, { width: number; height: number } | undefined> =
     artSizes
 
 // The browser reserves the image's space from these before it loads, so nothing jumps around
-export function artSize(art: Art) {
+export function artSize(art: Art): { width: number; height: number } {
     return SIZES[art.slug] ?? { width: 1, height: 1 }
 }
 
-export const smallSrc = (art: Art) => `/gallery/${art.slug}-small.webp`
-export const largeSrc = (art: Art) => `/gallery/${art.slug}-large.webp`
+export const smallSrc = (art: Art): string => `/gallery/${art.slug}-small.webp`
+export const largeSrc = (art: Art): string => `/gallery/${art.slug}-large.webp`

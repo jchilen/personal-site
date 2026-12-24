@@ -39,7 +39,7 @@ function toPlace(
     decision: Exclude<Decision, { result: 'no-votes' }>,
     options: string[],
 ): Place {
-    const label = (position: number) => options[position]
+    const label = (position: number): string => options[position]
     const option = label(decision.winner)
     if (decision.result === 'ranked-pairs')
         return { option, decidedBy: 'ranked-pairs' }

@@ -26,7 +26,7 @@ export function winnerSummary(first: Place): string {
     }
 }
 
-/** One se/** How a tiebreak decided a place, or null when Ranked Pairs alone decided it */
+/** One sentence on how a tiebreak decided a place, or null when Ranked Pairs alone decided it */
 export function describeTiebreak(
     place: Place,
     position: number,

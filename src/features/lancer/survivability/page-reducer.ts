@@ -34,7 +34,7 @@ export type PageAction =
     // Adds a card at the bottom from a saved build, with its frame, name, and settings
     | { type: 'loadBuild'; build: SavedBuild }
 
-const indexOf = (cards: BuildCard[], id: string) =>
+const indexOf = (cards: BuildCard[], id: string): number =>
     cards.findIndex((card) => card.id === id)
 
 /*
