@@ -1,0 +1,9 @@
+{
+    "version": 1,
+    "grid": { "kind": "square", "cols": 8, "rows": 4 },
+    "tiles": [],
+    "zones": [],
+    "legend": [],
+    "customZoneTypes": [],
+    "zoneStampSizes": {}
+}

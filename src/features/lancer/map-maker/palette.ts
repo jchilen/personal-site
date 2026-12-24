@@ -37,3 +37,7 @@ export function numberColor(fill: string): '#000000' | '#ffffff' {
     const contrastWithWhite = 1.05 / (light + 0.05)
     return contrastWithBlack >= contrastWithWhite ? '#000000' : '#ffffff'
 }
+
+/** The map's own colors, the same in light and dark mode */
+export const MAP_BACKGROUND = '#000000'
+export const GRID_LINE_COLOR = '#5b5f66'

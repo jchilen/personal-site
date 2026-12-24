@@ -2,6 +2,7 @@ import { useState, type ChangeEvent } from 'react'
 
 type NumberFieldOptions = {
     max: number
+    min?: number // anything lower becomes this once typing ends
     initial?: number
     decimal?: boolean // allow one decimal point, like 6.5
 }
@@ -21,16 +22,18 @@ export type NumberField = {
 // A number input that can be emptied while editing and restores its previous value if left empty
 export function useNumberField({
     max,
+    min = 0,
     initial = 0,
     decimal = false,
 }: NumberFieldOptions): NumberField {
     const [text, setText] = useState(String(initial))
     const [previous, setPrevious] = useState(String(initial)) // the value when editing started
 
-    const number = Number(text === '' ? previous : text) // empty → keep using the previous value
+    // Empty → keep using the previous value
+    const number = Math.max(min, Number(text === '' ? previous : text))
 
     function setNumber(next: number): void {
-        setText(String(Math.min(max, Math.max(0, next))))
+        setText(String(Math.min(max, Math.max(min, next))))
     }
 
     function clean(raw: string): string {
@@ -58,6 +61,7 @@ export function useNumberField({
         onBlur: () => {
             // Left empty, or just "." → put the old value back
             if (text === '' || Number.isNaN(Number(text))) setText(previous)
+            else if (Number(text) < min) setText(String(min))
         },
     }
 

@@ -21,6 +21,9 @@ import { prefersReducedMotion, scrollBehavior } from '@/lib/motion'
 
 type CategoryBarProps = {
     floating?: boolean
+    // For a page that fills the window and can't scroll: the open category's cards scroll inside
+    // their panel instead, so none are out of reach on a short screen
+    scrollCards?: boolean
     idle?: ReactNode
 }
 
@@ -235,6 +238,7 @@ type CategoryCardsProps = {
     isLeaving: boolean
     onAnimationEnd: () => void
     className: string
+    scrollCards?: boolean
     // Shown before the cards, like the floating panel's side label
     children?: ReactNode
 }
@@ -245,6 +249,7 @@ function CategoryCards({
     isLeaving,
     onAnimationEnd,
     className,
+    scrollCards = false,
     children,
 }: CategoryCardsProps) {
     return (
@@ -260,6 +265,7 @@ function CategoryCards({
                 className={cn(
                     'flex flex-wrap justify-center gap-4 *:pointer-events-auto',
                     category.items.length >= 4 && 'max-w-124',
+                    scrollCards && 'max-h-[calc(100dvh-11rem)] overflow-y-auto',
                 )}
             >
                 {category.items.map((item, index) => (
@@ -408,7 +414,7 @@ function HomeCategoryBar({ idle }: { idle?: ReactNode }) {
 
 // Every other page: a row of mini hexes at the top of the page, with the open category's cards in a
 // panel below it
-function FloatingCategoryBar() {
+function FloatingCategoryBar({ scrollCards }: { scrollCards: boolean }) {
     const dockRef = useRef<HTMLDivElement>(null)
     const {
         selectedId,
@@ -475,6 +481,7 @@ function FloatingCategoryBar() {
                         category={displayedCategory}
                         isLeaving={isLeaving}
                         onAnimationEnd={finishLeaving}
+                        scrollCards={scrollCards}
                         // The panel scans in and out with its cards, rather than appearing first
                         className={cn(
                             'pointer-events-auto relative border border-l-0 bg-muted py-4 pr-4 pl-10 motion-reduce:animate-none',
@@ -499,6 +506,14 @@ function FloatingCategoryBar() {
 }
 
 /** The site's section hexes: full size on the home page, a floating mini dock everywhere else */
-export function CategoryBar({ floating = false, idle }: CategoryBarProps) {
-    return floating ? <FloatingCategoryBar /> : <HomeCategoryBar idle={idle} />
+export function CategoryBar({
+    floating = false,
+    scrollCards = false,
+    idle,
+}: CategoryBarProps) {
+    return floating ? (
+        <FloatingCategoryBar scrollCards={scrollCards} />
+    ) : (
+        <HomeCategoryBar idle={idle} />
+    )
 }

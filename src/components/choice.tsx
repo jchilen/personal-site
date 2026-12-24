@@ -6,7 +6,8 @@ import { eyebrowClass } from '@/components/text-styles'
 
 type ChoiceProps<T extends string> = {
     label: string
-    value: T
+    // null while nothing has been picked yet
+    value: T | null
     options: [T, string][]
     onChange: (value: T) => void
     // Why the choice doesn't apply right now. Setting it locks the choice: faded and striped,
@@ -17,7 +18,7 @@ type ChoiceProps<T extends string> = {
     hints?: Partial<Record<T, string>>
 }
 
-/** A labeled row of buttons where exactly one is selected */
+/** A labeled row of buttons where one is selected, or none until the first pick */
 export function Choice<T extends string>({
     label,
     value,
@@ -34,7 +35,7 @@ export function Choice<T extends string>({
             <ToggleGroup
                 type="single"
                 aria-label={label}
-                value={value}
+                value={value ?? ''}
                 onValueChange={(next) => {
                     // Radix sends a plain string, so find the option it belongs to. Clicking the
                     // selected button again sends '', which matches none and leaves the choice as
