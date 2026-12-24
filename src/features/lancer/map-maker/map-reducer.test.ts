@@ -1,0 +1,717 @@
+import { describe, expect, test } from 'vitest'
+import type { CellId } from '@/lib/grid/types'
+import { mapObjects, zoneAreas } from './derive'
+import { MAX_UNDO_STEPS } from './history'
+import {
+    mapReducer,
+    EMPTY_STATE,
+    type MapAction,
+    type MapState,
+} from './map-reducer'
+import {
+    DEFAULT_LEGEND,
+    hasContent,
+    isDefaultLegend,
+    type GridSize,
+    type LegendType,
+    type MapDoc,
+    type TileFill,
+} from './map-state'
+import { customZoneKey } from './zones'
+
+const RED: TileFill = { color: '#ff0000', height: 2, name: 'Wall' }
+const BLUE: TileFill = { color: '#0000ff', height: 1 }
+const FIRE = { name: 'Fire', color: '#ff8800' }
+const FIRE_KEY = customZoneKey(FIRE)
+
+const TOWER: LegendType = {
+    id: 'tower',
+    color: '#b4acfa',
+    height: 3,
+    footprint: 3,
+    flipped: false,
+}
+
+function start(
+    grid: GridSize = { kind: 'square', cols: 6, rows: 6 },
+): MapState {
+    return mapReducer(EMPTY_STATE, { type: 'newMap', grid })
+}
+
+function after(state: MapState, ...actions: MapAction[]): MapState {
+    return actions.reduce(mapReducer, state)
+}
+
+function docOf({ doc }: MapState): MapDoc {
+    if (!doc) throw new Error('Expected a map')
+    return doc
+}
+
+// Just what's on the map, for comparing before and after an undo
+function content(state: MapState) {
+    const { grid, tiles, zones } = docOf(state)
+    return { grid, tiles, zones }
+}
+
+const paint = (fill: TileFill, ...cells: CellId[]): MapAction => ({
+    type: 'paintTiles',
+    fill,
+    cells,
+})
+const zone = (
+    key: 'OZ' | 'EZ' | typeof FIRE_KEY,
+    ...cells: CellId[]
+): MapAction => ({
+    type: 'paintZone',
+    zone: key,
+    cells,
+})
+const objectSizes = (state: MapState): number[] =>
+    mapObjects(docOf(state)).map(({ cells }) => cells.size)
+
+describe('before there is a map', () => {
+    test('nothing but making or loading one does anything', () => {
+        expect(after(EMPTY_STATE, paint(RED, '0,0'), { type: 'undo' })).toBe(
+            EMPTY_STATE,
+        )
+    })
+})
+
+describe('new map', () => {
+    const grid: GridSize = { kind: 'hex', cols: 10, rows: 8 }
+
+    test('the first one is empty, with the default legend', () => {
+        const doc = docOf(start(grid))
+        expect(doc.grid).toEqual(grid)
+        expect(hasContent(doc)).toBe(false)
+        expect(isDefaultLegend(doc)).toBe(true)
+    })
+
+    test('a later one keeps the legend, zone types, and stamp sizes, and clears the rest', () => {
+        const before = after(
+            start(),
+            { type: 'addLegendType', legendType: TOWER },
+            {
+                type: 'addCustomZoneType',
+                zoneType: { id: 'f', ...FIRE, stampSize: 3 },
+            },
+            { type: 'setZoneStampSize', zone: 'EZ', size: 4 },
+            paint(RED, '0,0'),
+            zone('EZ', '1,1'),
+        )
+        const made = after(before, { type: 'newMap', grid })
+        const doc = docOf(made)
+        expect(hasContent(doc)).toBe(false)
+        expect(doc.legend).toEqual([...DEFAULT_LEGEND, TOWER])
+        expect(doc.customZoneTypes).toEqual([
+            { id: 'f', ...FIRE, stampSize: 3 },
+        ])
+        expect(doc.zoneStampSizes).toEqual({ EZ: 4 })
+        expect(after(made, { type: 'undo' })).toBe(made)
+    })
+})
+
+describe('hasContent', () => {
+    test('is true with only objects or only zones, until they’re gone', () => {
+        const painted = after(start(), paint(RED, '0,0'))
+        const zoned = after(start(), zone('OZ', '0,0'))
+        expect(hasContent(docOf(painted))).toBe(true)
+        expect(hasContent(docOf(zoned))).toBe(true)
+        const erased = after(zoned, {
+            type: 'eraseZone',
+            zone: 'OZ',
+            cells: ['0,0'],
+        })
+        expect(hasContent(docOf(erased))).toBe(false)
+    })
+})
+
+describe('loading a map', () => {
+    test('replaces everything, legend included, and clears undo', () => {
+        const file = docOf(
+            after(
+                start(),
+                { type: 'addLegendType', legendType: TOWER },
+                paint(BLUE, '2,2'),
+            ),
+        )
+        const loaded = after(start(), paint(RED, '0,0'), {
+            type: 'loadMap',
+            doc: file,
+        })
+        expect(loaded.doc).toBe(file)
+        expect(after(loaded, { type: 'undo' })).toBe(loaded)
+    })
+})
+
+describe('painting', () => {
+    test('newest wins, only on the tiles it covers', () => {
+        const { tiles } = docOf(
+            after(start(), paint(RED, '0,0', '1,0', '2,0'), paint(BLUE, '1,0')),
+        )
+        expect(tiles.get('0,0')).toEqual(RED)
+        expect(tiles.get('1,0')).toEqual(BLUE)
+        expect(tiles.get('2,0')).toEqual(RED)
+    })
+
+    test('leaves out tiles that are off the map', () => {
+        const state = after(
+            start(),
+            paint(RED, '5,5', '6,5', '-1,1'),
+            zone('OZ', '0,0', '9,9'),
+        )
+        expect([...docOf(state).tiles.keys()]).toEqual(['5,5'])
+        expect([...(docOf(state).zones.get('OZ') ?? [])]).toEqual(['0,0'])
+    })
+
+    test('works on the half hexes', () => {
+        const state = after(
+            start({ kind: 'hex', cols: 4, rows: 3 }),
+            paint(RED, '-1,1', '4,0'),
+        )
+        expect(docOf(state).tiles.size).toBe(2)
+    })
+})
+
+describe('erasing', () => {
+    test('objects: removes any object, and leaves zones', () => {
+        const { tiles, zones } = docOf(
+            after(
+                start(),
+                paint(RED, '0,0'),
+                paint(BLUE, '1,0'),
+                zone('OZ', '0,0'),
+                {
+                    type: 'eraseTiles',
+                    cells: ['0,0', '1,0'],
+                },
+            ),
+        )
+        expect(tiles.size).toBe(0)
+        expect(zones.get('OZ')?.size).toBe(1)
+    })
+
+    test('zones: removes only that type, and leaves objects', () => {
+        const { tiles, zones } = docOf(
+            after(
+                start(),
+                paint(RED, '0,0'),
+                zone('OZ', '0,0'),
+                zone('EZ', '0,0', '1,0'),
+                {
+                    type: 'eraseZone',
+                    zone: 'EZ',
+                    cells: ['0,0'],
+                },
+            ),
+        )
+        expect(tiles.size).toBe(1)
+        expect(zones).toEqual(
+            new Map([
+                ['OZ', new Set(['0,0'])],
+                ['EZ', new Set(['1,0'])],
+            ]),
+        )
+    })
+
+    test('a custom zone only matches the same name and color', () => {
+        const recolored = customZoneKey({ ...FIRE, color: '#ff0000' })
+        const state = after(start(), zone(FIRE_KEY, '0,0'))
+        expect(
+            after(state, {
+                type: 'eraseZone',
+                zone: recolored,
+                cells: ['0,0'],
+            }),
+        ).toBe(state)
+    })
+})
+
+describe('editing placed pieces', () => {
+    test('matching a neighbor merges with it', () => {
+        const state = after(
+            start(),
+            paint(RED, '0,0', '1,0'),
+            paint(BLUE, '2,0'),
+        )
+        expect(objectSizes(state)).toEqual([2, 1])
+        const { color, height } = RED
+        const edited = after(state, {
+            type: 'editTiles',
+            cells: ['2,0'],
+            changes: { color, height },
+        })
+        expect(objectSizes(edited)).toEqual([3])
+    })
+
+    test('an empty name removes it, and empty tiles stay empty', () => {
+        const { tiles } = docOf(
+            after(start(), paint(RED, '0,0'), {
+                type: 'editTiles',
+                cells: ['0,0', '1,0'],
+                changes: { name: '' },
+            }),
+        )
+        expect(tiles).toEqual(
+            new Map([['0,0', { color: '#ff0000', height: 2 }]]),
+        )
+    })
+
+    test('capital letters in a color make no difference', () => {
+        const state = after(
+            start(),
+            paint(RED, '0,0'),
+            paint({ ...RED, color: '#FF0000' }, '1,0'),
+        )
+        expect(objectSizes(state)).toEqual([2])
+    })
+
+    test('a custom zone area changes on its own', () => {
+        // Two separate Fire areas. Only the first is edited
+        const state = after(start(), zone(FIRE_KEY, '0,0', '1,0', '4,4'), {
+            type: 'editZone',
+            zone: FIRE_KEY,
+            cells: ['0,0', '1,0'],
+            changes: { name: 'Smoke' },
+        })
+        const smoke = customZoneKey({ ...FIRE, name: 'Smoke' })
+        expect(docOf(state).zones).toEqual(
+            new Map([
+                [FIRE_KEY, new Set(['4,4'])],
+                [smoke, new Set(['0,0', '1,0'])],
+            ]),
+        )
+    })
+
+    test('a custom zone edited to match its neighbor merges with it', () => {
+        const smoke = customZoneKey({ ...FIRE, name: 'Smoke' })
+        const state = after(
+            start(),
+            zone(FIRE_KEY, '0,0'),
+            { type: 'paintZone', zone: smoke, cells: ['1,0'] },
+            {
+                type: 'editZone',
+                zone: smoke,
+                cells: ['1,0'],
+                changes: { name: 'Fire' },
+            },
+        )
+        expect(zoneAreas(docOf(state))).toEqual([
+            { zone: FIRE_KEY, cells: new Set(['0,0', '1,0']) },
+        ])
+    })
+
+    test('passing through another zone’s color while picking one leaves that zone alone', () => {
+        const other = customZoneKey({ ...FIRE, color: '#00ff00' })
+        const color = (value: string): MapAction => ({
+            type: 'editZone',
+            zone: FIRE_KEY,
+            cells: ['0,0'],
+            changes: { color: value },
+        })
+        const state = after(
+            start(),
+            zone(FIRE_KEY, '0,0'),
+            { type: 'paintZone', zone: other, cells: ['0,0', '1,0'] },
+            { type: 'beginStep', kind: 'edit' },
+            color('#00ff00'),
+            color('#0000ff'),
+            { type: 'endStep' },
+        )
+        expect(docOf(state).zones).toEqual(
+            new Map([
+                [other, new Set(['0,0', '1,0'])],
+                [
+                    customZoneKey({ ...FIRE, color: '#0000ff' }),
+                    new Set(['0,0']),
+                ],
+            ]),
+        )
+    })
+
+    test('built-in zones can’t be edited', () => {
+        const state = after(start(), zone('OZ', '0,0'))
+        expect(
+            after(state, {
+                type: 'editZone',
+                zone: 'OZ',
+                cells: ['0,0'],
+                changes: { name: 'Mine' },
+            }),
+        ).toBe(state)
+    })
+})
+
+describe('undo and redo', () => {
+    const base = after(
+        start({ kind: 'hex', cols: 6, rows: 6 }),
+        paint(RED, '1,1', '2,1', '-1,1'),
+        zone('OZ', '1,1', '2,1'),
+        zone(FIRE_KEY, '3,3', '4,3'),
+    )
+    const none = { top: 0, right: 0, bottom: 0, left: 0 }
+
+    const steps: [string, MapAction][] = [
+        ['stamping', paint(BLUE, '2,1', '3,1')],
+        ['erasing objects', { type: 'eraseTiles', cells: ['1,1'] }],
+        [
+            'editing an object',
+            { type: 'editTiles', cells: ['1,1'], changes: { height: 5 } },
+        ],
+        ['deleting tiles', { type: 'deleteTiles', cells: ['1,1', '2,1'] }],
+        ['stamping a zone', zone('EZ', '0,0', '1,1')],
+        ['erasing a zone', { type: 'eraseZone', zone: 'OZ', cells: ['1,1'] }],
+        [
+            'deleting a zone',
+            { type: 'deleteZone', zone: 'OZ', cells: ['1,1', '2,1'] },
+        ],
+        [
+            'editing a custom zone',
+            {
+                type: 'editZone',
+                zone: FIRE_KEY,
+                cells: ['3,3'],
+                changes: { name: 'Ice' },
+            },
+        ],
+        [
+            'growing the map',
+            { type: 'resize', change: { ...none, left: 2, top: 2 } },
+        ],
+        [
+            'shifting the map',
+            { type: 'resize', change: { ...none, top: 1, shift: 'left' } },
+        ],
+        [
+            'cutting the map',
+            { type: 'resize', change: { ...none, right: -4, bottom: -3 } },
+        ],
+    ]
+
+    test.each(steps)('%s', (_, action) => {
+        const changed = after(base, action)
+        expect(content(changed)).not.toEqual(content(base))
+        const undone = after(changed, { type: 'undo' })
+        expect(content(undone)).toEqual(content(base))
+        const redone = after(undone, { type: 'redo' })
+        expect(content(redone)).toEqual(content(changed))
+        // And once more, to check that redoing left a working undo step
+        expect(content(after(redone, { type: 'undo' }))).toEqual(content(base))
+    })
+
+    test('go back through several steps in order', () => {
+        const actions = steps.map(([, action]) => action)
+        const states = actions.reduce<MapState[]>(
+            (all, action) => [...all, mapReducer(all[all.length - 1], action)],
+            [base],
+        )
+        let state = states[states.length - 1]
+        for (const expected of states.toReversed().slice(1)) {
+            // Some of these actions change nothing by the time they run, and add no step
+            if (state.history.past.length === expected.history.past.length)
+                continue
+            state = after(state, { type: 'undo' })
+            expect(content(state)).toEqual(content(expected))
+        }
+        expect(content(state)).toEqual(content(base))
+    })
+
+    test('a new change clears what was left to redo', () => {
+        const state = after(
+            base,
+            paint(BLUE, '0,0'),
+            { type: 'undo' },
+            paint(RED, '0,0'),
+        )
+        expect(after(state, { type: 'redo' })).toBe(state)
+    })
+
+    test('a change that does nothing adds no step', () => {
+        expect(after(base, paint(RED, '1,1'))).toBe(base)
+        expect(after(base, { type: 'eraseTiles', cells: ['5,5'] })).toBe(base)
+        expect(after(base, { type: 'resize', change: none })).toBe(base)
+    })
+
+    test('nothing to undo or redo changes nothing', () => {
+        const state = start()
+        expect(after(state, { type: 'undo' })).toBe(state)
+        expect(after(state, { type: 'redo' })).toBe(state)
+    })
+
+    test('only the latest steps are kept', () => {
+        const paints = Array.from({ length: MAX_UNDO_STEPS + 5 }, (_, i) =>
+            paint({ color: '#ff0000', height: i % 2 ? 1 : 2 }, '0,0'),
+        )
+        const full = after(start(), ...paints)
+        const undone = after(
+            full,
+            ...paints.map((): MapAction => ({ type: 'undo' })),
+        )
+        expect(undone.history.future).toHaveLength(MAX_UNDO_STEPS)
+        // The first 5 steps are gone, so the tile is still painted
+        expect(docOf(undone).tiles.size).toBe(1)
+    })
+})
+
+describe('strokes', () => {
+    const begin: MapAction = { type: 'beginStep', kind: 'draw' }
+    const end: MapAction = { type: 'endStep' }
+
+    test('are one undo step, however many tiles they paint', () => {
+        const before = after(start(), paint(BLUE, '1,0'))
+        const drawn = after(
+            before,
+            begin,
+            paint(RED, '0,0'),
+            paint(RED, '1,0'),
+            paint(RED, '2,0'),
+            end,
+        )
+        expect(docOf(drawn).tiles.size).toBe(3)
+        expect(drawn.history.past.map(({ kind }) => kind)).toEqual([
+            'stamp',
+            'draw',
+        ])
+        expect(content(after(drawn, { type: 'undo' }))).toEqual(content(before))
+    })
+
+    test('that end up changing nothing add no step', () => {
+        const state = after(
+            start(),
+            begin,
+            paint(RED, '0,0'),
+            { type: 'eraseTiles', cells: ['0,0'] },
+            end,
+        )
+        expect(state.history.past).toEqual([])
+    })
+
+    test('ignore undo until they end', () => {
+        const state = after(
+            start(),
+            paint(BLUE, '5,5'),
+            begin,
+            paint(RED, '0,0'),
+        )
+        expect(after(state, { type: 'undo' })).toBe(state)
+    })
+
+    test('that never ended are kept when the next one starts', () => {
+        const state = after(
+            start(),
+            begin,
+            paint(RED, '0,0'),
+            begin,
+            paint(RED, '1,0'),
+            end,
+        )
+        expect(state.history.past).toHaveLength(2)
+    })
+})
+
+describe('legend and zone types', () => {
+    const [firstDefault] = DEFAULT_LEGEND
+
+    test('changes aren’t undo steps, and undo leaves them alone', () => {
+        const state = after(
+            start(),
+            paint(RED, '0,0'),
+            { type: 'addLegendType', legendType: TOWER },
+            { type: 'editLegendType', id: 'tower', changes: { height: 4 } },
+            {
+                type: 'addCustomZoneType',
+                zoneType: { id: 'f', ...FIRE, stampSize: 1 },
+            },
+        )
+        expect(state.history.past).toHaveLength(1)
+        const undone = docOf(after(state, { type: 'undo' }))
+        expect(undone.tiles.size).toBe(0)
+        expect(undone.legend.at(-1)).toEqual({ ...TOWER, height: 4 })
+        expect(undone.customZoneTypes).toHaveLength(1)
+    })
+
+    test('editing or deleting a type leaves placed pieces alone', () => {
+        const state = after(
+            start(),
+            {
+                type: 'addCustomZoneType',
+                zoneType: { id: 'f', ...FIRE, stampSize: 1 },
+            },
+            paint(firstDefault, '0,0'),
+            zone(FIRE_KEY, '0,0'),
+        )
+        const edited = after(
+            state,
+            {
+                type: 'editLegendType',
+                id: firstDefault.id,
+                changes: { color: '#ffffff' },
+            },
+            { type: 'editCustomZoneType', id: 'f', changes: { name: 'Smoke' } },
+        )
+        const removed = after(
+            edited,
+            { type: 'removeLegendType', id: firstDefault.id },
+            { type: 'removeCustomZoneType', id: 'f' },
+        )
+        expect(docOf(edited).customZoneTypes[0].name).toBe('Smoke')
+        expect(docOf(removed).customZoneTypes).toEqual([])
+        expect(docOf(removed).legend).toHaveLength(DEFAULT_LEGEND.length - 1)
+        expect(content(edited)).toEqual(content(state))
+        expect(content(removed)).toEqual(content(state))
+    })
+
+    test('adding a zone type that already exists does nothing', () => {
+        const state = after(start(), {
+            type: 'addCustomZoneType',
+            zoneType: { id: 'f', ...FIRE, stampSize: 1 },
+        })
+        expect(
+            after(state, {
+                type: 'addCustomZoneType',
+                zoneType: { id: 'g', ...FIRE, stampSize: 2 },
+            }),
+        ).toBe(state)
+    })
+
+    test('resetting brings back the defaults and leaves the map alone', () => {
+        const state = after(
+            start(),
+            { type: 'removeLegendType', id: firstDefault.id },
+            {
+                type: 'addCustomZoneType',
+                zoneType: { id: 'f', ...FIRE, stampSize: 1 },
+            },
+            paint(RED, '0,0'),
+            zone(FIRE_KEY, '1,1'),
+        )
+        expect(isDefaultLegend(docOf(state))).toBe(false)
+        const reset = after(state, { type: 'resetLegend' })
+        expect(isDefaultLegend(docOf(reset))).toBe(true)
+        expect(content(reset)).toEqual(content(state))
+    })
+
+    test.each<[string, MapAction]>([
+        [
+            'an edited type',
+            {
+                type: 'editLegendType',
+                id: firstDefault.id,
+                changes: { footprint: 2 },
+            },
+        ],
+        [
+            'a flipped type',
+            {
+                type: 'editLegendType',
+                id: firstDefault.id,
+                changes: { flipped: true },
+            },
+        ],
+        [
+            'a named type',
+            {
+                type: 'editLegendType',
+                id: firstDefault.id,
+                changes: { name: 'Hab' },
+            },
+        ],
+        ['a new type', { type: 'addLegendType', legendType: TOWER }],
+        [
+            'a custom zone',
+            {
+                type: 'addCustomZoneType',
+                zoneType: { id: 'f', ...FIRE, stampSize: 1 },
+            },
+        ],
+    ])('%s means there is something to reset', (_, action) => {
+        expect(isDefaultLegend(docOf(after(start(), action)))).toBe(false)
+    })
+})
+
+describe('resizing', () => {
+    const none = { top: 0, right: 0, bottom: 0, left: 0 }
+    const hexes = after(
+        start({ kind: 'hex', cols: 4, rows: 4 }),
+        // An up triangle, and the half hexes on both sides
+        paint(RED, '1,0', '0,1', '1,1'),
+        paint(BLUE, '4,0', '-1,1'),
+        zone('OZ', '1,0', '0,1'),
+    )
+
+    test('one row on top, shifted right: shapes move whole, and the right half hex falls off', () => {
+        const { grid, tiles, zones } = docOf(
+            after(hexes, {
+                type: 'resize',
+                change: { ...none, top: 1, shift: 'right' },
+            }),
+        )
+        expect(grid).toEqual({ kind: 'hex', cols: 4, rows: 5 })
+        // The left half hex becomes the full hex (0, 2)
+        expect(tiles).toEqual(
+            new Map([
+                ['1,1', RED],
+                ['1,2', RED],
+                ['2,2', RED],
+                ['0,2', BLUE],
+            ]),
+        )
+        expect(zones.get('OZ')).toEqual(new Set(['1,1', '1,2']))
+    })
+
+    test('one row on top, shifted left: the left half hex falls off', () => {
+        const { tiles } = docOf(
+            after(hexes, {
+                type: 'resize',
+                change: { ...none, top: 1, shift: 'left' },
+            }),
+        )
+        expect(tiles).toEqual(
+            new Map([
+                ['0,1', RED],
+                ['0,2', RED],
+                ['1,2', RED],
+                ['3,1', BLUE],
+            ]),
+        )
+    })
+
+    test('cutting through an object splits it', () => {
+        // A U shape. Without its bottom row, the two legs are separate
+        const state = after(
+            start(),
+            paint(RED, '0,0', '0,1', '0,2', '1,2', '2,2', '2,1', '2,0'),
+        )
+        expect(objectSizes(state)).toEqual([7])
+        const cut = after(state, {
+            type: 'resize',
+            change: { ...none, bottom: -4 },
+        })
+        expect(objectSizes(cut)).toEqual([2, 2])
+    })
+
+    test('a zone with no tiles left is gone', () => {
+        const state = after(start(), zone('EZ', '5,5'), {
+            type: 'resize',
+            change: { ...none, right: -1 },
+        })
+        expect(docOf(state).zones.size).toBe(0)
+    })
+
+    test('does nothing past the size limits, or without the shift it needs', () => {
+        expect(
+            after(hexes, { type: 'resize', change: { ...none, right: 47 } }),
+        ).toBe(hexes)
+        expect(
+            after(hexes, { type: 'resize', change: { ...none, bottom: -4 } }),
+        ).toBe(hexes)
+        expect(
+            after(hexes, { type: 'resize', change: { ...none, top: 1 } }),
+        ).toBe(hexes)
+        const largest = after(hexes, {
+            type: 'resize',
+            change: { ...none, right: 46 },
+        })
+        expect(docOf(largest).grid.cols).toBe(50)
+    })
+})

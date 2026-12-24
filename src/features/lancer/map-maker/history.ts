@@ -1,0 +1,156 @@
+import type { CellId } from '@/lib/grid/types'
+import {
+    sameFill,
+    type GridSize,
+    type MapContent,
+    type TileFill,
+} from './map-state'
+import type { ZoneKey } from './zones'
+
+export const MAX_UNDO_STEPS = 200
+
+/** What a step did, for announcing "Undid stamp" */
+export type StepKind = 'stamp' | 'draw' | 'erase' | 'edit' | 'delete' | 'resize'
+
+type BeforeAfter<T> = { before: T; after: T }
+
+/**
+ * One undo step. It holds only what changed, with the values before and after, so 200 steps take
+ * far less memory than 200 copies of the map.
+ */
+export type ChangeRecord = {
+    kind: StepKind
+    grid?: BeforeAfter<GridSize>
+    tiles: ReadonlyMap<CellId, BeforeAfter<TileFill | undefined>>
+    /** For each zone type, the tiles it gained (true) or lost (false) */
+    zones: ReadonlyMap<ZoneKey, ReadonlyMap<CellId, boolean>>
+}
+
+export type History = {
+    /** Oldest first */
+    past: readonly ChangeRecord[]
+    /** The next step to redo comes last */
+    future: readonly ChangeRecord[]
+}
+
+export const EMPTY_HISTORY: History = { past: [], future: [] }
+
+const NO_CELLS: ReadonlySet<CellId> = new Set()
+
+function changedZoneCells(
+    before: ReadonlySet<CellId>,
+    after: ReadonlySet<CellId>,
+): Map<CellId, boolean> {
+    const changes = new Map<CellId, boolean>()
+    if (before === after) return changes
+    for (const id of before) if (!after.has(id)) changes.set(id, false)
+    for (const id of after) if (!before.has(id)) changes.set(id, true)
+    return changes
+}
+
+/** What's different between two versions of a map, or null if nothing is */
+export function recordChanges(
+    kind: StepKind,
+    before: MapContent,
+    after: MapContent,
+): ChangeRecord | null {
+    const tiles = new Map<CellId, BeforeAfter<TileFill | undefined>>()
+    if (before.tiles !== after.tiles) {
+        for (const id of new Set([
+            ...before.tiles.keys(),
+            ...after.tiles.keys(),
+        ])) {
+            const change = {
+                before: before.tiles.get(id),
+                after: after.tiles.get(id),
+            }
+            if (!sameFill(change.before, change.after)) tiles.set(id, change)
+        }
+    }
+
+    const zones = new Map<ZoneKey, ReadonlyMap<CellId, boolean>>()
+    if (before.zones !== after.zones) {
+        for (const key of new Set([
+            ...before.zones.keys(),
+            ...after.zones.keys(),
+        ])) {
+            const changes = changedZoneCells(
+                before.zones.get(key) ?? NO_CELLS,
+                after.zones.get(key) ?? NO_CELLS,
+            )
+            if (changes.size > 0) zones.set(key, changes)
+        }
+    }
+
+    const resized =
+        before.grid.cols !== after.grid.cols ||
+        before.grid.rows !== after.grid.rows
+    if (!resized && tiles.size === 0 && zones.size === 0) return null
+    return {
+        kind,
+        ...(resized && { grid: { before: before.grid, after: after.grid } }),
+        tiles,
+        zones,
+    }
+}
+
+function applyRecord<T extends MapContent>(
+    map: T,
+    record: ChangeRecord,
+    side: 'before' | 'after',
+): T {
+    const tiles = new Map(map.tiles)
+    for (const [id, change] of record.tiles) {
+        const fill = change[side]
+        if (fill) tiles.set(id, fill)
+        else tiles.delete(id)
+    }
+
+    const zones = new Map(map.zones)
+    for (const [key, changes] of record.zones) {
+        const cells = new Set(zones.get(key))
+        for (const [id, gained] of changes) {
+            if (gained === (side === 'after')) cells.add(id)
+            else cells.delete(id)
+        }
+        if (cells.size > 0) zones.set(key, cells)
+        else zones.delete(key)
+    }
+
+    return { ...map, grid: record.grid?.[side] ?? map.grid, tiles, zones }
+}
+
+/** Adds a step, dropping the oldest past the limit. New steps clear anything left to redo. */
+export function pushRecord({ past }: History, record: ChangeRecord): History {
+    return { past: [...past, record].slice(-MAX_UNDO_STEPS), future: [] }
+}
+
+export function undo<T extends MapContent>(
+    map: T,
+    history: History,
+): { map: T; history: History } {
+    const record = history.past.at(-1)
+    if (!record) return { map, history }
+    return {
+        map: applyRecord(map, record, 'before'),
+        history: {
+            past: history.past.slice(0, -1),
+            future: [...history.future, record],
+        },
+    }
+}
+
+export function redo<T extends MapContent>(
+    map: T,
+    history: History,
+): { map: T; history: History } {
+    const record = history.future.at(-1)
+    if (!record) return { map, history }
+    return {
+        map: applyRecord(map, record, 'after'),
+        history: {
+            past: [...history.past, record],
+            future: history.future.slice(0, -1),
+        },
+    }
+}

@@ -1,0 +1,379 @@
+import { cellId, parseCellId } from '@/lib/grid/cells'
+import type { CellId, FootprintSize, ResizeChange } from '@/lib/grid/types'
+import {
+    EMPTY_HISTORY,
+    pushRecord,
+    recordChanges,
+    redo,
+    undo,
+    type History,
+    type StepKind,
+} from './history'
+import {
+    DEFAULT_LEGEND,
+    gridFor,
+    isMapLength,
+    newMapDoc,
+    type CustomZoneType,
+    type GridSize,
+    type LegendType,
+    type MapContent,
+    type MapDoc,
+    type TileFill,
+} from './map-state'
+import {
+    customZoneKey,
+    parseCustomZoneKey,
+    type BuiltInZoneId,
+    type CustomZone,
+    type ZoneKey,
+} from './zones'
+
+type Cells = Iterable<CellId>
+
+/** Changes to what's on the map. Each is one undo step, or part of one inside a longer step. */
+export type ContentAction =
+    // Stamping and drawing. Whatever was on these tiles is replaced
+    | { type: 'paintTiles'; cells: Cells; fill: TileFill }
+    | { type: 'eraseTiles'; cells: Cells }
+    // Changes the painted tiles among these. An empty name removes it
+    | { type: 'editTiles'; cells: Cells; changes: Partial<TileFill> }
+    // Deleting a selection. It's the same as erasing, but undo announces it differently
+    | { type: 'deleteTiles'; cells: Cells }
+    | { type: 'paintZone'; zone: ZoneKey; cells: Cells }
+    | { type: 'eraseZone'; zone: ZoneKey; cells: Cells }
+    // Placed custom zones only. Between beginStep and endStep, `zone` stays the key from the start
+    | {
+          type: 'editZone'
+          zone: ZoneKey
+          cells: Cells
+          changes: Partial<CustomZone>
+      }
+    | { type: 'deleteZone'; zone: ZoneKey; cells: Cells }
+    | { type: 'resize'; change: ResizeChange }
+
+/** Changes to the legend and zone types. Undo doesn't cover these, and they never touch the map. */
+export type TemplateAction =
+    | { type: 'addLegendType'; legendType: LegendType }
+    | {
+          type: 'editLegendType'
+          id: string
+          changes: Partial<Omit<LegendType, 'id'>>
+      }
+    | { type: 'removeLegendType'; id: string }
+    // Does nothing if a type with this name and color already exists
+    | { type: 'addCustomZoneType'; zoneType: CustomZoneType }
+    | {
+          type: 'editCustomZoneType'
+          id: string
+          changes: Partial<Omit<CustomZoneType, 'id'>>
+      }
+    | { type: 'removeCustomZoneType'; id: string }
+    | { type: 'setZoneStampSize'; zone: BuiltInZoneId; size: FootprintSize }
+    // Back to the default legend, with no custom zone types
+    | { type: 'resetLegend' }
+
+export type MapAction =
+    | ContentAction
+    | TemplateAction
+    // Starts empty, but keeps the current legend and zone types
+    | { type: 'newMap'; grid: GridSize }
+    | { type: 'loadMap'; doc: MapDoc }
+    // Everything between these is one undo step: a brush stroke, or a drag in the color picker
+    | { type: 'beginStep'; kind: StepKind }
+    | { type: 'endStep' }
+    // Both do nothing in the middle of a step
+    | { type: 'undo' }
+    | { type: 'redo' }
+
+export type MapState = {
+    /** Null until the first map is made */
+    doc: MapDoc | null
+    history: History
+    /** The step in progress, and the map as it was when the step began */
+    step: { kind: StepKind; start: MapContent } | null
+}
+
+export const EMPTY_STATE: MapState = {
+    doc: null,
+    history: EMPTY_HISTORY,
+    step: null,
+}
+
+const STEP_KINDS: Record<ContentAction['type'], StepKind> = {
+    paintTiles: 'stamp',
+    eraseTiles: 'erase',
+    editTiles: 'edit',
+    deleteTiles: 'delete',
+    paintZone: 'stamp',
+    eraseZone: 'erase',
+    editZone: 'edit',
+    deleteZone: 'delete',
+    resize: 'resize',
+}
+
+// Colors are compared as text, so they're all kept in lowercase, and an empty name as none
+function cleanFill({ color, height, name }: TileFill): TileFill {
+    return { color: color.toLowerCase(), height, ...(name && { name }) }
+}
+
+function withoutTiles(map: MapContent, cells: Cells): MapContent {
+    const tiles = new Map(map.tiles)
+    for (const id of cells) tiles.delete(id)
+    return { ...map, tiles }
+}
+
+function withZone(
+    map: MapContent,
+    zone: ZoneKey,
+    cells: ReadonlySet<CellId>,
+): MapContent {
+    const zones = new Map(map.zones)
+    if (cells.size > 0) zones.set(zone, cells)
+    else zones.delete(zone)
+    return { ...map, zones }
+}
+
+function addToZone(map: MapContent, zone: ZoneKey, cells: Cells): MapContent {
+    const grid = gridFor(map.grid)
+    const added = [...cells].filter((id) => grid.has(parseCellId(id)))
+    return withZone(
+        map,
+        zone,
+        new Set([...(map.zones.get(zone) ?? []), ...added]),
+    )
+}
+
+function removeFromZone(
+    map: MapContent,
+    zone: ZoneKey,
+    cells: Cells,
+): MapContent {
+    const remaining = new Set(map.zones.get(zone))
+    for (const id of cells) remaining.delete(id)
+    return withZone(map, zone, remaining)
+}
+
+function editZone(
+    map: MapContent,
+    zone: ZoneKey,
+    cells: Cells,
+    changes: Partial<CustomZone>,
+): MapContent {
+    const custom = parseCustomZoneKey(zone)
+    const current = map.zones.get(zone)
+    if (!custom || !current) return map
+    const edited = [...cells].filter((id) => current.has(id))
+    return addToZone(
+        removeFromZone(map, zone, edited),
+        customZoneKey({ ...custom, ...changes }),
+        edited,
+    )
+}
+
+function resize(map: MapContent, change: ResizeChange): MapContent {
+    const { kind, cols, rows } = map.grid
+    const size: GridSize = {
+        kind,
+        cols: cols + change.left + change.right,
+        rows: rows + change.top + change.bottom,
+    }
+    const before = gridFor(map.grid)
+    if (!isMapLength(size.cols) || !isMapLength(size.rows)) return map
+    if (before.needsShift(change.top) && !change.shift) return map
+
+    const { move } = before.resize(change)
+    const moveId = (id: CellId): CellId | null => {
+        const moved = move(parseCellId(id))
+        return moved && cellId(moved)
+    }
+
+    const tiles = new Map<CellId, TileFill>()
+    for (const [id, fill] of map.tiles) {
+        const moved = moveId(id)
+        if (moved) tiles.set(moved, fill)
+    }
+    const zones = new Map<ZoneKey, ReadonlySet<CellId>>()
+    for (const [zone, cells] of map.zones) {
+        const moved = new Set([...cells].flatMap((id) => moveId(id) ?? []))
+        if (moved.size > 0) zones.set(zone, moved)
+    }
+    return { grid: size, tiles, zones }
+}
+
+/** The map after a change. `stepStart` is the map when the current undo step began. */
+function changeContent(
+    map: MapContent,
+    action: ContentAction,
+    stepStart: MapContent,
+): MapContent {
+    switch (action.type) {
+        case 'paintTiles': {
+            const grid = gridFor(map.grid)
+            const fill = cleanFill(action.fill)
+            const tiles = new Map(map.tiles)
+            for (const id of action.cells) {
+                if (grid.has(parseCellId(id))) tiles.set(id, fill)
+            }
+            return { ...map, tiles }
+        }
+        case 'eraseTiles':
+        case 'deleteTiles':
+            return withoutTiles(map, action.cells)
+        case 'editTiles': {
+            const tiles = new Map(map.tiles)
+            for (const id of action.cells) {
+                const fill = tiles.get(id)
+                if (fill)
+                    tiles.set(id, cleanFill({ ...fill, ...action.changes }))
+            }
+            return { ...map, tiles }
+        }
+        case 'paintZone':
+            return addToZone(map, action.zone, action.cells)
+        case 'eraseZone':
+        case 'deleteZone':
+            return removeFromZone(map, action.zone, action.cells)
+        case 'editZone':
+            // Starts over from the beginning of the step each time. Otherwise, dragging through a
+            // color that matches an overlapping zone would merge the two for good.
+            return editZone(
+                stepStart,
+                action.zone,
+                action.cells,
+                action.changes,
+            )
+        case 'resize':
+            return resize(map, action.change)
+    }
+}
+
+function changeTemplates(doc: MapDoc, action: TemplateAction): MapDoc {
+    switch (action.type) {
+        case 'addLegendType':
+            return { ...doc, legend: [...doc.legend, action.legendType] }
+        case 'editLegendType':
+            return {
+                ...doc,
+                legend: doc.legend.map((type) =>
+                    type.id === action.id
+                        ? { ...type, ...action.changes }
+                        : type,
+                ),
+            }
+        case 'removeLegendType':
+            return {
+                ...doc,
+                legend: doc.legend.filter((type) => type.id !== action.id),
+            }
+        case 'addCustomZoneType': {
+            const key = customZoneKey(action.zoneType)
+            if (
+                doc.customZoneTypes.some((type) => customZoneKey(type) === key)
+            ) {
+                return doc
+            }
+            return {
+                ...doc,
+                customZoneTypes: [...doc.customZoneTypes, action.zoneType],
+            }
+        }
+        case 'editCustomZoneType':
+            return {
+                ...doc,
+                customZoneTypes: doc.customZoneTypes.map((type) =>
+                    type.id === action.id
+                        ? { ...type, ...action.changes }
+                        : type,
+                ),
+            }
+        case 'removeCustomZoneType':
+            return {
+                ...doc,
+                customZoneTypes: doc.customZoneTypes.filter(
+                    (type) => type.id !== action.id,
+                ),
+            }
+        case 'setZoneStampSize':
+            return {
+                ...doc,
+                zoneStampSizes: {
+                    ...doc.zoneStampSizes,
+                    [action.zone]: action.size,
+                },
+            }
+        case 'resetLegend':
+            return { ...doc, legend: DEFAULT_LEGEND, customZoneTypes: [] }
+    }
+}
+
+function endStep(state: MapState): MapState {
+    const { doc, step } = state
+    if (!doc || !step) return state
+    const record = recordChanges(step.kind, step.start, doc)
+    return {
+        ...state,
+        step: null,
+        history: record ? pushRecord(state.history, record) : state.history,
+    }
+}
+
+/**
+ * The map after an action. It never changes the state it's given, and an action that changes
+ * nothing returns the same state and adds no undo step. Before there's a map, only making or
+ * loading one does anything.
+ */
+export function mapReducer(state: MapState, action: MapAction): MapState {
+    if (action.type === 'newMap') {
+        return {
+            ...EMPTY_STATE,
+            doc: newMapDoc(action.grid, state.doc ?? undefined),
+        }
+    }
+    if (action.type === 'loadMap') return { ...EMPTY_STATE, doc: action.doc }
+
+    const { doc, history, step } = state
+    if (!doc) return state
+
+    switch (action.type) {
+        case 'beginStep':
+            // If an earlier step never ended, it ends here
+            return {
+                ...endStep(state),
+                step: { kind: action.kind, start: doc },
+            }
+        case 'endStep':
+            return endStep(state)
+        case 'undo':
+        case 'redo': {
+            if (step) return state
+            const result = (action.type === 'undo' ? undo : redo)(doc, history)
+            return result.map === doc
+                ? state
+                : { ...state, doc: result.map, history: result.history }
+        }
+        case 'paintTiles':
+        case 'eraseTiles':
+        case 'editTiles':
+        case 'deleteTiles':
+        case 'paintZone':
+        case 'eraseZone':
+        case 'editZone':
+        case 'deleteZone':
+        case 'resize': {
+            const content = changeContent(doc, action, step?.start ?? doc)
+            const record = recordChanges(STEP_KINDS[action.type], doc, content)
+            if (!record) return state
+            const { grid, tiles, zones } = content
+            return {
+                ...state,
+                doc: { ...doc, grid, tiles, zones },
+                history: step ? history : pushRecord(history, record),
+            }
+        }
+        default: {
+            const changed = changeTemplates(doc, action)
+            return changed === doc ? state : { ...state, doc: changed }
+        }
+    }
+}
