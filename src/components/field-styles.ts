@@ -10,9 +10,10 @@ export const choiceItemClass =
 
 // Controls that don't apply right now: faded and striped, with a "not allowed" cursor and no hover
 // effects. They use aria-disabled rather than disabled, so they still receive the mouse, for the
-// cursor (and tooltips later). One that's still selected (Cover's None in tech) keeps its gold look
+// cursor (and tooltips later). One that's still selected (Cover's None in tech) keeps its gold look.
+// The fade lifts during keyboard focus, since it would fade the focus outline too
 export const lockedClass =
-    'cursor-not-allowed bg-[repeating-linear-gradient(135deg,var(--muted)_0_5px,transparent_5px_10px)] opacity-35 [--brackets-hover-opacity:0] hover:text-muted-foreground data-[state=on]:bg-none data-[state=on]:opacity-100 data-[state=on]:hover:text-primary'
+    'cursor-not-allowed bg-[repeating-linear-gradient(135deg,var(--muted)_0_5px,transparent_5px_10px)] opacity-35 [--brackets-hover-opacity:0] hover:text-muted-foreground focus-visible:opacity-100 data-[state=on]:bg-none data-[state=on]:opacity-100 data-[state=on]:hover:text-primary'
 
 // Makes an aria-disabled button look and act like a disabled one. Use aria-disabled (with a guard
 // in the click handler) for buttons that become unavailable while focused, like a stepper reaching
