@@ -43,8 +43,18 @@ export function HeightField({ heights, onEdit }: HeightFieldProps) {
                 flushSync(() => inputRef.current?.blur())
             }
         }
+        // On the window, so it comes before the phone layout's drawer, which would close
+        function undo(event: KeyboardEvent): void {
+            if (event.key !== 'Escape') return
+            event.preventDefault()
+            setDraft(null)
+        }
         document.addEventListener('pointerdown', leave, true)
-        return () => document.removeEventListener('pointerdown', leave, true)
+        window.addEventListener('keydown', undo, true)
+        return () => {
+            document.removeEventListener('pointerdown', leave, true)
+            window.removeEventListener('keydown', undo, true)
+        }
     }, [isTyping])
 
     function raiseLockedReason(): string | undefined {
@@ -108,7 +118,6 @@ export function HeightField({ heights, onEdit }: HeightFieldProps) {
                     onBlur={apply}
                     onKeyDown={(event) => {
                         if (event.key === 'Enter') apply()
-                        if (event.key === 'Escape') setDraft(null)
                     }}
                     className={cn(
                         underlineInputClass,

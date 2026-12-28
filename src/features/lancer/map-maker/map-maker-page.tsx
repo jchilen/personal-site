@@ -11,6 +11,9 @@ import { Card, CardContent } from '@/components/ui/card'
 import { useFocusAfterRender } from '@/hooks/use-focus-after-render'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { cn } from 'cn'
+import { BrushBar } from './brush-bar'
+import { BrushPicker } from './brush-picker'
+import { PEEK, TALL, type DrawerTab } from './drawer'
 import { LOCK_REASONS } from './lock-reasons'
 import {
     DiscardDialog,
@@ -20,15 +23,22 @@ import {
     SettingsDialog,
 } from './map-dialogs'
 import { downloadMap, readMapFile } from './map-file'
-import { BrushBar, LegendZonesPanel } from './map-panels'
-import { hasContent, type GridSize, type MapDoc } from './map-state'
+import { LegendZonesPanel } from './map-panels'
+import {
+    hasContent,
+    type CustomZoneType,
+    type GridSize,
+    type LegendType,
+    type MapDoc,
+} from './map-state'
 import { DesktopToolbar, PhoneToolbar } from './map-toolbar'
 import { MapView } from './map-view'
 import { NewMapForm } from './new-map-form'
 import type { MapSettings } from './page-settings'
 import { loadMapSettings, storeMapSettings } from './page-settings-storage'
-import { DESKTOP_QUERY } from './screen-sizes'
-import { SelectedPanel } from './selected-panel'
+import { DESKTOP_QUERY, SIDEWAYS_QUERY } from './screen-sizes'
+import { PhoneDrawer } from './phone-drawer'
+import { SelectedDetails, SelectedPanel } from './selected-panel'
 import { EraserSizes, ToolButtons } from './toolbar-parts'
 import { useMapEditor } from './use-map-editor'
 import { useMapState } from './use-map-state'
@@ -44,8 +54,12 @@ type OpenDialog =
 export function MapMakerPage() {
     const { state, dispatch } = useMapState()
     const { doc, history } = state
-    const editor = useMapEditor(state, dispatch)
     const isDesktop = useMediaQuery(DESKTOP_QUERY)
+    const isShort = useMediaQuery(SIDEWAYS_QUERY)
+    const isSideways = !isDesktop && isShort
+    const editor = useMapEditor(state, dispatch, {
+        hasAddToggle: !isDesktop,
+    })
     const [settings, setSettings] = useState(loadMapSettings)
     const showRulers = settings.rulers ?? isDesktop
     const [viewport] = useState(() => new Viewport())
@@ -56,11 +70,19 @@ export function MapMakerPage() {
     // A loaded map waiting for the discard warning. Without one, the warning leads to a new map
     const [loadedMap, setLoadedMap] = useState<MapDoc | null>(null)
 
+    const [drawer, setDrawer] = useState<{
+        isOpen: boolean
+        tab: DrawerTab
+        height: number
+    }>({ isOpen: false, tab: 'legend', height: PEEK })
+
     const filePickerRef = useRef<HTMLInputElement>(null)
     const mapRef = useRef<HTMLDivElement>(null)
     const formTitleRef = useRef<HTMLElement>(null)
     const nameRef = useRef<HTMLInputElement>(null)
     const deleteTypeRef = useRef<HTMLButtonElement>(null)
+    const brushBarRef = useRef<HTMLButtonElement>(null)
+    const drawerTabRef = useRef<HTMLButtonElement>(null)
     // Where focus goes once every dialog has closed: whatever opened the first one
     const returnFocusTo = useRef<HTMLElement | null>(null)
     const focusAfterRender = useFocusAfterRender()
@@ -76,6 +98,7 @@ export function MapMakerPage() {
     function finishAtMap(): void {
         returnFocusTo.current = null
         editor.reset()
+        changeDrawer({ isOpen: false })
         focusAfterRender(() => mapRef.current)
         setMapNumber((number) => number + 1)
         setDialog(null)
@@ -134,8 +157,14 @@ export function MapMakerPage() {
         storeMapSettings(next)
     }
 
+    function changeDrawer(changes: Partial<typeof drawer>): void {
+        setDrawer((last) => ({ ...last, ...changes }))
+    }
+
     function addZone(): void {
         editor.addCustomZone()
+        // Where the phone layout has its name
+        changeDrawer({ tab: 'selected' })
         focusAfterRender(() => nameRef.current)
     }
 
@@ -148,15 +177,65 @@ export function MapMakerPage() {
                 deleteTypeRef.current ??
                 document.querySelector<HTMLElement>(
                     '[aria-label="Brush"] [aria-checked="true"]',
-                ),
+                ) ??
+                drawerTabRef.current,
         )
     }
 
     const pickFile = (): void => filePickerRef.current?.click()
-    const Toolbar = isDesktop ? DesktopToolbar : PhoneToolbar
     const { brush } = editor
+    const drawerIsOpen = !isDesktop && drawer.isOpen && doc !== null
+    // It covers whatever is behind it, so nothing there should take focus
+    const drawerIsTall = drawerIsOpen && drawer.height === TALL
     const eraserStrip =
-        !isDesktop && doc && editor.tool === 'erase' && !editor.placing
+        !isDesktop &&
+        doc &&
+        editor.tool === 'erase' &&
+        !editor.placing &&
+        !drawerIsOpen
+    const details = {
+        editor,
+        nameRef,
+        deleteTypeRef,
+        onDeleteLegendType: (type: LegendType) =>
+            deleteType(() => editor.removeLegendType(type)),
+        onDeleteCustomZone: (type: CustomZoneType) =>
+            deleteType(() => editor.removeCustomZone(type)),
+        onDeleteSelected: () => {
+            editor.deleteSelected()
+            // The button is about to go away
+            const next = isDesktop ? mapRef : drawerTabRef
+            next.current?.focus()
+        },
+    }
+    const picker = {
+        editor,
+        onAddZone: addZone,
+        onResetLegend: () => openDialog('resetLegend'),
+    }
+
+    const toolbar = {
+        size: doc?.grid ?? null,
+        canUndo: history.past.length > 0,
+        canRedo: history.future.length > 0,
+        onUndo: editor.undo,
+        onRedo: editor.redo,
+        editor,
+        onNewMap: startNewMap,
+        onLoad: pickFile,
+        onSave: () => doc && downloadMap(doc),
+        onOpenSettings: () => openDialog('settings'),
+    }
+    const phoneTools = (
+        <>
+            <ToolButtons
+                phoneLayout
+                editor={editor}
+                lockedReason={doc ? undefined : LOCK_REASONS.noMap}
+            />
+            <ZoomPopover viewport={viewport} hasMap={doc !== null} />
+        </>
+    )
 
     usePageKeys(doc !== null && dialog === null, {
         undo: editor.undo,
@@ -169,36 +248,29 @@ export function MapMakerPage() {
     return (
         <main data-full-window className="flex h-dvh flex-col overflow-hidden">
             <title>Map Maker // IceNine</title>
-            <PageHeader isDesktop={isDesktop} />
-            <Toolbar
-                size={doc?.grid ?? null}
-                canUndo={history.past.length > 0}
-                canRedo={history.future.length > 0}
-                onUndo={editor.undo}
-                onRedo={editor.redo}
-                editor={editor}
-                onNewMap={startNewMap}
-                onLoad={pickFile}
-                onSave={() => doc && downloadMap(doc)}
-                onOpenSettings={() => openDialog('settings')}
-            />
+            <PageHeader isDesktop={isDesktop} isSideways={isSideways} />
+            {/* Sideways, it's above the drawer at any height */}
+            <div inert={drawerIsTall && !isSideways}>
+                {isDesktop ? (
+                    <DesktopToolbar {...toolbar} />
+                ) : (
+                    <PhoneToolbar
+                        {...toolbar}
+                        tools={isSideways && phoneTools}
+                    />
+                )}
+            </div>
 
             <div
+                inert={drawerIsTall}
                 className={cn(
                     'grid min-h-0 flex-1',
                     isDesktop
                         ? 'mt-4 grid-cols-[17rem_minmax(0,1fr)_16rem] gap-4 px-6 pb-6 short-desktop:mt-2 short-desktop:pb-3'
-                        : 'mt-3',
+                        : ['mt-3', isSideways && 'mt-1.5'],
                 )}
             >
-                {isDesktop && (
-                    <LegendZonesPanel
-                        doc={doc}
-                        editor={editor}
-                        onAddZone={addZone}
-                        onResetLegend={() => openDialog('resetLegend')}
-                    />
-                )}
+                {isDesktop && <LegendZonesPanel doc={doc} {...picker} />}
                 <div
                     className={cn(
                         'relative flex min-h-0 min-w-0',
@@ -220,6 +292,8 @@ export function MapMakerPage() {
                             coveredBottom={
                                 eraserStrip ? ERASER_STRIP_HEIGHT : 0
                             }
+                            // Taller, it covers the whole map, so there's nothing to make room for
+                            drawerShare={drawerIsOpen ? PEEK : 0}
                         />
                     ) : (
                         <EmptyMap
@@ -238,38 +312,75 @@ export function MapMakerPage() {
                     )}
                 </div>
                 {isDesktop && (
-                    <SelectedPanel
-                        doc={doc}
-                        viewport={viewport}
-                        editor={editor}
-                        nameRef={nameRef}
-                        deleteTypeRef={deleteTypeRef}
-                        onDeleteLegendType={(type) =>
-                            deleteType(() => editor.removeLegendType(type))
-                        }
-                        onDeleteCustomZone={(type) =>
-                            deleteType(() => editor.removeCustomZone(type))
-                        }
-                        onDeleteSelected={() => {
-                            editor.deleteSelected()
-                            // The button is about to go away
-                            mapRef.current?.focus()
-                        }}
-                    />
+                    <SelectedPanel doc={doc} viewport={viewport} {...details} />
                 )}
             </div>
 
             {!isDesktop && (
-                <div className="flex justify-between px-3 py-2">
-                    <ToolButtons
-                        phoneLayout
-                        editor={editor}
-                        lockedReason={doc ? undefined : LOCK_REASONS.noMap}
-                    />
-                    <ZoomPopover viewport={viewport} hasMap={doc !== null} />
+                <div inert={drawerIsOpen}>
+                    {!isSideways && (
+                        <div className="flex justify-between px-3 py-2">
+                            {phoneTools}
+                        </div>
+                    )}
+                    {brush && (
+                        <BrushBar
+                            brush={brush}
+                            editor={editor}
+                            isOpen={drawerIsOpen}
+                            onOpen={(tab) =>
+                                changeDrawer({
+                                    isOpen: true,
+                                    tab,
+                                    height: PEEK,
+                                })
+                            }
+                            barRef={brushBarRef}
+                        />
+                    )}
                 </div>
             )}
-            {!isDesktop && brush && <BrushBar brush={brush} />}
+            {!isDesktop && doc && brush && (
+                <PhoneDrawer
+                    open={drawerIsOpen}
+                    onClose={() => changeDrawer({ isOpen: false })}
+                    tab={drawer.tab}
+                    onChangeTab={(tab) => changeDrawer({ tab })}
+                    height={drawer.height}
+                    onChangeHeight={(height) => changeDrawer({ height })}
+                    tabRef={drawerTabRef}
+                    barRef={brushBarRef}
+                    onMapEscape={editor.cancel}
+                >
+                    {{
+                        legend: (
+                            <BrushPicker
+                                part="legend"
+                                doc={doc}
+                                brush={brush}
+                                {...picker}
+                            />
+                        ),
+                        zones: (
+                            <BrushPicker
+                                part="zones"
+                                doc={doc}
+                                brush={brush}
+                                {...picker}
+                            />
+                        ),
+                        selected: (
+                            <div className="px-4">
+                                <SelectedDetails
+                                    doc={doc}
+                                    phoneLayout
+                                    {...details}
+                                />
+                            </div>
+                        ),
+                    }}
+                </PhoneDrawer>
+            )}
 
             <input
                 ref={filePickerRef}
@@ -310,12 +421,15 @@ export function MapMakerPage() {
     )
 }
 
-function PageHeader({ isDesktop }: { isDesktop: boolean }) {
+type PageHeaderProps = { isDesktop: boolean; isSideways: boolean }
+
+function PageHeader({ isDesktop, isSideways }: PageHeaderProps) {
     return (
         <div
             className={cn(
                 'relative px-6',
                 isDesktop ? '-mt-4 mb-4' : '-mt-6 mb-3',
+                isSideways && 'mt-0 mb-1.5',
             )}
         >
             {/* The phone layout has no room for the title, so there it's only for screen readers */}
@@ -329,7 +443,7 @@ function PageHeader({ isDesktop }: { isDesktop: boolean }) {
                     Map Maker
                 </h1>
             </div>
-            <CategoryBar floating scrollCards />
+            {!isSideways && <CategoryBar floating scrollCards />}
             {/* The phone layout has this in its menu instead */}
             {isDesktop && <ModeToggle className="absolute top-8 right-6" />}
         </div>

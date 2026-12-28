@@ -373,7 +373,8 @@ function ZoomReadout({
 /** The phone layout's zoom button, which opens every zoom and pan control */
 export function ZoomPopover({ viewport, hasMap }: ViewControlsProps) {
     const zoom = useViewport(viewport, ({ view }) => zoomLabel(view.zoom))
-    const sizeClass = 'h-11 max-[359px]:h-9 max-[359px]:w-18'
+    const sizeClass =
+        'h-11 max-[359px]:h-9 max-[359px]:w-18 sideways:h-9 max-md:sideways:w-16 max-md:sideways:px-2'
     if (!hasMap) {
         return (
             <Hint label={LOCK_REASONS.noMap}>
@@ -390,7 +391,11 @@ export function ZoomPopover({ viewport, hasMap }: ViewControlsProps) {
                 side="top"
                 align="end"
                 aria-label="Zoom and move"
-                className={cn('w-fit items-center', reducedMotionClass)}
+                // Sideways, a small phone is shorter than this
+                className={cn(
+                    'max-h-(--radix-popover-content-available-height) w-fit items-center overflow-y-auto',
+                    reducedMotionClass,
+                )}
             >
                 <div className="flex gap-1">
                     <Button

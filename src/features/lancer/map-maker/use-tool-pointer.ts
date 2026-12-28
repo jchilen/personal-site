@@ -28,7 +28,7 @@ type Click = { at: PixelPoint; time: number }
 type Touch = {
     pointerId: number
     start: PixelPoint
-    /** `painting` covers a selection box too, and `ignored` is once a second finger has made it a pan, or a long press has opened the menu */
+    /** `painting` covers selecting by dragging too, and `ignored` is once a second finger has made it a pan, or a long press has opened the menu */
     phase: 'waiting' | 'painting' | 'ignored'
     timer?: ReturnType<typeof setTimeout>
 }
@@ -150,7 +150,9 @@ export function useToolPointer({
             if (selects && moved > TAP_DISTANCE) {
                 clearTimeout(current.timer)
                 current.phase = 'painting'
-                editor.startBox(toLattice(current.start), { adds: false })
+                editor.startSelecting(toLattice(current.start), {
+                    adds: false,
+                })
             }
         }
         if (touch.current?.phase === 'painting') editor.drag(toLattice(at))
@@ -238,7 +240,7 @@ export function useToolPointer({
             if (press && distance(at, press.start) > BOX_DISTANCE) {
                 selectPress.current = null
                 lastClick.current = null
-                editor.startBox(toLattice(press.start), press)
+                editor.startSelecting(toLattice(press.start), press)
             }
             if (mouseIsDown.current) editor.drag(toLattice(at))
         },

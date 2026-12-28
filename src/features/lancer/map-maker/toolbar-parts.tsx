@@ -112,7 +112,7 @@ export function SizeLabel({ size }: { size: GridSize }) {
         <Hint label={`Exports at ${exportSizeLabel(size)}`}>
             <span
                 tabIndex={0}
-                className="flex h-9 shrink-0 items-center border border-primary px-3 font-heading text-xs font-semibold tracking-widest whitespace-nowrap text-primary uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring/30 max-[359px]:px-2 max-[359px]:tracking-normal max-sm:px-2.5 max-sm:text-[11px]"
+                className="flex h-9 shrink-0 items-center border border-primary px-3 font-heading text-xs font-semibold tracking-widest whitespace-nowrap text-primary uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring/30 max-[359px]:px-2 max-[359px]:tracking-normal max-sm:px-2.5 max-sm:text-[11px] max-md:sideways:px-1.5 max-md:sideways:text-[10px] max-md:sideways:tracking-normal"
             >
                 {mapSizeLabel(size)}
             </span>
@@ -169,7 +169,8 @@ function ToolButton({
                 className={cn(
                     choiceItemClass,
                     'flex h-9 items-center justify-center gap-1.5 px-3 font-heading text-[11px] font-medium tracking-widest uppercase outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30',
-                    phoneLayout && 'size-11 px-0 max-[359px]:size-9',
+                    phoneLayout &&
+                        'size-11 px-0 max-[359px]:size-9 sideways:size-9',
                     turnsOff && turnsOffClass,
                     lockedReason && lockedClass,
                 )}
@@ -204,7 +205,7 @@ export function ToolButtons({
         <div
             role="group"
             aria-label="Tools"
-            className="flex shrink-0 items-center gap-2 max-sm:gap-1.5"
+            className="flex shrink-0 items-center gap-2 max-sm:gap-1.5 max-md:sideways:gap-1"
         >
             {TOOLS.map(({ tool, label, icon }) => {
                 const pressed = isOpen && !placing && tool === current

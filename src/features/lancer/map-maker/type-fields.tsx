@@ -19,6 +19,7 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { FOOTPRINT_SIZES, type FootprintSize } from '@/lib/grid/types'
 import { MAX_NAME_LENGTH, sharedValue } from './legend'
 import { LOCK_REASONS } from './lock-reasons'
@@ -26,6 +27,7 @@ import type { GridKind } from './map-state'
 import { footprintLabel } from './map-text'
 import { loadRecentColors, storeRecentColor } from './page-settings-storage'
 import { pictureClass } from './panel-styles'
+import { DESKTOP_QUERY } from './screen-sizes'
 import { FootprintIcon } from './swatches'
 
 // Most of the page's code, so it's downloaded only once a color button is about to be used
@@ -126,6 +128,8 @@ type ColorFieldProps = {
 
 export function ColorField({ colors, onChange }: ColorFieldProps) {
     const color = sharedValue(colors)
+    // The phone layout has no room beside the button
+    const isDesktop = useMediaQuery(DESKTOP_QUERY)
     const [run, setRun] = useState(0)
     const [colorAtOpen, setColorAtOpen] = useState<string | null>(null)
     const [recent, setRecent] = useState<readonly string[]>([])
@@ -168,7 +172,7 @@ export function ColorField({ colors, onChange }: ColorFieldProps) {
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent
-                    side="left"
+                    side={isDesktop ? 'left' : 'top'}
                     align="start"
                     aria-label="Color"
                     collisionPadding={8}

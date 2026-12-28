@@ -1,4 +1,5 @@
 import {
+    useEffect,
     useLayoutEffect,
     useMemo,
     useRef,
@@ -49,6 +50,8 @@ type MapViewProps = {
     swapZoom: boolean
     /** How much of the map's bottom is hidden behind something, in screen pixels */
     coveredBottom?: number
+    /** How much of the window's bottom the drawer covers, from 0 to 1 */
+    drawerShare?: number
     editor: MapEditor
 }
 
@@ -60,6 +63,7 @@ export function MapView({
     showRulers,
     swapZoom,
     coveredBottom = 0,
+    drawerShare = 0,
     editor,
 }: MapViewProps) {
     const { grid: size, tiles, zones } = doc
@@ -75,11 +79,12 @@ export function MapView({
     const drawingRef = useRef<SVGGElement>(null)
     const spaceHeld = useSpaceHeld(mapRef)
 
-    useVisibleSize(viewport, mapRef, coveredBottom)
+    useVisibleSize(viewport, mapRef, coveredBottom, drawerShare)
     useLayoutEffect(() => {
         viewport.open(grid.pixelSize(EXPORT_TILE_SIZE))
     }, [viewport, grid])
     useMovingDrawing(viewport, drawingRef)
+    useFitOnTurn(viewport)
     useMapGestures(mapRef, {
         viewport,
         swapZoom,
@@ -317,10 +322,14 @@ function selectionKey(thing: Thing, cells: ReadonlySet<CellId>): string {
     return `${thing.layer === 'zone' ? thing.zone : 'object'} ${first}`
 }
 
-function visibleSize(map: HTMLElement, coveredBottom: number): Size {
+type Covered = { bottom: number; drawerShare: number }
+
+function visibleSize(map: HTMLElement, { bottom, drawerShare }: Covered): Size {
+    const aboveDrawer =
+        window.innerHeight * (1 - drawerShare) - map.getBoundingClientRect().top
     return {
         width: Math.max(1, map.clientWidth),
-        height: Math.max(1, map.clientHeight - coveredBottom),
+        height: Math.max(1, Math.min(map.clientHeight - bottom, aboveDrawer)),
     }
 }
 
@@ -328,9 +337,10 @@ function visibleSize(map: HTMLElement, coveredBottom: number): Size {
 function useVisibleSize(
     viewport: Viewport,
     mapRef: RefObject<HTMLElement | null>,
-    coveredBottom: number,
+    bottom: number,
+    drawerShare: number,
 ): void {
-    const covered = useRef(coveredBottom)
+    const covered = useRef<Covered>({ bottom, drawerShare })
 
     useLayoutEffect(() => {
         const map = mapRef.current
@@ -344,10 +354,23 @@ function useVisibleSize(
     }, [viewport, mapRef])
 
     useLayoutEffect(() => {
-        if (covered.current === coveredBottom || !mapRef.current) return
-        covered.current = coveredBottom
-        viewport.setCovered(visibleSize(mapRef.current, coveredBottom))
-    }, [viewport, mapRef, coveredBottom])
+        const { current: before } = covered
+        const isSame =
+            before.bottom === bottom && before.drawerShare === drawerShare
+        if (isSame || !mapRef.current) return
+        covered.current = { bottom, drawerShare }
+        viewport.setCovered(visibleSize(mapRef.current, covered.current))
+    }, [viewport, mapRef, bottom, drawerShare])
+}
+
+/** Fits the map again when the phone is turned, but not when a window just changes shape */
+function useFitOnTurn(viewport: Viewport): void {
+    useEffect(() => {
+        const { orientation } = screen
+        const fit = (): void => viewport.fit()
+        orientation.addEventListener('change', fit)
+        return () => orientation.removeEventListener('change', fit)
+    }, [viewport])
 }
 
 /** Moves and scales the drawing with the view, without rendering anything */

@@ -145,6 +145,7 @@ export class Viewport {
         this.#glide((view) => viewAtSide(view, side, map, visible))
     }
 
+    /** Fits the map again, and keeps it fitted as the window changes size */
     fit(): void {
         const { map, visible } = this.#state
         this.#glide(() => fitView(map, visible))

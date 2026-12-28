@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
     IconChevronDown,
     IconDeviceFloppy,
@@ -135,13 +136,19 @@ export function DesktopToolbar(props: MapToolbarProps) {
 }
 
 /** The top toolbar of the phone layout, with everything that doesn't fit in a menu */
-export function PhoneToolbar(props: MapToolbarProps) {
+export function PhoneToolbar({
+    tools,
+    ...props
+}: MapToolbarProps & {
+    /** The tools and zoom, when the phone is sideways and has no row for them */
+    tools?: ReactNode
+}) {
     const { size, onNewMap } = props
     const actions = mapActions(props)
     const { label, icon, switchMode } = useModeSwitch()
 
     return (
-        <div className="flex items-center gap-1.5 px-3">
+        <div className="flex items-center gap-1.5 px-3 max-md:sideways:gap-1 max-md:sideways:px-2">
             <IconButton
                 label="New map"
                 icon={IconFilePlus}
@@ -149,7 +156,8 @@ export function PhoneToolbar(props: MapToolbarProps) {
                 onClick={onNewMap}
             />
             {size && <SizeLabel size={size} />}
-            <div className="ml-auto flex items-center gap-1.5">
+            {tools}
+            <div className="ml-auto flex items-center gap-1.5 max-md:sideways:gap-1">
                 <UndoRedo {...props} hasMap={size !== null} />
                 <ActionMenu
                     align="end"

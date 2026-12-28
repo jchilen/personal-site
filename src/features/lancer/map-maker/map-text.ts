@@ -150,6 +150,17 @@ export function selectionInText(selected: readonly Selected[]): string {
     return `${part}${thingInText(first.thing)}`
 }
 
+/** What the brush bar calls a selection: "Hab block", "Extraction Zone", "2 tiles of EZ", or "3 objects" */
+export function selectionTitle(selected: readonly Selected[]): string {
+    const [first] = selected
+    if (selected.length !== 1 || !first.isWhole)
+        return selectionInText(selected)
+    const { thing } = first
+    return thing.layer === 'object'
+        ? titleOf(thing.object)
+        : zoneLook(thing.zone).name
+}
+
 /** "Undid stamp" */
 export function historyMessage(
     verb: 'Undid' | 'Redid',

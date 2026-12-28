@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent } from 'react'
 import { pageKeyAction, type PageKeyAction } from './input-mapping'
 
-// Where these keys already mean something else
+// Where these keys already mean something else. The phone layout's drawer is a dialog too, but it stands in
+// for the desktop panels, where they work
 const HAS_ITS_OWN_KEYS =
-    'input, textarea, select, [contenteditable], [role="menu"], [role="dialog"], [role="alertdialog"]'
+    'input, textarea, select, [contenteditable], [role="menu"], [role="dialog"]:not([data-vaul-drawer]), [role="alertdialog"]'
 
 /** Undo, redo, eraser size and Esc, wherever focus is on the page */
 export function usePageKeys(

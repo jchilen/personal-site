@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { cn } from 'cn'
+import { EffectToggle } from '@/components/effect-toggle'
 import { lockedButtonClass } from '@/components/field-styles'
 import { Hint } from '@/components/hint'
 import { reducedMotionClass } from '@/components/motion-styles'
@@ -12,7 +13,7 @@ import type { CustomZoneType, LegendType, MapDoc } from './map-state'
 import { autoName, titleOf, severalInText, tileCount } from './map-text'
 import type { Selected } from './selection'
 import { SidePanel } from './side-panel'
-import { ObjectSwatch, ZoneSwatch } from './swatches'
+import { ObjectSwatch, ThingSwatch, ZoneSwatch } from './swatches'
 import { stampFootprint } from './tools'
 import { ColorField, FootprintField, NameField } from './type-fields'
 import type { MapEditor } from './use-map-editor'
@@ -31,6 +32,8 @@ export type SelectedDetailsProps = {
     editor: MapEditor
     nameRef: Ref<HTMLInputElement>
     deleteTypeRef: Ref<HTMLButtonElement>
+    /** With "Add to selection", since phones have no Ctrl or Shift */
+    phoneLayout?: boolean
     onDeleteSelected: () => void
     onDeleteLegendType: (type: LegendType) => void
     onDeleteCustomZone: (type: CustomZoneType) => void
@@ -291,11 +294,23 @@ function SelectionDetails(props: SelectionDetailsProps) {
     )
 }
 
-function SeveralDetails({
-    editor,
-    selected,
-    onDeleteSelected,
-}: SelectionDetailsProps) {
+/** Phones only, under what's selected */
+function AddToSelection({
+    editor: { isAdding, setIsAdding },
+    phoneLayout,
+}: SelectedDetailsProps) {
+    if (!phoneLayout) return null
+    return (
+        <EffectToggle
+            label="Add to selection"
+            pressed={isAdding}
+            onChange={setIsAdding}
+        />
+    )
+}
+
+function SeveralDetails(props: SelectionDetailsProps) {
+    const { editor, selected, onDeleteSelected } = props
     const wholeObjects = selected.flatMap(({ thing, isWhole }) =>
         isWhole && thing.layer === 'object' ? thing.object : [],
     )
@@ -313,6 +328,7 @@ function SeveralDetails({
     return (
         <Details>
             <Heading title={`${text} selected`} />
+            <AddToSelection {...props} />
             {onlyObjects && (
                 <>
                     <HeightField
@@ -332,15 +348,8 @@ function SeveralDetails({
     )
 }
 
-function ThingSwatch({ thing }: Pick<Selected, 'thing'>) {
-    return thing.layer === 'object' ? (
-        <ObjectSwatch {...thing.object} />
-    ) : (
-        <ZoneSwatch zone={thing.zone} />
-    )
-}
-
-function TilesDetails({ selected, onDeleteSelected }: SelectionDetailsProps) {
+function TilesDetails(props: SelectionDetailsProps) {
+    const { selected, onDeleteSelected } = props
     const [{ thing, cells }] = selected
     return (
         <Details>
@@ -353,6 +362,7 @@ function TilesDetails({ selected, onDeleteSelected }: SelectionDetailsProps) {
                         : zoneLook(thing.zone).name
                 }
             />
+            <AddToSelection {...props} />
             <DeleteButton
                 label={cells.size === 1 ? 'Delete tile' : 'Delete tiles'}
                 onClick={onDeleteSelected}
@@ -361,12 +371,8 @@ function TilesDetails({ selected, onDeleteSelected }: SelectionDetailsProps) {
     )
 }
 
-function WholeDetails({
-    doc,
-    editor,
-    selected,
-    onDeleteSelected,
-}: SelectionDetailsProps) {
+function WholeDetails(props: SelectionDetailsProps) {
+    const { doc, editor, selected, onDeleteSelected } = props
     const [{ thing }] = selected
     const swatch = <ThingSwatch thing={thing} />
 
@@ -379,6 +385,7 @@ function WholeDetails({
                     title="Placed object"
                     note={titleOf(object)}
                 />
+                <AddToSelection {...props} />
                 <HeightField
                     heights={[object.height]}
                     onEdit={editor.editSelectedHeights}
@@ -407,6 +414,7 @@ function WholeDetails({
     return (
         <Details>
             <Heading swatch={swatch} title={zoneLook(zone).name} />
+            <AddToSelection {...props} />
             {custom && (
                 <>
                     <ColorField

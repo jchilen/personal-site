@@ -9,6 +9,7 @@ import {
     tileCount,
     autoName,
     selectionInText,
+    selectionTitle,
     titleInText,
     titleOf,
     zoneTitle,
@@ -136,6 +137,20 @@ describe('names for what’s on the map', () => {
             '2 objects and 1 zone',
         )
         expect(says(pick(object, cells), pick(zone))).toBe('2 tiles')
+    })
+
+    test('the brush bar gives a selection’s name on its own', () => {
+        const both = new Set<CellId>(['1,1', '2,1'])
+        const object: Thing = {
+            layer: 'object',
+            object: { cells: both, color: '#e66e6a', height: 2 },
+            cells: both,
+        }
+        const zone: Thing = { layer: 'zone', zone: 'EZ', cells }
+        expect(selectionTitle([pick(object)])).toBe('Height 2')
+        expect(selectionTitle([pick(zone)])).toBe('Extraction Zone')
+        expect(selectionTitle([pick(object, cells)])).toBe('1 tile of height 2')
+        expect(selectionTitle([pick(object), pick(object)])).toBe('2 objects')
     })
 
     test('zones start with what’s on the chip', () => {

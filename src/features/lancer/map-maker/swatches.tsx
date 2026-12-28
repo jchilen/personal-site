@@ -4,6 +4,7 @@ import type { FootprintSize } from '@/lib/grid/types'
 import type { GridKind, TileFill } from './map-state'
 import { heightLabel } from './map-text'
 import { numberColor } from './palette'
+import type { Thing } from './selection'
 import { footprintShape } from './tools'
 import { zoneLook, type ZoneKey } from './zones'
 
@@ -51,6 +52,15 @@ export function ZoneSwatch({ zone }: { zone: ZoneKey }) {
                 strokeWidth={2.5}
             />
         </svg>
+    )
+}
+
+/** For something on the map */
+export function ThingSwatch({ thing }: { thing: Thing }) {
+    return thing.layer === 'object' ? (
+        <ObjectSwatch {...thing.object} />
+    ) : (
+        <ZoneSwatch zone={thing.zone} />
     )
 }
 

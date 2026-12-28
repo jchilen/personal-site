@@ -49,6 +49,8 @@ function zoneOption(zone: ZoneKey): Option {
 }
 
 type BrushPickerProps = {
+    /** The phone layout has a tab for each part, titled by the tab. Desktop shows both */
+    part?: 'legend' | 'zones'
     doc: MapDoc
     brush: Brush
     editor: MapEditor
@@ -58,6 +60,7 @@ type BrushPickerProps = {
 
 /** The legend and the zones. Together they're one choice: what the tools paint with */
 export function BrushPicker({
+    part,
     doc,
     brush,
     editor,
@@ -109,6 +112,28 @@ export function BrushPicker({
         editor.removeCustomZone(type)
     }
 
+    /** Fingers can't hover, so the phone layout has it on the lit row */
+    function showsTrash(value: string): boolean {
+        return part !== undefined && value === current.value
+    }
+
+    function resetButton(variant: 'ghost' | 'outline', className?: string) {
+        return (
+            <IconButton
+                label="Reset legend"
+                icon={IconRestore}
+                variant={variant}
+                className={className}
+                lockedReason={
+                    isDefaultLegend(doc)
+                        ? LOCK_REASONS.defaultLegend
+                        : undefined
+                }
+                onClick={onResetLegend}
+            />
+        )
+    }
+
     return (
         <ToggleGroup.Root
             type="single"
@@ -122,147 +147,149 @@ export function BrushPicker({
             }}
             className="flex flex-col gap-(--card-spacing)"
         >
-            <div className="relative">
-                <PanelHeader number={1} label="Legend" />
-                <div className="absolute -top-1 right-3">
-                    <IconButton
-                        label="Reset legend"
-                        icon={IconRestore}
-                        variant="ghost"
-                        className="size-7"
-                        lockedReason={
-                            isDefaultLegend(doc)
-                                ? LOCK_REASONS.defaultLegend
-                                : undefined
-                        }
-                        onClick={onResetLegend}
-                    />
+            {!part && (
+                <div className="relative">
+                    <PanelHeader number={1} label="Legend" />
+                    <div className="absolute -top-1 right-3">
+                        {resetButton('ghost', 'size-7')}
+                    </div>
                 </div>
-            </div>
-            <div className="flex flex-col gap-1 px-3">
-                {legend.map((type) => {
-                    const { value } = objectOption(type.id)
-                    const title = titleOf(type)
-                    return (
-                        <DeletableRow
-                            key={type.id}
-                            title={title}
-                            rowRef={flip.ref(value)}
-                            onDelete={() => deleteType(type)}
-                            className={appearClass}
-                        >
-                            <ToggleGroup.Item
-                                ref={rowRef(value)}
-                                value={value}
-                                aria-keyshortcuts="Delete"
-                                className={cn(
-                                    choiceItemClass,
-                                    focusClass,
-                                    'flex h-auto w-full items-center gap-3 border-transparent py-2 pr-10 pl-3 text-left',
-                                )}
+            )}
+            {part !== 'zones' && (
+                <div className="flex flex-col gap-1 px-3">
+                    {legend.map((type) => {
+                        const { value } = objectOption(type.id)
+                        const title = titleOf(type)
+                        return (
+                            <DeletableRow
+                                key={type.id}
+                                title={title}
+                                rowRef={flip.ref(value)}
+                                onDelete={() => deleteType(type)}
+                                showsTrash={showsTrash(value)}
+                                className={appearClass}
                             >
-                                <ObjectSwatch {...type} />
-                                <span className="flex min-w-0 flex-col">
-                                    <span className="text-sm font-semibold wrap-break-word text-foreground">
-                                        {title}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground">
-                                        {footprintLabel(
-                                            grid.kind,
-                                            type.footprint,
-                                        )}
-                                    </span>
-                                </span>
-                            </ToggleGroup.Item>
-                        </DeletableRow>
-                    )
-                })}
-                <Button
-                    ref={(node) => {
-                        addTypeRef.current = node
-                        flip.ref('add type')(node)
-                    }}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="mt-1"
-                    onClick={() => {
-                        flip.measure()
-                        editor.addLegendType()
-                    }}
-                >
-                    <IconPlus data-icon="inline-start" />
-                    Add type
-                </Button>
-            </div>
-            <div
-                ref={flip.ref('zones title')}
-                className="border-t pt-(--card-spacing)"
-            >
-                <PanelHeader number={2} label="Zones" />
-            </div>
-            <div
-                ref={flip.ref('zones')}
-                className="flex flex-col gap-3 px-3 pb-1"
-            >
-                <div className="flex flex-wrap gap-2">
-                    {zones.map((zone) => {
-                        const { value } = zoneOption(zone)
-                        const { label, name, color } = zoneLook(zone)
-                        const custom = customZones.get(zone)
-                        const chip = (
-                            <Hint label={label === name ? null : name}>
                                 <ToggleGroup.Item
                                     ref={rowRef(value)}
                                     value={value}
-                                    aria-label={zoneTitle(zone)}
-                                    aria-keyshortcuts={
-                                        custom ? 'Delete' : undefined
-                                    }
+                                    aria-keyshortcuts="Delete"
                                     className={cn(
-                                        plainChoiceItemClass,
+                                        choiceItemClass,
                                         focusClass,
-                                        'relative h-9 max-w-full truncate pr-3 pl-4 font-heading text-xs tracking-widest uppercase',
-                                        custom && 'pr-8',
+                                        'flex h-auto w-full items-center gap-3 border-transparent py-2 pr-10 pl-3 text-left',
                                     )}
                                 >
-                                    <span
-                                        aria-hidden="true"
-                                        className="absolute inset-y-0 left-0 w-1"
-                                        style={{ backgroundColor: color }}
-                                    />
-                                    {label}
+                                    <ObjectSwatch {...type} />
+                                    <span className="flex min-w-0 flex-col">
+                                        <span className="text-sm font-semibold wrap-break-word text-foreground">
+                                            {title}
+                                        </span>
+                                        <span className="text-xs text-muted-foreground">
+                                            {footprintLabel(
+                                                grid.kind,
+                                                type.footprint,
+                                            )}
+                                        </span>
+                                    </span>
                                 </ToggleGroup.Item>
-                            </Hint>
-                        )
-                        if (!custom) return <span key={zone}>{chip}</span>
-                        return (
-                            <DeletableRow
-                                key={custom.id}
-                                title={label}
-                                rowRef={flip.ref(value)}
-                                onDelete={() => deleteZone(zone, custom)}
-                                className={cn('max-w-full', appearClass)}
-                                buttonClassName="right-1 size-6"
-                            >
-                                {chip}
                             </DeletableRow>
                         )
                     })}
+                    <div
+                        ref={flip.ref('add type')}
+                        className="mt-1 flex gap-1.5"
+                    >
+                        <Button
+                            ref={addTypeRef}
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="flex-1"
+                            onClick={() => {
+                                flip.measure()
+                                editor.addLegendType()
+                            }}
+                        >
+                            <IconPlus data-icon="inline-start" />
+                            Add type
+                        </Button>
+                        {part && resetButton('outline')}
+                    </div>
                 </div>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                        flip.measure()
-                        onAddZone()
-                    }}
+            )}
+            {!part && (
+                <div
+                    ref={flip.ref('zones title')}
+                    className="border-t pt-(--card-spacing)"
                 >
-                    <IconPlus data-icon="inline-start" />
-                    Add custom zone
-                </Button>
-            </div>
+                    <PanelHeader number={2} label="Zones" />
+                </div>
+            )}
+            {part !== 'legend' && (
+                <div
+                    ref={flip.ref('zones')}
+                    className="flex flex-col gap-3 px-3 pb-1"
+                >
+                    <div className="flex flex-wrap gap-2">
+                        {zones.map((zone) => {
+                            const { value } = zoneOption(zone)
+                            const { label, name, color } = zoneLook(zone)
+                            const custom = customZones.get(zone)
+                            const chip = (
+                                <Hint label={label === name ? null : name}>
+                                    <ToggleGroup.Item
+                                        ref={rowRef(value)}
+                                        value={value}
+                                        aria-label={zoneTitle(zone)}
+                                        aria-keyshortcuts={
+                                            custom ? 'Delete' : undefined
+                                        }
+                                        className={cn(
+                                            plainChoiceItemClass,
+                                            focusClass,
+                                            'relative h-9 max-w-full truncate pr-3 pl-4 font-heading text-xs tracking-widest uppercase',
+                                            custom && 'pr-8',
+                                        )}
+                                    >
+                                        <span
+                                            aria-hidden="true"
+                                            className="absolute inset-y-0 left-0 w-1"
+                                            style={{ backgroundColor: color }}
+                                        />
+                                        {label}
+                                    </ToggleGroup.Item>
+                                </Hint>
+                            )
+                            if (!custom) return <span key={zone}>{chip}</span>
+                            return (
+                                <DeletableRow
+                                    key={custom.id}
+                                    title={label}
+                                    rowRef={flip.ref(value)}
+                                    onDelete={() => deleteZone(zone, custom)}
+                                    showsTrash={showsTrash(value)}
+                                    className={cn('max-w-full', appearClass)}
+                                    buttonClassName="right-1 size-6"
+                                >
+                                    {chip}
+                                </DeletableRow>
+                            )
+                        })}
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            flip.measure()
+                            onAddZone()
+                        }}
+                    >
+                        <IconPlus data-icon="inline-start" />
+                        Add custom zone
+                    </Button>
+                </div>
+            )}
         </ToggleGroup.Root>
     )
 }
@@ -271,6 +298,8 @@ type DeletableRowProps = {
     title: string
     rowRef: (node: HTMLElement | null) => void
     onDelete: () => void
+    /** All the time, not only while the mouse or keyboard is on the row */
+    showsTrash: boolean
     className?: string
     buttonClassName?: string
     /** The button that picks this row */
@@ -282,6 +311,7 @@ function DeletableRow({
     title,
     rowRef,
     onDelete,
+    showsTrash,
     className,
     buttonClassName,
     children,
@@ -301,7 +331,9 @@ function DeletableRow({
                 label={`Delete ${title}`}
                 onClick={onDelete}
                 className={cn(
-                    'invisible absolute top-1/2 right-2 -translate-y-1/2 group-hover/row:visible group-has-focus-visible/row:visible',
+                    'absolute top-1/2 right-2 -translate-y-1/2',
+                    !showsTrash &&
+                        'invisible group-hover/row:visible group-has-focus-visible/row:visible',
                     buttonClassName,
                 )}
             />
