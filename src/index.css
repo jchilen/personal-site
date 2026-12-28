@@ -160,6 +160,14 @@
     }
     --animate-flash: flash 1s ease-out both;
 
+    /* Slides a selection's dashes along by one dash and one gap */
+    @keyframes marching-ants {
+        to {
+            stroke-dashoffset: -12;
+        }
+    }
+    --animate-marching-ants: marching-ants 700ms linear infinite;
+
     @keyframes scan-conceal {
         from {
             clip-path: inset(-4px 0 0 0);

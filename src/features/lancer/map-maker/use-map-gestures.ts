@@ -16,12 +16,14 @@ type MapGestureOptions = {
     swapZoom: boolean
     /** Space is down, so dragging with the left button pans too */
     spaceHeld: boolean
+    /** A finger is painting, so another one doesn't pan */
+    isMidStroke: () => boolean
 }
 
 /** Zooms and pans the map with the wheel, mouse drags, and two fingers */
 export function useMapGestures(
     mapRef: RefObject<HTMLElement | null>,
-    { viewport, swapZoom, spaceHeld }: MapGestureOptions,
+    { viewport, swapZoom, spaceHeld, isMidStroke }: MapGestureOptions,
 ): void {
     const wheelTurn = useRef(NO_TURN)
     const ctrlKey = useRef<ReturnType<typeof trackCtrlKey>>(null)
@@ -32,18 +34,14 @@ export function useMapGestures(
         return tracker.stop
     }, [])
 
-    // Neither has a gesture to hook into: the right button opens a menu, and pressing the middle one
-    // starts the browser's own scrolling
+    // This has no gesture to hook into: pressing the middle button starts the browser's own scrolling
     useEffect(() => {
         const map = mapRef.current
-        const prevent = (event: Event): void => event.preventDefault()
         const preventMiddle = (event: MouseEvent): void => {
             if (event.button === 1) event.preventDefault()
         }
-        map?.addEventListener('contextmenu', prevent)
         map?.addEventListener('mousedown', preventMiddle)
         return () => {
-            map?.removeEventListener('contextmenu', prevent)
             map?.removeEventListener('mousedown', preventMiddle)
         }
     }, [mapRef])
@@ -94,6 +92,9 @@ export function useMapGestures(
                 return pans
             },
             onPinch: ({ first, origin, movement: [scale], memo }) => {
+                // Decided as the second finger lands, and kept as null. The last event comes after the
+                // stroke has ended, and would zoom all at once
+                if (first ? isMidStroke() : memo === null) return null
                 const point = onMap(origin)
                 const start: { zoom: number; last: PixelPoint } =
                     first || !memo

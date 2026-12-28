@@ -1,0 +1,294 @@
+import {
+    useId,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useSyncExternalStore,
+} from 'react'
+import { outlinePath } from '@/lib/grid/outline'
+import type {
+    CellId,
+    FootprintOptions,
+    FootprintSize,
+    Grid,
+    LatticePoint,
+} from '@/lib/grid/types'
+import { placeText } from './derive'
+import { mapLabels } from './map-labels'
+import { Labels, ObjectFills, Zone } from './map-layers'
+import type { MapPointer } from './map-pointer'
+import type { MapDoc } from './map-state'
+import { EXPORT_TILE_SIZE } from './map-text'
+import { measureLabel } from './measure-label'
+import {
+    footprintAt,
+    footprintShape,
+    stampFootprint,
+    wouldReplace,
+    type Brush,
+    type EraserSize,
+    type FootprintShape,
+    type Tool,
+} from './tools'
+import type { Viewport } from './viewport-store'
+import { zoneDrawings } from './zone-outlines'
+
+const LANDING_COLOR = '#ffffff'
+const REPLACE_COLOR = '#ffb020'
+const ERASER_COLOR = '#ff4d4d'
+const HATCH_GAP = 14
+const GHOST_OPACITY = 0.4
+
+type PlacementPreviewProps = {
+    doc: MapDoc
+    grid: Grid
+    tool: Exclude<Tool, 'select'>
+    brush: Brush
+    eraserSize: EraserSize
+    pointer: MapPointer
+    /** The middle of the keyboard's tile, or null to follow the pointer */
+    keyboardSpot: LatticePoint | null
+    viewport: Viewport
+}
+
+/** What the tool is about to place or erase, floating with the pointer, and where it will land */
+export function PlacementPreview({
+    doc,
+    grid,
+    tool,
+    brush,
+    eraserSize,
+    pointer,
+    keyboardSpot,
+    viewport,
+}: PlacementPreviewProps) {
+    const { kind } = doc.grid
+    const stamp = stampFootprint(doc, brush)
+    const flipped = tool === 'stamp' && stamp.options.flipped
+    const drawnSize = tool === 'erase' ? eraserSize : 1
+    const size: FootprintSize = tool === 'stamp' ? stamp.size : drawnSize
+    const shape = useMemo(
+        () => footprintShape(kind, size, { flipped }),
+        [kind, size, flipped],
+    )
+    return (
+        <g data-testid="placement-preview">
+            <Floating
+                grid={grid}
+                shape={shape}
+                pointer={pointer}
+                keyboardSpot={keyboardSpot}
+            >
+                {tool === 'erase' ? (
+                    <EraserHatch {...shape} />
+                ) : (
+                    <BrushGhost
+                        shape={shape}
+                        brush={brush}
+                        viewport={viewport}
+                    />
+                )}
+            </Floating>
+            <LandingOutline
+                grid={grid}
+                tiles={doc.tiles}
+                size={size}
+                options={{ flipped }}
+                brush={tool === 'erase' ? null : brush}
+                pointer={pointer}
+                keyboardSpot={keyboardSpot}
+            />
+        </g>
+    )
+}
+
+type FloatingProps = {
+    grid: Grid
+    shape: FootprintShape
+    pointer: MapPointer
+    keyboardSpot: LatticePoint | null
+    children: React.ReactNode
+}
+
+/** Moves with the pointer directly, without rendering */
+function Floating({
+    grid,
+    shape,
+    pointer,
+    keyboardSpot,
+    children,
+}: FloatingProps) {
+    const ref = useRef<SVGGElement>(null)
+
+    useLayoutEffect(() => {
+        const update = (): void => {
+            const ghost = ref.current
+            const point = keyboardSpot
+                ? grid.toPixels(keyboardSpot, EXPORT_TILE_SIZE)
+                : pointer.mapPoint()
+            if (!ghost) return
+            const isOverTile =
+                point && grid.cellAt(grid.toLattice(point, EXPORT_TILE_SIZE))
+            if (!isOverTile) return ghost.setAttribute('display', 'none')
+            const held = shape.grid.toPixels(
+                keyboardSpot ? shape.tileCenter : shape.middle,
+                EXPORT_TILE_SIZE,
+            )
+            ghost.setAttribute(
+                'transform',
+                `translate(${point.x - held.x} ${point.y - held.y})`,
+            )
+            ghost.removeAttribute('display')
+        }
+        update()
+        return pointer.subscribe(update)
+    }, [grid, shape, pointer, keyboardSpot])
+
+    return (
+        <g ref={ref} opacity={GHOST_OPACITY} display="none" data-testid="ghost">
+            {children}
+        </g>
+    )
+}
+
+function BrushGhost({
+    shape: { grid, cells },
+    brush,
+    viewport,
+}: {
+    shape: FootprintShape
+    brush: Brush
+    viewport: Viewport
+}) {
+    const objects = useMemo(
+        () => (brush.layer === 'object' ? [{ ...brush.type, cells }] : []),
+        [brush, cells],
+    )
+    const areas = brush.layer === 'zone' ? [{ zone: brush.zone, cells }] : []
+    const zones = new Map(areas.map(({ zone }) => [zone, cells]))
+    const labels = mapLabels(
+        grid,
+        placeText(grid, objects, areas),
+        EXPORT_TILE_SIZE,
+        measureLabel,
+    )
+    return (
+        <>
+            <ObjectFills grid={grid} objects={objects} />
+            {zoneDrawings(grid, zones, EXPORT_TILE_SIZE).map((drawing) => (
+                <Zone key={drawing.zone} drawing={drawing} />
+            ))}
+            <Labels labels={labels} viewport={viewport} />
+        </>
+    )
+}
+
+type TilesProps = { grid: Grid; cells: ReadonlySet<CellId> }
+
+/** What a delete button in the menu would remove, looking just like the eraser's preview */
+export function DeletePreview({ grid, cells }: TilesProps) {
+    return (
+        <g data-testid="delete-preview">
+            <g opacity={GHOST_OPACITY}>
+                <EraserHatch grid={grid} cells={cells} />
+            </g>
+            <DashedOutline grid={grid} cells={cells} color={ERASER_COLOR} />
+        </g>
+    )
+}
+
+function EraserHatch({ grid, cells }: TilesProps) {
+    const hatch = useId()
+    return (
+        <>
+            <pattern
+                id={hatch}
+                width={HATCH_GAP}
+                height={HATCH_GAP}
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(45)"
+            >
+                <rect
+                    width={HATCH_GAP / 2}
+                    height={HATCH_GAP}
+                    fill={ERASER_COLOR}
+                />
+            </pattern>
+            <path
+                d={outlinePath(grid, cells, EXPORT_TILE_SIZE)}
+                fill={`url(#${hatch})`}
+            />
+        </>
+    )
+}
+
+type LandingOutlineProps = {
+    grid: Grid
+    tiles: MapDoc['tiles']
+    size: FootprintSize
+    options: FootprintOptions
+    /** Null for the eraser */
+    brush: Brush | null
+    pointer: MapPointer
+    keyboardSpot: LatticePoint | null
+}
+
+function LandingOutline({
+    grid,
+    tiles,
+    size,
+    options,
+    brush,
+    pointer,
+    keyboardSpot,
+}: LandingOutlineProps) {
+    // As text, so it only renders again when the tiles change
+    const landing = useSyncExternalStore(pointer.subscribe, () => {
+        const point = pointer.mapPoint()
+        const spot =
+            keyboardSpot ?? (point && grid.toLattice(point, EXPORT_TILE_SIZE))
+        return spot ? footprintAt(grid, spot, size, options).join(' ') : ''
+    })
+    if (landing === '') return null
+    const cells = landing.split(' ').filter(isCellId)
+    const replaces =
+        brush?.layer === 'object' && wouldReplace(tiles, cells, brush.type)
+    const placeColor = replaces ? REPLACE_COLOR : LANDING_COLOR
+    return (
+        <g data-testid="landing" data-replaces={replaces || undefined}>
+            <DashedOutline
+                grid={grid}
+                cells={new Set(cells)}
+                color={brush ? placeColor : ERASER_COLOR}
+            />
+        </g>
+    )
+}
+
+function DashedOutline({ grid, cells, color }: TilesProps & { color: string }) {
+    const path = outlinePath(grid, cells, EXPORT_TILE_SIZE)
+    return (
+        <g fill="none">
+            {/* Darkened underneath, so it shows over any fill */}
+            <path
+                d={path}
+                stroke="#000000"
+                strokeOpacity={0.5}
+                strokeWidth={4}
+                vectorEffect="non-scaling-stroke"
+            />
+            <path
+                d={path}
+                stroke={color}
+                strokeOpacity={0.85}
+                strokeWidth={2}
+                strokeDasharray="6 4"
+                vectorEffect="non-scaling-stroke"
+            />
+        </g>
+    )
+}
+
+function isCellId(text: string): text is CellId {
+    return /^-?\d+,-?\d+$/.test(text)
+}

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
     isTrackpadPinch,
     mapKeyAction,
+    pageKeyAction,
     wheelAction,
     type WheelInput,
 } from './input-mapping'
@@ -172,5 +173,47 @@ describe('keys on the map', () => {
             expect(mapKeyAction({ ...press, key, ctrlKey: true })).toBeNull()
             expect(mapKeyAction({ ...press, key, metaKey: true })).toBeNull()
         }
+    })
+})
+
+describe('keys for the tools', () => {
+    const NONE = { ctrlKey: false, metaKey: false, altKey: false }
+
+    test('Enter, Delete and the menu keys work on the map', () => {
+        const action = (key: string, shiftKey = false) =>
+            mapKeyAction({ ...NONE, shiftKey, key })?.type
+        expect(action('Enter')).toBe('act')
+        expect(action('Enter', true)).toBe('act')
+        expect(action('Delete')).toBe('delete')
+        expect(action('Backspace')).toBe('delete')
+        expect(action('ContextMenu')).toBe('menu')
+        expect(action('F10', true)).toBe('menu')
+        expect(action('F10')).toBeUndefined()
+    })
+
+    test('undo and redo work with Ctrl or Cmd', () => {
+        const ctrl = { ...NONE, ctrlKey: true }
+        const cmd = { ...NONE, metaKey: true }
+        for (const held of [ctrl, cmd]) {
+            expect(pageKeyAction({ ...held, key: 'z' })).toBe('undo')
+            expect(pageKeyAction({ ...held, shiftKey: true, key: 'Z' })).toBe(
+                'redo',
+            )
+        }
+        expect(pageKeyAction({ ...ctrl, key: 'y' })).toBe('redo')
+        // Cmd + Y opens the history in Mac browsers
+        expect(pageKeyAction({ ...cmd, key: 'y' })).toBeNull()
+        expect(pageKeyAction({ ...NONE, key: 'z' })).toBeNull()
+    })
+
+    test('brackets change the eraser size, with AltGr too', () => {
+        const altGr = { ...NONE, ctrlKey: true, altKey: true }
+        for (const held of [NONE, altGr]) {
+            expect(pageKeyAction({ ...held, key: '[' })).toBe('smaller')
+            expect(pageKeyAction({ ...held, key: ']' })).toBe('bigger')
+        }
+        // Cmd + [ goes back a page
+        expect(pageKeyAction({ ...NONE, metaKey: true, key: '[' })).toBeNull()
+        expect(pageKeyAction({ ...NONE, key: 'Escape' })).toBe('cancel')
     })
 })

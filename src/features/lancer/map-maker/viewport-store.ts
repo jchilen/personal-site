@@ -60,6 +60,14 @@ export class Viewport {
         this.#show(fitView(map, this.#state.visible))
     }
 
+    /** Something opened or closed over the map. It glides just enough to stay within its limits */
+    setCovered(visible: Size): void {
+        const wasFitted = this.#fitted
+        this.#state = { ...this.#state, visible }
+        this.#glide((view) => view)
+        this.#fitted = wasFitted
+    }
+
     setVisible(visible: Size): void {
         const { view, map, visible: before } = this.#state
         if (
@@ -103,14 +111,23 @@ export class Viewport {
 
     // For buttons and keys, which would otherwise jump
 
-    step(direction: ZoomDirection): void {
-        this.zoomTo(this.#nextLevel(direction))
+    /** Zooms around the middle of the view, or a point on the map in map pixels */
+    step(direction: ZoomDirection, around?: PixelPoint): void {
+        this.zoomTo(this.#nextLevel(direction), around)
     }
 
-    zoomTo(zoom: number): void {
+    zoomTo(zoom: number, around?: PixelPoint): void {
         const { map, visible } = this.#state
         const middle = { x: visible.width / 2, y: visible.height / 2 }
-        this.#glide((view) => zoomAround(view, middle, zoom, map, visible))
+        this.#glide((view) => {
+            const point = around
+                ? {
+                      x: around.x * view.zoom + view.x,
+                      y: around.y * view.zoom + view.y,
+                  }
+                : middle
+            return zoomAround(view, point, zoom, map, visible)
+        })
     }
 
     /** Moves by a share of the view's size: (0.5, 0) shows half a view more to the right */

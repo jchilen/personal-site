@@ -1,0 +1,116 @@
+import { useSyncExternalStore } from 'react'
+import type { Grid, LatticePoint, PixelPoint } from '@/lib/grid/types'
+import { cn } from 'cn'
+import { guideLabel } from './guide'
+import type { MapPointer } from './map-pointer'
+import { EXPORT_TILE_SIZE } from './map-text'
+import type { Viewport } from './viewport-store'
+
+/** The crosshair through a point */
+export function GuideLines({
+    grid,
+    point,
+}: {
+    grid: Grid
+    point: LatticePoint
+}) {
+    const { width, height } = grid.pixelSize(EXPORT_TILE_SIZE)
+    const { x, y } = grid.toPixels(point, EXPORT_TILE_SIZE)
+    const lines = [`M${x} 0V${height}`, `M0 ${y}H${width}`]
+    return (
+        <g fill="none" data-testid="guide">
+            {/* Both dark edges first, so neither one crosses the other line's white */}
+            {lines.map((line) => (
+                <path
+                    key={line}
+                    d={line}
+                    stroke="#000000"
+                    strokeWidth={6}
+                    vectorEffect="non-scaling-stroke"
+                />
+            ))}
+            {lines.map((line) => (
+                <path
+                    key={line}
+                    d={line}
+                    stroke="#ffffff"
+                    strokeWidth={3}
+                    vectorEffect="non-scaling-stroke"
+                />
+            ))}
+        </g>
+    )
+}
+
+type PlacingGuideProps = {
+    grid: Grid
+    pointer: MapPointer
+    /** Where the arrow keys have it, or null to follow the pointer */
+    keyboardSpot: LatticePoint | null
+}
+
+/** Where the crosshair would go. As text, so it only renders again when that changes */
+function useSnappedSpot({
+    grid,
+    pointer,
+    keyboardSpot,
+}: PlacingGuideProps): LatticePoint | null {
+    const spot = useSyncExternalStore(pointer.subscribe, () => {
+        const point = pointer.mapPoint()
+        if (keyboardSpot || !point) return null
+        const { x, y } = grid.snapPoint(grid.toLattice(point, EXPORT_TILE_SIZE))
+        return `${x},${y}`
+    })
+    if (keyboardSpot) return keyboardSpot
+    if (!spot) return null
+    const [x, y] = spot.split(',').map(Number)
+    return { x, y }
+}
+
+/** The crosshair before it's placed */
+export function PlacingGuide(props: PlacingGuideProps) {
+    const spot = useSnappedSpot(props)
+    return spot && <GuideLines grid={props.grid} point={spot} />
+}
+
+const LABEL_ROOM = { width: 130, height: 48 }
+
+/** Its coordinates, beside the crosshair and always the same size */
+export function PlacingGuideLabel({
+    viewport,
+    ...props
+}: PlacingGuideProps & { viewport: Viewport }) {
+    const { grid, pointer } = props
+    const spot = useSnappedSpot(props)
+    const position = useSyncExternalStore(viewport.subscribe, () => {
+        if (!spot) return ''
+        const { x, y, zoom } = viewport.getState().view
+        const point = grid.toPixels(spot, EXPORT_TILE_SIZE)
+        return `${Math.round(point.x * zoom + x)},${Math.round(point.y * zoom + y)}`
+    })
+    if (!spot) return null
+    const [left, top] = position.split(',').map(Number)
+    const at: PixelPoint = { x: left, y: top }
+    const isTouch = pointer.getSpot()?.isTouch ?? false
+    const onLeft = at.x > viewport.getState().visible.width - LABEL_ROOM.width
+    // A finger would cover anything right beside the crosshair
+    const above = isTouch ? 64 : 12
+    const isBelow = at.y < LABEL_ROOM.height + above
+    return (
+        <span
+            aria-hidden="true"
+            data-testid="guide-label"
+            className={cn(
+                'pointer-events-none absolute border bg-popover px-2 py-1 font-heading text-sm font-semibold whitespace-nowrap text-popover-foreground tabular-nums',
+                onLeft && '-translate-x-full',
+                !isBelow && '-translate-y-full',
+            )}
+            style={{
+                left: at.x + (onLeft ? -12 : 12),
+                top: at.y + (isBelow ? 12 : -above),
+            }}
+        >
+            {guideLabel(grid, spot)}
+        </span>
+    )
+}

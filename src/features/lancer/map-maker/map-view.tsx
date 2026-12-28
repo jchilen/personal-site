@@ -7,21 +7,39 @@ import {
 } from 'react'
 import { cellId } from '@/lib/grid/cells'
 import { outlinePath } from '@/lib/grid/outline'
-import type { Cell, Grid } from '@/lib/grid/types'
+import type {
+    Cell,
+    CellId,
+    Grid,
+    LatticePoint,
+    PixelPoint,
+    Size,
+} from '@/lib/grid/types'
 import { cn } from 'cn'
-import { mapObjects, zoneAreas } from './derive'
+import { guideLabel } from './guide'
+import { GuideLines, PlacingGuide, PlacingGuideLabel } from './guide-lines'
 import { MapLayers } from './map-layers'
+import { MapPointer } from './map-pointer'
 import { gridFor, type MapDoc } from './map-state'
 import { describeTile, EXPORT_TILE_SIZE, mapSizeLabel } from './map-text'
+import { DeletePreview, PlacementPreview } from './placement-preview'
 import { Ruler, RulerLines } from './ruler'
+import type { Thing } from './selection'
+import { SelectionOutline } from './selection-outline'
+import { SpotMenu } from './spot-menu'
 import { useMapCursor } from './use-map-cursor'
+import type { MapEditor } from './use-map-editor'
 import { useMapGestures } from './use-map-gestures'
 import { useSpaceHeld } from './use-space-held'
+import { useToolPointer } from './use-tool-pointer'
 import type { Viewport } from './viewport-store'
 
 // The least a zone's line may show on screen, and what shows at 100%: half of its 5.5px
 const SMALLEST_ZONE_LINE = 2
 const FULL_ZONE_LINE = 2.75
+
+/** Kept as it was when the menu opened, so deleting something doesn't change the list as it fades out */
+type MenuSpot = { at: PixelPoint; id: CellId; things: readonly Thing[] }
 
 type MapViewProps = {
     doc: MapDoc
@@ -31,6 +49,7 @@ type MapViewProps = {
     swapZoom: boolean
     /** How much of the map's bottom is hidden behind something, in screen pixels */
     coveredBottom?: number
+    editor: MapEditor
 }
 
 /** The map and its rulers, with zooming, panning, and the keyboard cursor */
@@ -41,6 +60,7 @@ export function MapView({
     showRulers,
     swapZoom,
     coveredBottom = 0,
+    editor,
 }: MapViewProps) {
     const { grid: size, tiles, zones } = doc
     const grid = useMemo(() => gridFor(size), [size])
@@ -48,11 +68,7 @@ export function MapView({
         () => ({ grid: size, tiles, zones }),
         [size, tiles, zones],
     )
-    const objects = useMemo(
-        () => mapObjects({ grid: size, tiles }),
-        [size, tiles],
-    )
-    const areas = useMemo(() => zoneAreas({ grid: size, zones }), [size, zones])
+    const { objects, areas, tool, brush, placing, selected } = editor
 
     const [columns, setColumns] = useState<number[]>([])
     const [rows, setRows] = useState<number[]>([])
@@ -64,9 +80,87 @@ export function MapView({
         viewport.open(grid.pixelSize(EXPORT_TILE_SIZE))
     }, [viewport, grid])
     useMovingDrawing(viewport, drawingRef)
-    useMapGestures(mapRef, { viewport, swapZoom, spaceHeld })
-    const cursor = useMapCursor(grid, viewport, (cell) =>
-        describeTile(cell, objects, areas),
+    useMapGestures(mapRef, {
+        viewport,
+        swapZoom,
+        spaceHeld,
+        isMidStroke: editor.isMidStroke,
+    })
+
+    const [pointer] = useState(() => new MapPointer(viewport))
+    const [menuIsOpen, setMenuIsOpen] = useState(false)
+    // Kept after closing, while the menu fades out
+    const [menuSpot, setMenuSpot] = useState<MenuSpot>()
+    const [deleting, setDeleting] = useState<ReadonlySet<CellId> | null>(null)
+
+    function toLattice({ x, y }: PixelPoint): LatticePoint {
+        const { view } = viewport.getState()
+        const point = {
+            x: (x - view.x) / view.zoom,
+            y: (y - view.y) / view.zoom,
+        }
+        return grid.toLattice(point, EXPORT_TILE_SIZE)
+    }
+
+    function openMenu(at: PixelPoint, cell: Cell | null): void {
+        if (!cell) return
+        const id = cellId(cell)
+        const things = editor.thingsAt(id)
+        if (things.length === 0) return
+        setMenuSpot({ at, id, things })
+        setDeleting(null)
+        setMenuIsOpen(true)
+    }
+
+    const cursor = useMapCursor({
+        grid,
+        viewport,
+        guide: placing && { spot: placing.spot, onMove: editor.movePlacing },
+        onSettle: (cell, guideSpot) =>
+            editor.announce(
+                guideSpot
+                    ? guideLabel(grid, guideSpot)
+                    : describeTile(cell, objects, areas),
+            ),
+        onAct: (point, options) => {
+            editor.press(point, options)
+            editor.release()
+        },
+        onDelete: editor.deleteSelected,
+        onMenu: (cell) => {
+            const { view } = viewport.getState()
+            const middle = grid.toPixels(grid.center(cell), EXPORT_TILE_SIZE)
+            openMenu(
+                {
+                    x: middle.x * view.zoom + view.x,
+                    y: middle.y * view.zoom + view.y,
+                },
+                cell,
+            )
+        },
+    })
+    const toolPointer = useToolPointer({
+        mapRef,
+        pointer,
+        editor,
+        spaceHeld,
+        toLattice,
+        onPress: (point, options) => {
+            cursor.startFrom(grid.cellAt(point))
+            editor.press(point, options)
+        },
+        onOpenMenu: (at) => {
+            const cell = grid.cellAt(toLattice(at))
+            cursor.startFrom(cell)
+            openMenu(at, cell)
+        },
+    })
+    const keyboardSpot = useMemo(
+        () =>
+            cursor.isInUse && cursor.cell
+                ? (placing?.spot ?? grid.center(cursor.cell))
+                : null,
+        [cursor.isInUse, cursor.cell, placing, grid],
     )
 
     return (
@@ -95,45 +189,125 @@ export function MapView({
                     />
                 </>
             )}
-            <div
-                ref={mapRef}
-                // Screen readers pass every key on to the page here, so the arrow keys reach it
-                role="application"
-                aria-label={mapSizeLabel(size)}
-                tabIndex={0}
-                {...cursor.mapProps}
-                className={cn(
-                    'relative min-h-0 min-w-0 touch-none overflow-clip select-none not-focus-visible:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                    spaceHeld && 'cursor-grab active:cursor-grabbing',
-                )}
-            >
-                <svg aria-hidden="true" className="absolute inset-0 size-full">
-                    <g ref={drawingRef}>
-                        <MapLayers
+            <div className="relative min-h-0 min-w-0">
+                <div
+                    ref={mapRef}
+                    // Screen readers pass every key on to the page here, so the arrow keys reach it
+                    role="application"
+                    aria-label={mapSizeLabel(size)}
+                    tabIndex={0}
+                    onKeyDown={cursor.mapProps.onKeyDown}
+                    onFocus={cursor.mapProps.onFocus}
+                    onBlur={cursor.mapProps.onBlur}
+                    {...toolPointer}
+                    onPointerDown={(event) => {
+                        cursor.mapProps.onPointerDown()
+                        toolPointer.onPointerDown(event)
+                    }}
+                    onPointerMove={(event) => {
+                        cursor.mapProps.onPointerMove()
+                        toolPointer.onPointerMove(event)
+                    }}
+                    className={cn(
+                        // Instead of an outline, the cursor tile shows that the map has focus
+                        'relative size-full touch-none overflow-clip outline-none select-none',
+                        spaceHeld && 'cursor-grab active:cursor-grabbing',
+                    )}
+                >
+                    {/* The pointer belongs to the map area. If a shape in here had it, redrawing that shape
+                    partway through a stroke would lose it */}
+                    <svg
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 size-full"
+                    >
+                        <g ref={drawingRef}>
+                            <MapLayers
+                                grid={grid}
+                                content={content}
+                                objects={objects}
+                                areas={areas}
+                                viewport={viewport}
+                            />
+                            {showRulers && (
+                                <RulerLines
+                                    grid={grid}
+                                    columns={columns}
+                                    rows={rows}
+                                />
+                            )}
+                            {editor.guide && (
+                                <GuideLines grid={grid} point={editor.guide} />
+                            )}
+                            {selected && (
+                                <SelectionOutline
+                                    grid={grid}
+                                    cells={selected.cells}
+                                />
+                            )}
+                            {placing && (
+                                <PlacingGuide
+                                    grid={grid}
+                                    pointer={pointer}
+                                    keyboardSpot={keyboardSpot}
+                                />
+                            )}
+                            {brush &&
+                                !placing &&
+                                tool !== 'select' &&
+                                !spaceHeld && (
+                                    <PlacementPreview
+                                        doc={doc}
+                                        grid={grid}
+                                        tool={tool}
+                                        brush={brush}
+                                        eraserSize={editor.eraserSize}
+                                        pointer={pointer}
+                                        keyboardSpot={keyboardSpot}
+                                        viewport={viewport}
+                                    />
+                                )}
+                            {menuIsOpen && deleting && (
+                                <DeletePreview grid={grid} cells={deleting} />
+                            )}
+                            {cursor.cell && !placing && (
+                                <CursorTile grid={grid} cell={cursor.cell} />
+                            )}
+                        </g>
+                    </svg>
+                    {placing && (
+                        <PlacingGuideLabel
                             grid={grid}
-                            content={content}
-                            objects={objects}
-                            areas={areas}
+                            pointer={pointer}
+                            keyboardSpot={keyboardSpot}
                             viewport={viewport}
                         />
-                        {showRulers && (
-                            <RulerLines
-                                grid={grid}
-                                columns={columns}
-                                rows={rows}
-                            />
-                        )}
-                        {cursor.cell && (
-                            <CursorTile grid={grid} cell={cursor.cell} />
-                        )}
-                    </g>
-                </svg>
+                    )}
+                </div>
+                {/* Outside the map element, since React passes a menu's keys and clicks up to its parents */}
+                <SpotMenu
+                    open={menuIsOpen}
+                    at={menuSpot?.at ?? { x: 0, y: 0 }}
+                    tile={menuSpot?.id}
+                    things={menuSpot?.things ?? []}
+                    onPick={editor.selectThing}
+                    onDelete={editor.deleteThing}
+                    onPreviewDelete={setDeleting}
+                    onClose={() => setMenuIsOpen(false)}
+                    onReturnFocus={() => mapRef.current?.focus()}
+                />
             </div>
             <p role="status" className="sr-only">
-                {cursor.announcement}
+                {editor.announcement}
             </p>
         </div>
     )
+}
+
+function visibleSize(map: HTMLElement, coveredBottom: number): Size {
+    return {
+        width: Math.max(1, map.clientWidth),
+        height: Math.max(1, map.clientHeight - coveredBottom),
+    }
 }
 
 /** Tells the viewport how much of the map area can be seen, as it changes */
@@ -142,18 +316,23 @@ function useVisibleSize(
     mapRef: RefObject<HTMLElement | null>,
     coveredBottom: number,
 ): void {
+    const covered = useRef(coveredBottom)
+
     useLayoutEffect(() => {
         const map = mapRef.current
         if (!map) return
         const update = (): void =>
-            viewport.setVisible({
-                width: Math.max(1, map.clientWidth),
-                height: Math.max(1, map.clientHeight - coveredBottom),
-            })
+            viewport.setVisible(visibleSize(map, covered.current))
         update()
         const observer = new ResizeObserver(update)
         observer.observe(map)
         return () => observer.disconnect()
+    }, [viewport, mapRef])
+
+    useLayoutEffect(() => {
+        if (covered.current === coveredBottom || !mapRef.current) return
+        covered.current = coveredBottom
+        viewport.setCovered(visibleSize(mapRef.current, coveredBottom))
     }, [viewport, mapRef, coveredBottom])
 }
 

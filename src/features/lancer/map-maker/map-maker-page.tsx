@@ -27,16 +27,21 @@ import { NewMapForm } from './new-map-form'
 import type { MapSettings } from './page-settings'
 import { loadMapSettings, storeMapSettings } from './page-settings-storage'
 import { DESKTOP_QUERY } from './screen-sizes'
-import { ToolButtons } from './toolbar-parts'
+import { EraserSizes, ToolButtons } from './toolbar-parts'
+import { useMapEditor } from './use-map-editor'
 import { useMapState } from './use-map-state'
+import { usePageKeys } from './use-page-keys'
 import { ZoomPopover } from './view-controls'
 import { Viewport } from './viewport-store'
+
+const ERASER_STRIP_HEIGHT = 56
 
 type OpenDialog = 'newMap' | 'discard' | 'loadError' | 'settings'
 
 export function MapMakerPage() {
     const { state, dispatch } = useMapState()
     const { doc, history } = state
+    const editor = useMapEditor(state, dispatch)
     const isDesktop = useMediaQuery(DESKTOP_QUERY)
     const [settings, setSettings] = useState(loadMapSettings)
     const showRulers = settings.rulers ?? isDesktop
@@ -65,6 +70,7 @@ export function MapMakerPage() {
     // Making or loading a map ends at the map
     function finishAtMap(): void {
         returnFocusTo.current = null
+        editor.reset()
         focusAfterRender(() => mapRef.current)
         setMapNumber((number) => number + 1)
         setDialog(null)
@@ -95,6 +101,7 @@ export function MapMakerPage() {
 
     function loadMap(next: MapDoc): void {
         dispatch({ type: 'loadMap', doc: next })
+        editor.pickBrush(null)
         finishAtMap()
     }
 
@@ -124,7 +131,17 @@ export function MapMakerPage() {
 
     const pickFile = (): void => filePickerRef.current?.click()
     const Toolbar = isDesktop ? DesktopToolbar : PhoneToolbar
-    const brush = doc?.legend[0]
+    const { brush } = editor
+    const eraserStrip =
+        !isDesktop && doc && editor.tool === 'erase' && !editor.placing
+
+    usePageKeys(doc !== null && dialog === null, {
+        undo: editor.undo,
+        redo: editor.redo,
+        smaller: () => editor.stepEraserSize(-1),
+        bigger: () => editor.stepEraserSize(1),
+        cancel: editor.cancel,
+    })
 
     return (
         <main data-full-window className="flex h-dvh flex-col overflow-hidden">
@@ -134,8 +151,9 @@ export function MapMakerPage() {
                 size={doc?.grid ?? null}
                 canUndo={history.past.length > 0}
                 canRedo={history.future.length > 0}
-                onUndo={() => dispatch({ type: 'undo' })}
-                onRedo={() => dispatch({ type: 'redo' })}
+                onUndo={editor.undo}
+                onRedo={editor.redo}
+                editor={editor}
                 onNewMap={startNewMap}
                 onLoad={pickFile}
                 onSave={() => doc && downloadMap(doc)}
@@ -150,10 +168,10 @@ export function MapMakerPage() {
                         : 'mt-3',
                 )}
             >
-                {isDesktop && <LegendZonesPanel />}
+                {isDesktop && <LegendZonesPanel doc={doc} editor={editor} />}
                 <div
                     className={cn(
-                        'flex min-h-0 min-w-0',
+                        'relative flex min-h-0 min-w-0',
                         // Ruler numbers stick out past the ends of the map, and must never make it
                         // scroll. The new map form may need to on a small screen
                         doc ? 'overflow-clip' : 'overflow-y-auto',
@@ -168,6 +186,10 @@ export function MapMakerPage() {
                             mapRef={mapRef}
                             showRulers={showRulers}
                             swapZoom={settings.swapZoom}
+                            editor={editor}
+                            coveredBottom={
+                                eraserStrip ? ERASER_STRIP_HEIGHT : 0
+                            }
                         />
                     ) : (
                         <EmptyMap
@@ -176,9 +198,26 @@ export function MapMakerPage() {
                             onLoad={pickFile}
                         />
                     )}
+                    {eraserStrip && (
+                        <div
+                            className="absolute inset-x-0 bottom-0 flex items-center justify-center border-t bg-background/90"
+                            style={{ height: ERASER_STRIP_HEIGHT }}
+                        >
+                            <EraserSizes editor={editor} phoneLayout />
+                        </div>
+                    )}
                 </div>
                 {isDesktop && (
-                    <SelectedPanel viewport={viewport} hasMap={doc !== null} />
+                    <SelectedPanel
+                        viewport={viewport}
+                        hasMap={doc !== null}
+                        selected={editor.selected}
+                        onDelete={() => {
+                            editor.deleteSelected()
+                            // The button is about to go away
+                            mapRef.current?.focus()
+                        }}
+                    />
                 )}
             </div>
 
@@ -186,9 +225,8 @@ export function MapMakerPage() {
                 <div className="flex justify-between px-3 py-2">
                     <ToolButtons
                         phoneLayout
-                        lockedReason={
-                            doc ? LOCK_REASONS.notReady : LOCK_REASONS.noMap
-                        }
+                        editor={editor}
+                        lockedReason={doc ? undefined : LOCK_REASONS.noMap}
                     />
                     <ZoomPopover viewport={viewport} hasMap={doc !== null} />
                 </div>

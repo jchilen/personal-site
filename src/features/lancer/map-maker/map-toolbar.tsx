@@ -18,16 +18,19 @@ import { ActionMenu, type MenuAction } from './action-menu'
 import { LOCK_REASONS } from './lock-reasons'
 import type { GridSize } from './map-state'
 import {
+    Divider,
     IconButton,
     SizeLabel,
     ToolButtons,
     UndoRedo,
     type HistoryControls,
 } from './toolbar-parts'
+import type { MapEditor } from './use-map-editor'
 
 export type MapToolbarProps = HistoryControls & {
     /** Null while there's no map */
     size: GridSize | null
+    editor: MapEditor
     onNewMap: () => void
     onLoad: () => void
     onSave: () => void
@@ -77,10 +80,6 @@ function mapActions({
     }
 }
 
-function Divider() {
-    return <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
-}
-
 /** The desktop toolbar: always one row */
 export function DesktopToolbar(props: MapToolbarProps) {
     const { size, onOpenSettings } = props
@@ -108,7 +107,8 @@ export function DesktopToolbar(props: MapToolbarProps) {
             <UndoRedo {...props} hasMap={size !== null} />
             <Divider />
             <ToolButtons
-                lockedReason={size ? LOCK_REASONS.notReady : LOCK_REASONS.noMap}
+                editor={props.editor}
+                lockedReason={size ? undefined : LOCK_REASONS.noMap}
             />
             <div className="ml-auto flex items-center gap-2">
                 <Hint label={exportLocked ?? null}>

@@ -5,18 +5,36 @@ import {
     type FocusEvent,
     type KeyboardEvent,
 } from 'react'
-import type { Cell, Grid } from '@/lib/grid/types'
+import type { Cell, Grid, LatticePoint } from '@/lib/grid/types'
+import { stepGuide } from './guide'
 import { mapKeyAction } from './input-mapping'
 import { EXPORT_TILE_SIZE } from './map-text'
 import type { Viewport } from './viewport-store'
 
 const SETTLE_MS = 150
 
+type MapCursorOptions = {
+    grid: Grid
+    viewport: Viewport
+    /** Set while the arrow keys move the guide being placed, in half-tile steps */
+    guide: {
+        spot: LatticePoint | null
+        onMove: (spot: LatticePoint) => void
+    } | null
+    /** The arrow keys stopped here, so say what it is */
+    onSettle: (cell: Cell, guideSpot: LatticePoint | null) => void
+    onAct: (point: LatticePoint, options: { addTiles: boolean }) => void
+    onDelete: () => void
+    onMenu: (cell: Cell) => void
+}
+
 type MapCursor = {
-    /** The keyboard's tile, or null while the mouse or a finger is in use */
+    /** The keyboard's tile, which is also how the map shows it has focus. Null after a click or tap */
     cell: Cell | null
-    /** What a screen reader should say about it */
-    announcement: string
+    /** False once the mouse moves, so previews follow whichever was used last */
+    isInUse: boolean
+    /** The next arrow key moves on from this tile */
+    startFrom: (cell: Cell | null) => void
     mapProps: {
         onKeyDown: (event: KeyboardEvent) => void
         onFocus: (event: FocusEvent) => void
@@ -49,22 +67,27 @@ function stepFrom(grid: Grid, from: Cell, cols: number, rows: number): Cell {
 }
 
 /** The arrow keys' tile on the map, and the map's zoom keys */
-export function useMapCursor(
-    grid: Grid,
-    viewport: Viewport,
-    describe: (cell: Cell) => string,
-): MapCursor {
+export function useMapCursor({
+    grid,
+    viewport,
+    guide,
+    onSettle,
+    onAct,
+    onDelete,
+    onMenu,
+}: MapCursorOptions): MapCursor {
     // Kept while hidden, so coming back to the keyboard carries on from the same tile
     const [cell, setCell] = useState<Cell | null>(null)
     const [visible, setVisible] = useState(false)
-    const [announcement, setAnnouncement] = useState('')
+    const [isInUse, setIsInUse] = useState(false)
     const settling = useRef<ReturnType<typeof setTimeout>>(undefined)
 
     useEffect(() => () => clearTimeout(settling.current), [])
 
-    function moveTo(next: Cell): void {
+    function show(next: Cell): void {
         setCell(next)
         setVisible(true)
+        setIsInUse(true)
         const corners = grid
             .corners(next)
             .map((corner) => grid.toPixels(corner, EXPORT_TILE_SIZE))
@@ -76,10 +99,19 @@ export function useMapCursor(
             width: Math.max(...corners.map((corner) => corner.x)) - x,
             height: Math.max(...corners.map((corner) => corner.y)) - y,
         })
+    }
+
+    function hide(): void {
+        setVisible(false)
+        setIsInUse(false)
+    }
+
+    function moveTo(next: Cell, guideSpot: LatticePoint | null = null): void {
+        show(next)
         // Held down, a key repeats about 30 times a second. Only where it stops is worth hearing
         clearTimeout(settling.current)
         settling.current = setTimeout(
-            () => setAnnouncement(describe(next)),
+            () => onSettle(next, guideSpot),
             SETTLE_MS,
         )
     }
@@ -88,27 +120,56 @@ export function useMapCursor(
         const action = mapKeyAction(event)
         if (!action) return
         event.preventDefault()
-        if (action.type === 'zoomIn') return viewport.step('in')
-        if (action.type === 'zoomOut') return viewport.step('out')
+        if (action.type === 'zoomIn' || action.type === 'zoomOut') {
+            // Around the cursor, since the map has no other sign of focus and must not lose this one
+            return viewport.step(
+                action.type === 'zoomIn' ? 'in' : 'out',
+                cell && visible
+                    ? grid.toPixels(grid.center(cell), EXPORT_TILE_SIZE)
+                    : undefined,
+            )
+        }
         if (action.type === 'fit') return viewport.fit()
+        if (action.type === 'delete') return onDelete()
+
         const from = cell ?? middleCell(grid, viewport)
-        moveTo(stepFrom(grid, from, action.cols, action.rows))
+        if (action.type === 'moveCursor') {
+            if (!guide) {
+                return moveTo(stepFrom(grid, from, action.cols, action.rows))
+            }
+            const spot = stepGuide(
+                grid,
+                guide.spot ?? grid.center(from),
+                action,
+            )
+            guide.onMove(spot)
+            return moveTo(grid.cellAt(spot) ?? from, spot)
+        }
+        // After using the mouse, show where the cursor is before doing anything there
+        if (!visible) return moveTo(from)
+        // Held down, Enter still counts as one press
+        if (event.repeat) return
+        clearTimeout(settling.current)
+        if (action.type === 'menu') return onMenu(from)
+        onAct(guide?.spot ?? grid.center(from), { addTiles: event.shiftKey })
     }
 
     return {
         cell: visible ? cell : null,
-        announcement,
+        isInUse,
+        startFrom: (next) => {
+            if (next) setCell(next)
+        },
         mapProps: {
             onKeyDown,
             onFocus: ({ currentTarget }) => {
                 // Clicking the map focuses it too, but that isn't using the keyboard
                 if (!currentTarget.matches(':focus-visible')) return
-                setCell((last) => last ?? middleCell(grid, viewport))
-                setVisible(true)
+                show(cell ?? middleCell(grid, viewport))
             },
-            onBlur: () => setVisible(false),
-            onPointerDown: () => setVisible(false),
-            onPointerMove: () => setVisible(false),
+            onBlur: hide,
+            onPointerDown: hide,
+            onPointerMove: () => setIsInUse(false),
         },
     }
 }

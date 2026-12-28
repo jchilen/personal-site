@@ -332,19 +332,10 @@ test('the toolbar fits the narrowest desktop window with Erase active', async ({
     await expect(page.getByText('50 × 50 square map')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
 
-    // TODO(phase 5): make Erase active instead. Its size buttons don't exist yet, so these stand in
-    // for them: 1, 2 and 3, each 36px wide and 4px apart
-    await page.getByRole('button', { name: 'Erase' }).evaluate((erase) => {
-        const sizes = document.createElement('div')
-        sizes.style.cssText = 'display: flex; flex-shrink: 0; gap: 4px'
-        for (const size of ['1', '2', '3']) {
-            const button = document.createElement('button')
-            button.textContent = size
-            button.style.cssText = 'width: 36px; height: 36px'
-            sizes.append(button)
-        }
-        erase.after(sizes)
-    })
+    await page.getByRole('button', { name: 'Erase' }).click()
+    await expect(
+        page.getByRole('radiogroup', { name: 'Eraser size' }),
+    ).toBeVisible()
 
     const guide = await page
         .getByRole('button', { name: 'Guide' })

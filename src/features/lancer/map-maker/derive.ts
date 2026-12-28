@@ -1,7 +1,7 @@
 import { cellId, parseCellId, readingOrder } from '@/lib/grid/cells'
 import { connectedGroups } from '@/lib/grid/groups'
 import { rankLabelCells } from '@/lib/grid/label-placement'
-import type { CellId, Grid } from '@/lib/grid/types'
+import type { Cell, CellId, Grid } from '@/lib/grid/types'
 import {
     gridFor,
     type Height,
@@ -81,6 +81,49 @@ export function zoneAreas({
         )
 }
 
+const objectKey = ({ color, height, name }: MapObject): string =>
+    JSON.stringify([color, height, name])
+const zoneKey = ({ zone }: ZoneArea): string => zone
+
+/**
+ * Hands back last time's object or area wherever nothing about it changed. Painting one tile makes a
+ * whole new list, and this lets everything already worked out for the others be used again
+ */
+function keepUnchanged<T extends { cells: ReadonlySet<CellId> }>(
+    keyOf: (thing: T) => string,
+): (next: readonly T[]) => T[] {
+    let last = new Map<string, T>()
+    return (next) => {
+        const kept = next.map((thing) => {
+            const [first] = thing.cells
+            const key = `${first} ${keyOf(thing)}`
+            const before = last.get(key)
+            const isSame =
+                before?.cells.size === thing.cells.size &&
+                [...thing.cells].every((id) => before.cells.has(id))
+            return [key, isSame ? before : thing] as const
+        })
+        last = new Map(kept)
+        return kept.map(([, thing]) => thing)
+    }
+}
+
+export const keepObjects = (): ((next: readonly MapObject[]) => MapObject[]) =>
+    keepUnchanged(objectKey)
+export const keepAreas = (): ((next: readonly ZoneArea[]) => ZoneArea[]) =>
+    keepUnchanged(zoneKey)
+
+const rankings = new WeakMap<Grid, WeakMap<ReadonlySet<CellId>, Cell[]>>()
+
+/** The best tiles for a group's text, worked out once for as long as the group exists */
+function labelCells(grid: Grid, cells: ReadonlySet<CellId>): Cell[] {
+    const known = rankings.get(grid) ?? new WeakMap()
+    rankings.set(grid, known)
+    const ranked = known.get(cells) ?? rankLabelCells(grid, cells)
+    known.set(cells, ranked)
+    return ranked
+}
+
 /**
  * Decides which tile each object's number and each zone's label goes in. Numbers always get their
  * best tile. A zone's label moves to its next-best tile if the best one is taken, and shares a
@@ -93,12 +136,12 @@ export function placeText(
 ): Map<CellId, TileText> {
     const text = new Map<CellId, TileText>()
     for (const object of objects) {
-        const [best] = rankLabelCells(grid, object.cells)
+        const [best] = labelCells(grid, object.cells)
         text.set(cellId(best), { object, zones: [] })
     }
     // Smallest zones first, since they have the fewest tiles to choose from
     for (const area of areas.toSorted((a, b) => a.cells.size - b.cells.size)) {
-        const ranked = rankLabelCells(grid, area.cells).map(cellId)
+        const ranked = labelCells(grid, area.cells).map(cellId)
         const free = ranked.find((id) => !text.has(id))
         const id = free ?? ranked[0]
         const { object, zones } = text.get(id) ?? { zones: [] }

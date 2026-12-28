@@ -106,27 +106,38 @@ export const MapLayers = memo(function MapLayers({
     )
 })
 
-function ObjectFills({
+export function ObjectFills({
     grid,
     objects,
 }: Pick<MapLayersProps, 'grid' | 'objects'>) {
-    const shapes = useMemo(
-        () =>
-            objects.map(({ cells, color }) => {
-                // Objects never share a tile, so any one of its tiles identifies it
-                const [firstCell] = cells
-                return {
-                    key: firstCell,
-                    path: outlinePath(grid, cells, EXPORT_TILE_SIZE),
-                    color,
-                }
-            }),
-        [grid, objects],
-    )
-    return shapes.map(({ key, path, color }) => (
-        <path key={key} d={path} fill={color} fillRule="evenodd" />
-    ))
+    return objects.map(({ cells, color }) => {
+        // Objects never share a tile, so any one of its tiles identifies it
+        const [firstCell] = cells
+        return (
+            <ObjectFill
+                key={firstCell}
+                grid={grid}
+                cells={cells}
+                color={color}
+            />
+        )
+    })
 }
+
+/** Remembered, so painting only traces the objects it changes */
+const ObjectFill = memo(function ObjectFill({
+    grid,
+    cells,
+    color,
+}: { grid: Grid } & Pick<MapObject, 'cells' | 'color'>) {
+    return (
+        <path
+            d={outlinePath(grid, cells, EXPORT_TILE_SIZE)}
+            fill={color}
+            fillRule="evenodd"
+        />
+    )
+})
 
 function dashStyle(dash: ZoneDash | null): CSSProperties {
     if (!dash) return {}
@@ -136,7 +147,7 @@ function dashStyle(dash: ZoneDash | null): CSSProperties {
     }
 }
 
-function Zone({
+export function Zone({
     drawing: { color, outline, lines },
 }: {
     drawing: ZoneDrawing
@@ -173,7 +184,7 @@ function Zone({
     )
 }
 
-function Labels({
+export function Labels({
     labels,
     viewport,
 }: {

@@ -3,6 +3,8 @@ import { hexRowsEvenGrid } from '@/lib/grid/hex-rows-even'
 import { squareGrid } from '@/lib/grid/square'
 import type { CellId, Grid } from '@/lib/grid/types'
 import {
+    keepAreas,
+    keepObjects,
     mapObjects,
     placeText,
     zoneAreas,
@@ -210,5 +212,73 @@ describe('where numbers and labels go', () => {
         expect(textIn(hexes, [], [area('EZ', '-1,1')])).toEqual({
             '-1,1': ['EZ'],
         })
+    })
+})
+
+describe('things that didn’t change', () => {
+    const CRATE: TileFill = { color: '#0000ff', height: 1 }
+    const before = () =>
+        objectsFrom(['0,0', WALL], ['5,5', CRATE], ['6,5', CRATE])
+
+    test('stay the same object, and the rest are new', () => {
+        const keep = keepObjects()
+        const [wall, crates] = keep(before())
+        const next = objectsFrom(
+            ['0,0', WALL],
+            ['5,5', CRATE],
+            ['6,5', CRATE],
+            ['1,0', WALL],
+        )
+        const kept = keep(next)
+        expect(kept).toEqual(next)
+        expect(kept[0]).not.toBe(wall)
+        expect(kept[1]).toBe(crates)
+    })
+
+    test.each([
+        ['color', { ...WALL, color: '#00ff00' }],
+        ['height', { ...WALL, height: 3 }],
+        ['name', { ...WALL, name: 'Wall' }],
+    ] satisfies [string, TileFill][])(
+        'a new %s counts as a change',
+        (_, fill) => {
+            const keep = keepObjects()
+            keep(before())
+            const next = objectsFrom(
+                ['0,0', fill],
+                ['5,5', CRATE],
+                ['6,5', CRATE],
+            )
+            expect(keep(next)).toEqual(next)
+        },
+    )
+
+    test('losing a tile counts as a change', () => {
+        const keep = keepObjects()
+        keep(before())
+        const next = objectsFrom(['0,0', WALL], ['5,5', CRATE])
+        expect(keep(next)).toEqual(next)
+    })
+
+    test('a tile that moved counts as a change, with the same number of them', () => {
+        const keep = keepObjects()
+        keep(before())
+        const next = objectsFrom(['5,5', CRATE], ['5,6', CRATE])
+        expect(keep(next)).toEqual(next)
+    })
+
+    test('zones on the same tiles aren’t mixed up', () => {
+        const keep = keepAreas()
+        const areas = (...zones: ZoneKey[]) =>
+            zoneAreas({
+                grid,
+                zones: new Map(
+                    zones.map((zone) => [zone, new Set(['1,1'] as const)]),
+                ),
+            })
+        const [ez] = keep(areas('EZ'))
+        const kept = keep(areas('EZ', 'DZ'))
+        expect(kept).toEqual(areas('EZ', 'DZ'))
+        expect(kept.find(({ zone }) => zone === 'EZ')).toBe(ez)
     })
 })

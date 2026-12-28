@@ -2,6 +2,7 @@ import {
     useState,
     type ComponentProps,
     type FocusEvent,
+    type PointerEvent,
     type ReactElement,
 } from 'react'
 import { Slot } from 'radix-ui'
@@ -35,6 +36,11 @@ function openOnlyForKeyboardFocus(event: FocusEvent<HTMLElement>): void {
     if (!event.currentTarget.matches(':focus-visible')) event.preventDefault()
 }
 
+// Closes the tooltip that's open now, if there is one
+const openHint: { setOpen: ((open: boolean) => void) | null } = {
+    setOpen: null,
+}
+
 type HintProps = {
     // The tooltip's text. For an icon-only button, use the same words as its aria-label. null means
     // no tooltip for now, like a reason that only applies while a control is locked
@@ -56,9 +62,31 @@ export function Hint({ label, reason, side = 'top', children }: HintProps) {
     // tree would remount the control, and a focused control would lose focus
     const [open, setOpen] = useState(false)
 
+    function changeOpen(next: boolean): void {
+        setOpen(next)
+        if (next) openHint.setOpen = setOpen
+        else if (openHint.setOpen === setOpen) openHint.setOpen = null
+    }
+
+    // When the mouse leaves a control, Radix keeps its tooltip open for as long as the mouse might be
+    // on its way into it, and no other tooltip can open. A control close by, like the next row's
+    // button, can be on that path, so reaching one settles it: the open tooltip hands over to this one
+    function takeOver({ pointerType }: PointerEvent): void {
+        const closeOther = openHint.setOpen
+        if (pointerType === 'touch' || !closeOther || closeOther === setOpen) {
+            return
+        }
+        closeOther(false)
+        changeOpen(true)
+    }
+
     return (
-        <Tooltip open={open && label !== null} onOpenChange={setOpen}>
-            <TooltipTrigger asChild onFocus={openOnlyForKeyboardFocus}>
+        <Tooltip open={open && label !== null} onOpenChange={changeOpen}>
+            <TooltipTrigger
+                asChild
+                onFocus={openOnlyForKeyboardFocus}
+                onPointerEnter={takeOver}
+            >
                 <WithoutTooltipState>{children}</WithoutTooltipState>
             </TooltipTrigger>
             {label !== null && (

@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import { Fragment, type ComponentType } from 'react'
 import {
     IconArrowBackUp,
     IconArrowForwardUp,
@@ -8,6 +8,7 @@ import {
     IconPointer,
     IconStack2,
 } from '@tabler/icons-react'
+import { ToggleGroup } from 'radix-ui'
 import { cn } from 'cn'
 import {
     choiceItemClass,
@@ -18,7 +19,11 @@ import { Hint } from '@/components/hint'
 import { Button } from '@/components/ui/button'
 import { LOCK_REASONS } from './lock-reasons'
 import type { GridSize } from './map-state'
-import { exportSizeLabel, mapSizeLabel } from './map-text'
+import { exportSizeLabel, footprintLabel, mapSizeLabel } from './map-text'
+import { FootprintIcon } from './swatches'
+import { ERASER_SIZES } from './tools'
+import type { MapEditor } from './use-map-editor'
+import { zoneLook } from './zones'
 
 type IconButtonProps = {
     label: string
@@ -52,6 +57,15 @@ export function IconButton({
                 <Icon />
             </Button>
         </Hint>
+    )
+}
+
+export function Divider({ className }: { className?: string }) {
+    return (
+        <span
+            aria-hidden="true"
+            className={cn('mx-1 h-6 w-px shrink-0 bg-border', className)}
+        />
     )
 }
 
@@ -104,51 +118,158 @@ export function SizeLabel({ size }: { size: GridSize }) {
 }
 
 const TOOLS = [
-    { label: 'Stamp', icon: IconStack2 },
-    { label: 'Draw', icon: IconBrush },
-    { label: 'Select', icon: IconPointer },
-    { label: 'Erase', icon: IconEraser },
-    { label: 'Guide', icon: IconCrosshair },
-]
+    { tool: 'stamp', label: 'Stamp', icon: IconStack2 },
+    { tool: 'draw', label: 'Draw', icon: IconBrush },
+    { tool: 'select', label: 'Select', icon: IconPointer },
+    { tool: 'erase', label: 'Erase', icon: IconEraser },
+] as const
+
+type ToolButtonProps = {
+    label: string
+    icon: ComponentType<{ className?: string }>
+    pressed: boolean
+    /** Something the button's name doesn't say */
+    hint?: string
+    lockedReason?: string
+    phoneLayout: boolean
+    onClick: () => void
+}
+
+function ToolButton({
+    label,
+    icon: Icon,
+    pressed,
+    hint,
+    lockedReason,
+    phoneLayout,
+    onClick,
+}: ToolButtonProps) {
+    return (
+        <Hint
+            label={
+                phoneLayout ? (hint ?? label) : (lockedReason ?? hint ?? null)
+            }
+            reason={phoneLayout ? lockedReason : undefined}
+        >
+            <button
+                type="button"
+                aria-label={phoneLayout ? label : undefined}
+                aria-pressed={pressed}
+                aria-disabled={lockedReason !== undefined}
+                data-state={pressed ? 'on' : 'off'}
+                onClick={() => {
+                    if (!lockedReason) onClick()
+                }}
+                className={cn(
+                    choiceItemClass,
+                    'flex h-9 items-center justify-center gap-1.5 px-3 font-heading text-[11px] font-medium tracking-widest uppercase outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30',
+                    phoneLayout && 'size-11 px-0 max-[359px]:size-9',
+                    lockedReason && lockedClass,
+                )}
+            >
+                <Icon className="size-4 stroke-[1.5]" />
+                {!phoneLayout && label}
+            </button>
+        </Hint>
+    )
+}
 
 type ToolButtonsProps = {
+    editor: MapEditor
     lockedReason?: string
     /** Icons with their names as tooltips, and bigger on most phones, for fingers */
     phoneLayout?: boolean
 }
 
 export function ToolButtons({
+    editor,
     lockedReason,
     phoneLayout = false,
 }: ToolButtonsProps) {
+    const { tool: current, brush, guide, placing } = editor
+    const isOpen = lockedReason === undefined
+    // The eraser only clears the brush's own zone type, which isn't obvious
+    const eraseHint =
+        brush?.layer === 'zone'
+            ? `Erase ${zoneLook(brush.zone).label} only`
+            : undefined
     return (
         <div
             role="group"
             aria-label="Tools"
             className="flex shrink-0 items-center gap-2 max-sm:gap-1.5"
         >
-            {TOOLS.map(({ label, icon: Icon }) => (
-                <Hint
-                    key={label}
-                    label={phoneLayout ? label : (lockedReason ?? null)}
-                    reason={phoneLayout ? lockedReason : undefined}
-                >
-                    <button
-                        type="button"
-                        aria-label={phoneLayout ? label : undefined}
-                        aria-disabled={lockedReason !== undefined}
-                        className={cn(
-                            choiceItemClass,
-                            'flex h-9 items-center justify-center gap-1.5 px-3 font-heading text-[11px] font-medium tracking-widest uppercase outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30',
-                            phoneLayout && 'size-11 px-0 max-[359px]:size-9',
-                            lockedReason && lockedClass,
+            {TOOLS.map(({ tool, label, icon }) => {
+                const pressed = isOpen && !placing && tool === current
+                return (
+                    <Fragment key={tool}>
+                        <ToolButton
+                            label={label}
+                            icon={icon}
+                            pressed={pressed}
+                            hint={tool === 'erase' ? eraseHint : undefined}
+                            lockedReason={lockedReason}
+                            phoneLayout={phoneLayout}
+                            onClick={() => editor.pickTool(tool)}
+                        />
+                        {tool === 'erase' && pressed && !phoneLayout && (
+                            <EraserSizes editor={editor} />
                         )}
-                    >
-                        <Icon className="size-4 stroke-[1.5]" />
-                        {!phoneLayout && label}
-                    </button>
-                </Hint>
-            ))}
+                    </Fragment>
+                )
+            })}
+            {/* A switch, not one of the tools. Narrower than the other dividers, so the row still fits */}
+            <Divider className="-mx-0.75" />
+            <ToolButton
+                label="Guide"
+                icon={IconCrosshair}
+                pressed={guide !== null || placing !== null}
+                hint={guide ? 'Remove guide' : undefined}
+                lockedReason={lockedReason}
+                phoneLayout={phoneLayout}
+                onClick={editor.toggleGuide}
+            />
         </div>
+    )
+}
+
+export function EraserSizes({
+    editor: { gridKind, eraserSize, setEraserSize },
+    phoneLayout = false,
+}: {
+    editor: MapEditor
+    phoneLayout?: boolean
+}) {
+    if (!gridKind) return null
+    return (
+        <ToggleGroup.Root
+            type="single"
+            aria-label="Eraser size"
+            value={String(eraserSize)}
+            onValueChange={(value) => {
+                const size = ERASER_SIZES.find((size) => String(size) === value)
+                if (size) setEraserSize(size)
+            }}
+            className={cn('flex gap-1', phoneLayout && 'gap-1.5')}
+        >
+            {ERASER_SIZES.map((size) => {
+                const label = `Erase ${footprintLabel(gridKind, size)}`
+                return (
+                    <Hint key={size} label={label}>
+                        <ToggleGroup.Item
+                            value={String(size)}
+                            aria-label={label}
+                            className={cn(
+                                // Quieter than a tool's gold brackets, so Erase stays the obvious one
+                                'flex size-9 items-center justify-center border border-transparent text-muted-foreground outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 data-[state=on]:border-foreground/40 data-[state=on]:bg-muted data-[state=on]:text-foreground',
+                                phoneLayout && 'size-11',
+                            )}
+                        >
+                            <FootprintIcon kind={gridKind} size={size} />
+                        </ToggleGroup.Item>
+                    </Hint>
+                )
+            })}
+        </ToggleGroup.Root>
     )
 }

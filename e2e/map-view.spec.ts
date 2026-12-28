@@ -479,10 +479,12 @@ test.describe('with a mouse', () => {
         await expect(zoomReadout(page)).toHaveText('100%')
     })
 
-    test('the map opens no right-click menu', async ({ page }) => {
+    test('the browser’s own right-click menu never opens', async ({ page }) => {
         const map = await openMap(page)
         const wasStopped = await watchEvent(map, 'contextmenu')
-        await map.click({ button: 'right' })
+        // Where the map is empty, so its own menu doesn't open either
+        const { width } = (await map.boundingBox()) ?? { width: 0 }
+        await map.click({ button: 'right', position: { x: width / 2, y: 40 } })
         await expect.poll(wasStopped).toBe(true)
     })
 })
@@ -549,7 +551,7 @@ test.describe('with the keyboard', () => {
         )
     })
 
-    test('the view follows the cursor, and using the mouse hides it', async ({
+    test('the view follows the cursor, which stays until the map is clicked', async ({
         page,
         isMobile,
     }) => {
@@ -563,7 +565,15 @@ test.describe('with the keyboard', () => {
         await expect(right).toHaveAttribute('aria-disabled', 'true')
         const cursor = page.getByTestId('map-cursor')
         await expect(cursor).toBeInViewport({ ratio: 0.9 })
+        // It's how the map shows it has focus, so moving the mouse or zooming mustn't lose it
         await map.hover()
+        await expect(cursor).toBeVisible()
+        for (const key of ['-', '-', '-', '+', '+', '+']) {
+            await page.keyboard.press(key)
+        }
+        await expect(zoomReadout(page)).toHaveText('200%')
+        await expect(cursor).toBeInViewport({ ratio: 0.9 })
+        await map.click()
         await expect(cursor).toBeHidden()
     })
 })

@@ -87,13 +87,22 @@ export function wheelAction(
     return { type: 'pan', dx: 0, dy: -deltaY }
 }
 
-type KeyInput = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>
+type KeyInput = Pick<
+    KeyboardEvent,
+    'key' | 'ctrlKey' | 'metaKey' | 'altKey'
+> & {
+    shiftKey?: boolean
+}
 
 export type MapKeyAction =
     | { type: 'zoomIn' }
     | { type: 'zoomOut' }
     | { type: 'fit' }
     | { type: 'moveCursor'; cols: number; rows: number }
+    /** Use the current tool at the cursor */
+    | { type: 'act' }
+    | { type: 'delete' }
+    | { type: 'menu' }
 
 const MAP_KEYS = new Map<string, MapKeyAction>([
     ['+', { type: 'zoomIn' }],
@@ -101,14 +110,42 @@ const MAP_KEYS = new Map<string, MapKeyAction>([
     ['=', { type: 'zoomIn' }],
     ['-', { type: 'zoomOut' }],
     ['0', { type: 'fit' }],
+    ['Enter', { type: 'act' }],
+    ['Delete', { type: 'delete' }],
+    ['Backspace', { type: 'delete' }],
+    ['ContextMenu', { type: 'menu' }],
     ['ArrowLeft', { type: 'moveCursor', cols: -1, rows: 0 }],
     ['ArrowRight', { type: 'moveCursor', cols: 1, rows: 0 }],
     ['ArrowUp', { type: 'moveCursor', cols: 0, rows: -1 }],
     ['ArrowDown', { type: 'moveCursor', cols: 0, rows: 1 }],
 ])
 
+/** On a Mac, the key labeled delete is Backspace */
+export function isDeleteKey(key: string): boolean {
+    return MAP_KEYS.get(key)?.type === 'delete'
+}
+
 /** What a key does while the map has focus. Ctrl with + − 0 stays the browser's own zoom */
 export function mapKeyAction(input: KeyInput): MapKeyAction | null {
     if (input.ctrlKey || input.metaKey || input.altKey) return null
+    // The other way to open a context menu, for keyboards with no menu key
+    if (input.key === 'F10' && input.shiftKey) return { type: 'menu' }
     return MAP_KEYS.get(input.key) ?? null
+}
+
+export type PageKeyAction = 'undo' | 'redo' | 'smaller' | 'bigger' | 'cancel'
+
+/** What a key does anywhere on the page, outside text fields and dialogs */
+export function pageKeyAction(input: KeyInput): PageKeyAction | null {
+    const { ctrlKey, metaKey, altKey, shiftKey } = input
+    const key = input.key.toLowerCase()
+    if ((ctrlKey || metaKey) && !altKey) {
+        if (key === 'z') return shiftKey ? 'redo' : 'undo'
+        return key === 'y' && ctrlKey && !shiftKey ? 'redo' : null
+    }
+    // On keyboards that need AltGr for brackets, Windows reports it as Ctrl and Alt together
+    if (metaKey || ctrlKey !== altKey) return null
+    if (key === '[') return 'smaller'
+    if (key === ']') return 'bigger'
+    return key === 'escape' ? 'cancel' : null
 }

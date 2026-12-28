@@ -1,0 +1,95 @@
+import { describe, expect, test } from 'vitest'
+import { hexRowsEvenGrid } from '@/lib/grid/hex-rows-even'
+import { squareGrid } from '@/lib/grid/square'
+import type { Grid, LatticePoint } from '@/lib/grid/types'
+import { guideLabel, stepGuide } from './guide'
+
+const hex = hexRowsEvenGrid(20, 20)
+const square = squareGrid(20, 20)
+
+describe('guide coordinates', () => {
+    test('whole numbers at tile centers', () => {
+        expect(guideLabel(hex, hex.center({ col: 0, row: 0 }))).toBe('(0, 0)')
+        expect(guideLabel(hex, hex.center({ col: 12, row: 10 }))).toBe(
+            '(12, 10)',
+        )
+        expect(guideLabel(square, square.center({ col: 12, row: 7 }))).toBe(
+            '(12, 7)',
+        )
+    })
+
+    test('odd hex rows sit half a tile over', () => {
+        expect(guideLabel(hex, hex.center({ col: 12, row: 11 }))).toBe(
+            '(12.5, 11)',
+        )
+    })
+
+    test('at most two decimals at corners and edges', () => {
+        const { x, y } = hex.center({ col: 12, row: 11 })
+        expect(guideLabel(hex, { x: x + 1, y: y - 1 })).toBe('(13, 10.67)')
+        expect(guideLabel(hex, { x: x - 0.5, y: y - 1.5 })).toBe(
+            '(12.25, 10.5)',
+        )
+        expect(guideLabel(square, { x: 0, y: 2 })).toBe('(-0.5, 0.5)')
+    })
+})
+
+const ARROWS = [
+    { cols: 1, rows: 0 },
+    { cols: -1, rows: 0 },
+    { cols: 0, rows: 1 },
+    { cols: 0, rows: -1 },
+]
+
+describe('stepping a guide with the arrow keys', () => {
+    test('from a square’s center, goes to its edge, then the next center', () => {
+        const start = square.center({ col: 3, row: 3 })
+        const once = stepGuide(square, start, ARROWS[0])
+        expect(guideLabel(square, once)).toBe('(3.5, 3)')
+        const twice = stepGuide(square, once, ARROWS[0])
+        expect(guideLabel(square, twice)).toBe('(4, 3)')
+    })
+
+    test('stays put at the edge of the map', () => {
+        for (const grid of [hexRowsEvenGrid(3, 3), squareGrid(3, 3)]) {
+            const start = grid.center({ col: 0, row: 0 })
+            let point = start
+            for (let i = 0; i < 10; i++) {
+                point = stepGuide(grid, point, ARROWS[1])
+            }
+            expect(point.x).toBe(0)
+        }
+    })
+
+    const key = ({ x, y }: LatticePoint): string => `${x},${y}`
+    function everySpot(grid: Grid): Set<string> {
+        return new Set(
+            grid.cells.flatMap((cell) =>
+                [
+                    grid.center(cell),
+                    ...grid.corners(cell),
+                    ...grid.edges(cell).map(({ from, to }) => ({
+                        x: (from.x + to.x) / 2,
+                        y: (from.y + to.y) / 2,
+                    })),
+                ].map(key),
+            ),
+        )
+    }
+
+    test.each([
+        ['hex', hexRowsEvenGrid(4, 4)],
+        ['odd-height hex', hexRowsEvenGrid(5, 5)],
+        ['square', squareGrid(4, 4)],
+    ])('reaches every center, corner, and edge on a %s map', (_, grid) => {
+        const start = grid.center({ col: 1, row: 1 })
+        const reached = new Map([[key(start), start]])
+        for (const point of reached.values()) {
+            for (const arrow of ARROWS) {
+                const next = stepGuide(grid, point, arrow)
+                reached.set(key(next), next)
+            }
+        }
+        expect(new Set(reached.keys())).toEqual(everySpot(grid))
+    })
+})
