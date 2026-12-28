@@ -12,7 +12,10 @@ import {
 import { cn } from 'cn'
 import { Choice } from '@/components/choice'
 import { EffectToggle } from '@/components/effect-toggle'
-import { lockedButtonClass } from '@/components/field-styles'
+import {
+    lockedButtonClass,
+    pressedTurnsOffClass,
+} from '@/components/field-styles'
 import {
     collapseClass,
     glideClass,
@@ -338,7 +341,10 @@ export function BuildCard({
                                     variant="outline"
                                     aria-pressed={comparing}
                                     onClick={onCompare}
-                                    className="h-10 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
+                                    className={cn(
+                                        'h-10 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary',
+                                        pressedTurnsOffClass,
+                                    )}
                                 >
                                     <IconArrowsLeftRight data-icon="inline-start" />
                                     {comparing ? 'Comparing' : 'Compare'}

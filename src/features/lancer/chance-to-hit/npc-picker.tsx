@@ -1,7 +1,11 @@
 import { useId, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { IconChevronDown } from '@tabler/icons-react'
-import { lockedClass, underlineInputClass } from '@/components/field-styles'
+import {
+    lockedClass,
+    pressedTurnsOffClass,
+    underlineInputClass,
+} from '@/components/field-styles'
 import { SectionTitle } from '@/components/section-title'
 import { Hint } from '@/components/hint'
 import { HighlightedName } from '@/components/highlighted-name'
@@ -275,6 +279,7 @@ export function NpcPicker({
                                                                 }}
                                                                 className={cn(
                                                                     'flex w-full items-center justify-between gap-2 border px-2 py-1 text-left text-sm transition hover:border-primary aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:border-border aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:shadow-[inset_3px_0_0_var(--primary)]',
+                                                                    pressedTurnsOffClass,
                                                                     // Once the most enemies are picked, the rest get the striped, faded locked
                                                                     // look, so being unavailable isn't shown by color alone (WCAG 1.4.1)
                                                                     unavailable(

@@ -1,5 +1,5 @@
 import { cn } from 'cn'
-import { choiceItemClass } from '@/components/field-styles'
+import { choiceItemClass, turnsOffClass } from '@/components/field-styles'
 import { eyebrowClass } from '@/components/text-styles'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ALL, nextSelection } from '@/lib/filter-selection'
@@ -41,6 +41,8 @@ export function FilterChoice({
                         className={cn(
                             choiceItemClass,
                             'px-3 text-foreground/80',
+                            // Clicking All again does nothing
+                            option !== ALL && turnsOffClass,
                         )}
                     >
                         {option === ALL ? 'All' : option}

@@ -1,5 +1,9 @@
 import { cn } from 'cn'
-import { choiceItemClass, lockedClass } from '@/components/field-styles'
+import {
+    choiceItemClass,
+    lockedClass,
+    turnsOffClass,
+} from '@/components/field-styles'
 import { Toggle } from '@/components/ui/toggle'
 import { Hint } from '@/components/hint'
 
@@ -39,10 +43,9 @@ export function EffectToggle({
                     // With a detail line it grows to two rows, both lined up on the left
                     detail &&
                         'h-auto flex-col items-start gap-0.5 py-2 text-left',
-                    // Hovering a selected toggle softens its gold, a hint that clicking turns it off
                     locked
                         ? lockedClass
-                        : 'text-foreground/80 data-[state=on]:hover:border-primary/60 data-[state=on]:hover:bg-primary/5',
+                        : ['text-foreground/80', turnsOffClass],
                 )}
             >
                 {detail ? (
