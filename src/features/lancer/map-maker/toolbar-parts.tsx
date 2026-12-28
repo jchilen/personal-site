@@ -14,6 +14,7 @@ import {
     choiceItemClass,
     lockedButtonClass,
     lockedClass,
+    turnsOffClass,
 } from '@/components/field-styles'
 import { Hint } from '@/components/hint'
 import { Button } from '@/components/ui/button'
@@ -31,6 +32,7 @@ type IconButtonProps = {
     lockedReason?: string
     onClick: () => void
     variant?: 'outline' | 'framed' | 'ghost'
+    className?: string
 }
 
 /** An icon-only toolbar button, with its name as a tooltip */
@@ -40,6 +42,7 @@ export function IconButton({
     lockedReason,
     onClick,
     variant = 'outline',
+    className,
 }: IconButtonProps) {
     return (
         <Hint label={lockedReason ?? label}>
@@ -52,7 +55,7 @@ export function IconButton({
                 onClick={() => {
                     if (!lockedReason) onClick()
                 }}
-                className={cn(lockedReason && lockedButtonClass)}
+                className={cn(className, lockedReason && lockedButtonClass)}
             >
                 <Icon />
             </Button>
@@ -128,6 +131,8 @@ type ToolButtonProps = {
     label: string
     icon: ComponentType<{ className?: string }>
     pressed: boolean
+    /** Clicking it again turns it off, unlike a tool */
+    turnsOff?: boolean
     /** Something the button's name doesn't say */
     hint?: string
     lockedReason?: string
@@ -139,6 +144,7 @@ function ToolButton({
     label,
     icon: Icon,
     pressed,
+    turnsOff = false,
     hint,
     lockedReason,
     phoneLayout,
@@ -164,6 +170,7 @@ function ToolButton({
                     choiceItemClass,
                     'flex h-9 items-center justify-center gap-1.5 px-3 font-heading text-[11px] font-medium tracking-widest uppercase outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30',
                     phoneLayout && 'size-11 px-0 max-[359px]:size-9',
+                    turnsOff && turnsOffClass,
                     lockedReason && lockedClass,
                 )}
             >
@@ -224,6 +231,7 @@ export function ToolButtons({
                 label="Guide"
                 icon={IconCrosshair}
                 pressed={guide !== null || placing !== null}
+                turnsOff
                 hint={guide ? 'Remove guide' : undefined}
                 lockedReason={lockedReason}
                 phoneLayout={phoneLayout}

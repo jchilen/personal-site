@@ -12,6 +12,45 @@ export const OBJECT_PALETTE = [
     '#fdcabf',
 ] as const
 
+function hslToHex(hue: number, saturation: number, lightness: number): string {
+    // CSS Color 4's conversion, with saturation and lightness from 0 to 1
+    const channel = (n: number): string => {
+        const k = (n + hue / 30) % 12
+        const spread = saturation * Math.min(lightness, 1 - lightness)
+        const value =
+            lightness - spread * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+        return Math.round(value * 255)
+            .toString(16)
+            .padStart(2, '0')
+    }
+    return `#${channel(0)}${channel(8)}${channel(4)}`
+}
+
+/** The first palette color that isn't used yet, or a random one that shows up well on the black map */
+export function nextColor(
+    used: readonly string[],
+    random: () => number = Math.random,
+): string {
+    return (
+        OBJECT_PALETTE.find((color) => !used.includes(color)) ??
+        hslToHex(random() * 360, 0.5 + random() * 0.4, 0.5 + random() * 0.25)
+    )
+}
+
+export const MAX_RECENT_COLORS = 10
+
+/** Recent picker colors, newest first. The palette's own are always on offer, so they're left out */
+export function addRecentColor(
+    recent: readonly string[],
+    color: string,
+): readonly string[] {
+    if (OBJECT_PALETTE.some((other) => other === color)) return recent
+    return [color, ...recent.filter((other) => other !== color)].slice(
+        0,
+        MAX_RECENT_COLORS,
+    )
+}
+
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
 /** True for a color written like #137ece */

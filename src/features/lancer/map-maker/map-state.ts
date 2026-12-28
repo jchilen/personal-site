@@ -11,28 +11,41 @@ export type GridKind = (typeof GRID_KINDS)[number]
 export const MIN_MAP_SIZE = 1
 export const MAX_MAP_SIZE = 50
 
-export const HEIGHTS = [
-    'half',
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9,
-    10,
-    'infinite',
-] as const
-export type Height = (typeof HEIGHTS)[number]
+/** The highest height that's still a number */
+export const MAX_HEIGHT = 99
+
+/** A whole number is from 1 to MAX_HEIGHT */
+export type NumberedHeight = 'half' | number
+export type Height = NumberedHeight | 'infinite'
+
+export function isHeight(value: unknown): value is Height {
+    if (value === 'half' || value === 'infinite') return true
+    return (
+        typeof value === 'number' &&
+        Number.isInteger(value) &&
+        value >= 1 &&
+        value <= MAX_HEIGHT
+    )
+}
 
 export type GridSize = { kind: GridKind; cols: number; rows: number }
 
 /** What a painted tile holds. Neighbors with the same color and height are one object. */
-export type TileFill = { color: string; height: Height; name?: string }
+export type TileFill = {
+    color: string
+    height: Height
+    /** The height, or for ∞ the number it goes back to */
+    lastNumber: NumberedHeight
+    /** One the user typed. Without it, the piece goes by its size or height (see autoName) */
+    name?: string
+    /** Only for stamped pieces, since a size comes with a footprint */
+    footprint?: FootprintSize
+}
 
-/** A template for stamping objects. Placed tiles keep their own copy of its color and height. */
+/**
+ * A template for stamping objects. Placed tiles keep their own copy of its color and height. Without
+ * a name of its own, it goes by its size or height (see titleOf)
+ */
 export type LegendType = TileFill & {
     id: string
     footprint: FootprintSize
@@ -64,15 +77,22 @@ export type MapTemplates = {
 
 export type MapDoc = MapContent & MapTemplates
 
-// TODO(phase 6): a placeholder until the real default types are chosen
-const DEFAULT_HEIGHTS: readonly Height[] = ['half', 1, 2, 3]
+const DEFAULT_SIZES: readonly {
+    height: NumberedHeight
+    footprint: FootprintSize
+}[] = [
+    { height: 'half', footprint: 1 },
+    { height: 1, footprint: 1 },
+    { height: 2, footprint: 2 },
+    { height: 3, footprint: 3 },
+]
 
-export const DEFAULT_LEGEND: readonly LegendType[] = DEFAULT_HEIGHTS.map(
-    (height, i) => ({
+export const DEFAULT_LEGEND: readonly LegendType[] = DEFAULT_SIZES.map(
+    (size, i) => ({
         id: `default-${i + 1}`,
         color: OBJECT_PALETTE[i],
-        height,
-        footprint: 1,
+        ...size,
+        lastNumber: size.height,
         flipped: false,
     }),
 )
@@ -116,10 +136,14 @@ export function isMapLength(value: unknown): value is number {
     )
 }
 
-/** True if both hold the same color, height, and name (or both are empty) */
+/** True if both hold the same thing (or both are empty) */
 export function sameFill(a?: TileFill, b?: TileFill): boolean {
     return (
-        a?.color === b?.color && a?.height === b?.height && a?.name === b?.name
+        a?.color === b?.color &&
+        a?.height === b?.height &&
+        a?.lastNumber === b?.lastNumber &&
+        a?.name === b?.name &&
+        a?.footprint === b?.footprint
     )
 }
 

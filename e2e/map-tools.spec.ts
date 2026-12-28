@@ -1,10 +1,16 @@
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { seedMap } from './seed-map'
-
-const PAGE = '/lancer/map-maker'
-const COLS = 12
-const ROWS = 10
+import {
+    brush,
+    COLS,
+    expectNoAxeViolations,
+    expectSays,
+    expectTiles,
+    expectZone,
+    openMap as openSeededMap,
+    ROWS,
+    spot,
+    tool,
+} from './map-helpers'
 
 const HAB = { color: '#e66e6a', height: 2, name: 'Hab block' }
 const CRATES = { color: '#137ece', height: 1, name: 'Crates' }
@@ -27,97 +33,10 @@ const MAP = {
     zoneStampSizes: {},
 }
 
-async function openMap(page: Page, map: unknown = MAP): Promise<Locator> {
-    await seedMap(page, map)
-    await page.goto(PAGE)
-    const area = page.getByRole('application')
-    await expect(area).toBeVisible()
-    return area
-}
-
-/** Where a tile is on screen while the whole map fits. Fractions are parts of a tile */
-async function spot(
-    area: Locator,
-    col: number,
-    row: number,
-): Promise<[number, number]> {
-    const box = await area.boundingBox()
-    if (!box) throw new Error('Not on the page')
-    const size = Math.min(box.width / COLS, box.height / ROWS)
-    return [
-        box.x + (box.width - COLS * size) / 2 + (col + 0.5) * size,
-        box.y + (box.height - ROWS * size) / 2 + (row + 0.5) * size,
-    ]
-}
-
-function tool(page: Page, name: string): Locator {
-    return page
-        .getByRole('group', { name: 'Tools' })
-        .getByRole('button', { name, exact: true })
-}
-
-function brush(page: Page, name: string): Locator {
-    return page
-        .getByRole('radiogroup', { name: 'Brush' })
-        .getByRole('radio', { name })
-}
-
-async function expectSays(page: Page, text: string): Promise<void> {
-    await expect(page.getByRole('status')).toHaveText(text)
-}
-
-type Saved = {
-    tiles: [string, { name?: string }][]
-    zones: [string, string[]][]
-}
-
-async function savedMap(page: Page): Promise<Saved> {
-    return page.evaluate(() =>
-        JSON.parse(localStorage.getItem('map-maker-map') ?? 'null'),
-    )
-}
-
-/** Checks which tiles hold an object with this name, once the page has saved */
-async function expectTiles(
-    page: Page,
-    name: string,
-    ids: string[],
-): Promise<void> {
-    await expect
-        .poll(async () =>
-            (await savedMap(page)).tiles
-                .filter(([, tile]) => tile.name === name)
-                .map(([id]) => id)
-                .sort(),
-        )
-        .toEqual([...ids].sort())
-}
-
-async function expectZone(
-    page: Page,
-    zone: string,
-    ids: string[],
-): Promise<void> {
-    await expect
-        .poll(async () =>
-            (await savedMap(page)).zones
-                .filter(([key]) => key === zone)
-                .flatMap(([, cells]) => cells)
-                .sort(),
-        )
-        .toEqual([...ids].sort())
-}
-
 const HAB_TILES = MAP.tiles.map(([id]) => String(id))
 
-async function expectNoAxeViolations(page: Page, part = 'html'): Promise<void> {
-    // The site's palette is a deliberate exception, so contrast isn't checked
-    const { violations } = await new AxeBuilder({ page })
-        .include(part)
-        .disableRules(['color-contrast'])
-        .analyze()
-    expect(violations).toEqual([])
-}
+const openMap = (page: Page, map: unknown = MAP): Promise<Locator> =>
+    openSeededMap(page, map)
 
 test.describe('with a mouse', () => {
     test.skip(({ isMobile }) => isMobile, 'needs a mouse')
@@ -324,8 +243,6 @@ test.describe('with a mouse', () => {
         await page.keyboard.down('Shift')
         await page.mouse.click(...(await spot(area, 4, 2)))
         await expectSays(page, 'Selected 2 tiles of Hab block')
-        // Not part of the object
-        await page.mouse.click(...(await spot(area, 8, 2)))
         await page.mouse.move(...(await spot(area, 4, 3)))
         await page.mouse.down()
         await page.mouse.move(...(await spot(area, 2, 3)))
@@ -648,7 +565,7 @@ test.describe('with only the keyboard', () => {
         await tool(page, 'Guide').focus()
         await expect(cursor).toHaveCount(0)
         // Past the brush, which is one stop in the tab order
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 12; i++) {
             if (await area.evaluate((map) => map === document.activeElement))
                 break
             await page.keyboard.press('Tab')

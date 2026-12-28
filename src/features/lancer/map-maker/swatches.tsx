@@ -54,13 +54,14 @@ export function ZoneSwatch({ zone }: { zone: ZoneKey }) {
     )
 }
 
-// Three tiles across, the widest eraser, fill the icon
 const ICON_SIZE = 24
-const ICON_TILE = ICON_SIZE / 3
+// Anything up to three tiles across, the widest eraser, is drawn to the same scale. Wider ones shrink
+// to fit
+const ICON_TILES_ACROSS = 3
 // How much of each tile is filled in, which leaves gaps that show it's made of tiles
 const ICON_TILE_FILL = 0.86
 
-/** A footprint's shape. A tile is always the same size, so bigger footprints look bigger */
+/** A footprint's shape, made of its tiles */
 export function FootprintIcon({
     kind,
     size,
@@ -69,7 +70,12 @@ export function FootprintIcon({
     size: FootprintSize
 }) {
     const { grid, cells, middle } = footprintShape(kind, size)
-    const center = grid.toPixels(middle, ICON_TILE)
+    const tiles = [...cells].map(parseCellId)
+    const xs = tiles.flatMap(grid.corners).map(({ x }) => x)
+    // In lattice units, where a tile is 2 wide
+    const across = (Math.max(...xs) - Math.min(...xs)) / 2
+    const tileSize = ICON_SIZE / Math.max(ICON_TILES_ACROSS, across)
+    const center = grid.toPixels(middle, tileSize)
     return (
         <svg
             viewBox={`${-ICON_SIZE / 2} ${-ICON_SIZE / 2} ${ICON_SIZE} ${ICON_SIZE}`}
@@ -77,11 +83,11 @@ export function FootprintIcon({
             fill="currentColor"
             className="size-6"
         >
-            {[...cells].map(parseCellId).map((cell) => {
-                const tile = grid.toPixels(grid.center(cell), ICON_TILE)
+            {tiles.map((cell) => {
+                const tile = grid.toPixels(grid.center(cell), tileSize)
                 const points = grid
                     .corners(cell)
-                    .map((corner) => grid.toPixels(corner, ICON_TILE))
+                    .map((corner) => grid.toPixels(corner, tileSize))
                     .map(({ x, y }) => ({
                         x: tile.x + (x - tile.x) * ICON_TILE_FILL - center.x,
                         y: tile.y + (y - tile.y) * ICON_TILE_FILL - center.y,

@@ -20,6 +20,8 @@ type BeforeAfter<T> = { before: T; after: T }
  */
 export type ChangeRecord = {
     kind: StepKind
+    /** Edits in a row with the same group are one step */
+    group?: string
     grid?: BeforeAfter<GridSize>
     tiles: ReadonlyMap<CellId, BeforeAfter<TileFill | undefined>>
     /** For each zone type, the tiles it gained (true) or lost (false) */

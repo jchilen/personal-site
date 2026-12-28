@@ -1,6 +1,7 @@
 import type { MeasureLabel } from './map-labels'
 
-export const MAP_FONT = "'Oxanium Variable'"
+/** Oxanium has no ∞, so that comes from the second one */
+export const MAP_FONT = "'Oxanium Variable', 'Site Infinity'"
 export const MAP_FONT_WEIGHT = 700
 /** Zone labels are spaced out, by this share of their font size */
 export const ZONE_LETTER_SPACING = 0.08

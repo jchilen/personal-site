@@ -20,6 +20,7 @@ const CRATES: LegendType = {
     id: 'crates',
     color: '#137ece',
     height: 1,
+    lastNumber: 1,
     footprint: 3,
     flipped: false,
 }
@@ -152,7 +153,11 @@ describe('what a tool affects', () => {
 
     test('replacing is only another color or height', () => {
         const on = (color: string, height: 1 | 2) =>
-            wouldReplace(new Map([['1,1', { color, height }]]), cells, CRATES)
+            wouldReplace(
+                new Map([['1,1', { color, height, lastNumber: height }]]),
+                cells,
+                CRATES,
+            )
         expect(wouldReplace(new Map(), cells, CRATES)).toBe(false)
         expect(on('#137ece', 1)).toBe(false)
         expect(on('#137ece', 2)).toBe(true)
@@ -162,7 +167,9 @@ describe('what a tool affects', () => {
     test('the eraser clears any object, or only the brush’s zone', () => {
         const map: MapDoc = {
             ...doc,
-            tiles: new Map([['1,1', { color: '#e66e6a', height: 2 }]]),
+            tiles: new Map([
+                ['1,1', { color: '#e66e6a', height: 2, lastNumber: 2 }],
+            ]),
             zones: new Map([
                 ['EZ', new Set<CellId>(['2,1'])],
                 ['CZ', new Set<CellId>(['1,1'])],

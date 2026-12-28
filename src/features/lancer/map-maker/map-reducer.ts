@@ -9,6 +9,7 @@ import {
     type History,
     type StepKind,
 } from './history'
+import type { Heights } from './legend'
 import {
     DEFAULT_LEGEND,
     gridFor,
@@ -36,18 +37,31 @@ export type ContentAction =
     // Stamping and drawing. Whatever was on these tiles is replaced
     | { type: 'paintTiles'; cells: Cells; fill: TileFill }
     | { type: 'eraseTiles'; cells: Cells }
-    // Changes the painted tiles among these. An empty name removes it
-    | { type: 'editTiles'; cells: Cells; changes: Partial<TileFill> }
+    // Changes the painted tiles among these. An empty name removes it. If the last undo step has the
+    // same `group`, this replaces it, so clicking + three times is one step
+    | {
+          type: 'editTiles'
+          cells: Cells
+          changes: Partial<Pick<TileFill, 'color' | 'name'>>
+          group?: string
+      }
+    // A new height for each of several objects, with `group` working the same way
+    | {
+          type: 'editHeights'
+          edits: readonly ({ cells: Cells } & Heights)[]
+          group?: string
+      }
     // Deleting a selection. It's the same as erasing, but undo announces it differently
     | { type: 'deleteTiles'; cells: Cells }
     | { type: 'paintZone'; zone: ZoneKey; cells: Cells }
     | { type: 'eraseZone'; zone: ZoneKey; cells: Cells }
-    // Placed custom zones only. Between beginStep and endStep, `zone` stays the key from the start
+    // Placed custom zones only. While the `group` stays the same, `zone` stays the key from its start
     | {
           type: 'editZone'
           zone: ZoneKey
           cells: Cells
           changes: Partial<CustomZone>
+          group?: string
       }
     | { type: 'deleteZone'; zone: ZoneKey; cells: Cells }
     | { type: 'resize'; change: ResizeChange }
@@ -79,7 +93,7 @@ export type MapAction =
     // Starts empty, but keeps the current legend and zone types
     | { type: 'newMap'; grid: GridSize }
     | { type: 'loadMap'; doc: MapDoc }
-    // Everything between these is one undo step: a brush stroke, or a drag in the color picker
+    // Everything between these is one undo step, like a brush stroke
     | { type: 'beginStep'; kind: StepKind }
     | { type: 'endStep' }
     // Both do nothing in the middle of a step
@@ -104,6 +118,7 @@ const STEP_KINDS: Record<ContentAction['type'], StepKind> = {
     paintTiles: 'stamp',
     eraseTiles: 'erase',
     editTiles: 'edit',
+    editHeights: 'edit',
     deleteTiles: 'delete',
     paintZone: 'stamp',
     eraseZone: 'erase',
@@ -113,8 +128,13 @@ const STEP_KINDS: Record<ContentAction['type'], StepKind> = {
 }
 
 // Colors are compared as text, so they're all kept in lowercase, and an empty name as none
-function cleanFill({ color, height, name }: TileFill): TileFill {
-    return { color: color.toLowerCase(), height, ...(name && { name }) }
+function cleanFill({ color, name, footprint, ...heights }: TileFill): TileFill {
+    return {
+        color: color.toLowerCase(),
+        ...heights,
+        ...(name && { name }),
+        ...(footprint && { footprint }),
+    }
 }
 
 function withoutTiles(map: MapContent, cells: Cells): MapContent {
@@ -201,12 +221,7 @@ function resize(map: MapContent, change: ResizeChange): MapContent {
     return { grid: size, tiles, zones }
 }
 
-/** The map after a change. `stepStart` is the map when the current undo step began. */
-function changeContent(
-    map: MapContent,
-    action: ContentAction,
-    stepStart: MapContent,
-): MapContent {
+function changeContent(map: MapContent, action: ContentAction): MapContent {
     switch (action.type) {
         case 'paintTiles': {
             const grid = gridFor(map.grid)
@@ -229,20 +244,23 @@ function changeContent(
             }
             return { ...map, tiles }
         }
+        case 'editHeights': {
+            const tiles = new Map(map.tiles)
+            for (const { cells, height, lastNumber } of action.edits) {
+                for (const id of cells) {
+                    const fill = tiles.get(id)
+                    if (fill) tiles.set(id, { ...fill, height, lastNumber })
+                }
+            }
+            return { ...map, tiles }
+        }
         case 'paintZone':
             return addToZone(map, action.zone, action.cells)
         case 'eraseZone':
         case 'deleteZone':
             return removeFromZone(map, action.zone, action.cells)
         case 'editZone':
-            // Starts over from the beginning of the step each time. Otherwise, dragging through a
-            // color that matches an overlapping zone would merge the two for good.
-            return editZone(
-                stepStart,
-                action.zone,
-                action.cells,
-                action.changes,
-            )
+            return editZone(map, action.zone, action.cells, action.changes)
         case 'resize':
             return resize(map, action.change)
     }
@@ -319,6 +337,21 @@ function endStep(state: MapState): MapState {
 }
 
 /**
+ * Where a change starts from. An edit in the same group as the last undo step starts over from before
+ * that step. Otherwise, dragging through a color that matches an overlapping zone would merge the two
+ * for good
+ */
+function startOfChange(
+    doc: MapDoc,
+    history: History,
+    group: string | undefined,
+): { map: MapDoc; history: History } {
+    const continues =
+        group !== undefined && history.past.at(-1)?.group === group
+    return continues ? undo(doc, history) : { map: doc, history }
+}
+
+/**
  * The map after an action. It never changes the state it's given, and an action that changes
  * nothing returns the same state and adds no undo step. Before there's a map, only making or
  * loading one does anything.
@@ -355,20 +388,30 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
         case 'paintTiles':
         case 'eraseTiles':
         case 'editTiles':
+        case 'editHeights':
         case 'deleteTiles':
         case 'paintZone':
         case 'eraseZone':
         case 'editZone':
         case 'deleteZone':
         case 'resize': {
-            const content = changeContent(doc, action, step?.start ?? doc)
-            const record = recordChanges(STEP_KINDS[action.type], doc, content)
-            if (!record) return state
+            const kind = STEP_KINDS[action.type]
+            const group = 'group' in action ? action.group : undefined
+            const start = startOfChange(doc, history, step ? undefined : group)
+            const content = changeContent(start.map, action)
+            if (!recordChanges(kind, doc, content)) return state
             const { grid, tiles, zones } = content
+            const next = { ...state, doc: { ...doc, grid, tiles, zones } }
+            if (step) return next
+            const record = recordChanges(kind, start.map, content)
+            // Without one, the edits have come back around to where they started
+            if (!record) return { ...next, history: start.history }
             return {
-                ...state,
-                doc: { ...doc, grid, tiles, zones },
-                history: step ? history : pushRecord(history, record),
+                ...next,
+                history: pushRecord(start.history, {
+                    ...record,
+                    ...(group && { group }),
+                }),
             }
         }
         default: {

@@ -1,7 +1,7 @@
 import { cellId, parseCellId, readingOrder } from '@/lib/grid/cells'
 import { connectedGroups } from '@/lib/grid/groups'
 import { rankLabelCells } from '@/lib/grid/label-placement'
-import type { Cell, CellId, Grid } from '@/lib/grid/types'
+import type { Cell, CellId, FootprintSize, Grid } from '@/lib/grid/types'
 import {
     gridFor,
     type Height,
@@ -20,6 +20,8 @@ export type MapObject = {
     height: Height
     /** The most common name among its tiles */
     name?: string
+    /** The most common footprint among its stamped tiles */
+    footprint?: FootprintSize
 }
 
 /** Tiles of one zone type, joined edge to edge */
@@ -31,18 +33,38 @@ export type ZoneArea = { zone: ZoneKey; cells: ReadonlySet<CellId> }
  */
 export type TileText = { object?: MapObject; zones: ZoneArea[] }
 
-// Unnamed tiles don't count, and the first name in reading order wins a tie
-function commonName(
-    cells: ReadonlySet<CellId>,
-    tiles: MapContent['tiles'],
-): string | undefined {
-    const counts = new Map<string, number>()
-    for (const cell of [...cells].map(parseCellId).sort(readingOrder)) {
-        const name = tiles.get(cellId(cell))?.name
-        if (name) counts.set(name, (counts.get(name) ?? 0) + 1)
+// Tiles without one don't count, and the first in reading order wins a tie
+function mostCommon<T>(values: readonly (T | undefined)[]): T | undefined {
+    const counts = new Map<T, number>()
+    for (const value of values) {
+        if (value !== undefined) counts.set(value, (counts.get(value) ?? 0) + 1)
     }
     const [first] = [...counts].sort(([, a], [, b]) => b - a)
     return first?.[0]
+}
+
+/** Tiles of one color and height as an object, whatever else they're joined to */
+export function objectOf(
+    cells: ReadonlySet<CellId>,
+    tiles: MapContent['tiles'],
+): MapObject | null {
+    const [first] = cells
+    const fill = tiles.get(first)
+    if (!fill) return null
+    const fills = [...cells]
+        .map(parseCellId)
+        .sort(readingOrder)
+        .map((cell) => tiles.get(cellId(cell)))
+    const name = mostCommon(fills.map((tile) => tile?.name))
+    const footprint = mostCommon(fills.map((tile) => tile?.footprint))
+    const { color, height } = fill
+    return {
+        cells,
+        color,
+        height,
+        ...(name && { name }),
+        ...(footprint && { footprint }),
+    }
 }
 
 export function mapObjects({
@@ -56,14 +78,7 @@ export function mapObjects({
         new Set(tiles.keys()),
         (a, b) => matches(tiles.get(a), tiles.get(b)),
     )
-    return groups.flatMap((cells) => {
-        const [first] = cells
-        const fill = tiles.get(first)
-        if (!fill) return []
-        const name = commonName(cells, tiles)
-        const { color, height } = fill
-        return { cells, color, height, ...(name && { name }) }
-    })
+    return groups.flatMap((cells) => objectOf(cells, tiles) ?? [])
 }
 
 /** Every zone area in drawing order, so the last one is on top */
@@ -81,8 +96,8 @@ export function zoneAreas({
         )
 }
 
-const objectKey = ({ color, height, name }: MapObject): string =>
-    JSON.stringify([color, height, name])
+const objectKey = ({ color, height, name, footprint }: MapObject): string =>
+    JSON.stringify([color, height, name, footprint])
 const zoneKey = ({ zone }: ZoneArea): string => zone
 
 /**

@@ -244,6 +244,7 @@ test.describe('with a mouse', () => {
         await page.keyboard.press('Tab')
         await expect(rulerNumber(page, 'Rows', 0)).toBeFocused()
         await page.keyboard.press('ArrowDown')
+        await expect(rulerNumber(page, 'Rows', 1)).toBeFocused()
         await page.keyboard.press('Enter')
         await expect(rulerNumber(page, 'Rows', 1)).toHaveAttribute(
             'aria-pressed',
@@ -260,7 +261,7 @@ test.describe('with a mouse', () => {
         await pickZoom(page, '50%')
         // Over a panel first. The next click does change the zoom, which shows that the wheel's turn
         // had come and gone
-        await page.getByText('Nothing selected').hover()
+        await page.getByRole('heading', { name: 'Legend', exact: true }).hover()
         await page.mouse.wheel(0, -100)
         await page.getByRole('button', { name: 'Zoom in' }).click()
         await expect(zoomReadout(page)).toHaveText('60%')

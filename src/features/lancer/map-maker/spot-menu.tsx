@@ -1,6 +1,4 @@
-import { IconTrash } from '@tabler/icons-react'
 import type { CellId, PixelPoint } from '@/lib/grid/types'
-import { Hint } from '@/components/hint'
 import { reducedMotionClass } from '@/components/motion-styles'
 import {
     DropdownMenu,
@@ -8,9 +6,10 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { isDeleteKey } from './input-mapping'
+import { addsToSelection, isDeleteKey, isMac } from './input-mapping'
 import { justThisTile, thingTitle } from './map-text'
 import type { Thing } from './selection'
+import { TrashButton } from './trash-button'
 
 type SpotMenuProps = {
     open: boolean
@@ -19,7 +18,11 @@ type SpotMenuProps = {
     /** The tile it's about */
     tile: CellId | undefined
     things: readonly Thing[]
-    onPick: (thing: Thing, cells: ReadonlySet<CellId>) => void
+    onPick: (
+        thing: Thing,
+        cells: ReadonlySet<CellId>,
+        options: { adds: boolean },
+    ) => void
     onDelete: (thing: Thing, cells: ReadonlySet<CellId>) => void
     /** The mouse is over a delete button, or has left it (null) */
     onPreviewDelete: (cells: ReadonlySet<CellId> | null) => void
@@ -84,6 +87,13 @@ export function SpotMenu({
         onClose()
     }
 
+    /** Shift or Ctrl adds a row to the selection. Radix's own onSelect doesn't say which keys are down */
+    function addRow({ thing, cells }: Row): void {
+        if (!open) return
+        onPick(thing, cells, { adds: true })
+        onClose()
+    }
+
     return (
         // Not Radix's ContextMenu, which opens as soon as the right button goes down on some systems,
         // before it's known whether it will be a drag
@@ -112,18 +122,28 @@ export function SpotMenu({
                         // Without this, its name would include the button's
                         aria-label={row.label}
                         aria-keyshortcuts="Delete"
-                        onSelect={() => onPick(row.thing, row.cells)}
-                        onKeyDown={(event) => {
-                            if (!isDeleteKey(event.key)) return
+                        onSelect={() =>
+                            onPick(row.thing, row.cells, { adds: false })
+                        }
+                        onClick={(event) => {
+                            if (!addsToSelection(event, isMac())) return
                             event.preventDefault()
-                            deleteRow(row)
+                            addRow(row)
+                        }}
+                        onKeyDown={(event) => {
+                            const adds = event.key === 'Enter' && event.shiftKey
+                            if (!adds && !isDeleteKey(event.key)) return
+                            event.preventDefault()
+                            if (adds) addRow(row)
+                            else deleteRow(row)
                         }}
                         className="justify-between"
                     >
                         <span className="min-w-0 wrap-break-word">
                             {row.label}
                         </span>
-                        <DeleteButton
+                        <TrashButton
+                            className="-my-1.5 -mr-1.5"
                             label={row.deleteLabel}
                             onClick={() => deleteRow(row)}
                             onPreview={(isOver) =>
@@ -134,36 +154,5 @@ export function SpotMenu({
                 ))}
             </DropdownMenuContent>
         </DropdownMenu>
-    )
-}
-
-type DeleteButtonProps = {
-    label: string
-    onClick: () => void
-    onPreview: (isOver: boolean) => void
-}
-
-/** For the mouse and fingers. The arrow keys skip it, since the Delete key does the same on its row */
-function DeleteButton({ label, onClick, onPreview }: DeleteButtonProps) {
-    return (
-        <Hint label={label} side="right">
-            <button
-                type="button"
-                tabIndex={-1}
-                aria-label={label}
-                // The row selects on both of these
-                onPointerUp={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                    event.stopPropagation()
-                    onClick()
-                }}
-                onPointerEnter={() => onPreview(true)}
-                onPointerLeave={() => onPreview(false)}
-                className="-my-1.5 -mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center hover:bg-destructive/20"
-            >
-                {/* By its stroke, since a highlighted row changes the text color of everything in it */}
-                <IconTrash className="size-4 stroke-destructive" />
-            </button>
-        </Hint>
     )
 }

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type Dispatch } from 'react'
+import { cellsInBox } from '@/lib/grid/box'
 import type { CellId, Grid, LatticePoint } from '@/lib/grid/types'
 import {
     keepAreas,
@@ -9,20 +10,34 @@ import {
     type ZoneArea,
 } from './derive'
 import { guideLabel } from './guide'
+import { editHeight, type HeightEdit } from './legend'
 import type { MapAction, MapState } from './map-reducer'
-import { gridFor, type GridKind, type GridSize, type MapDoc } from './map-state'
+import {
+    gridFor,
+    type GridKind,
+    type GridSize,
+    type MapDoc,
+    type TileFill,
+} from './map-state'
 import {
     footprintLabel,
+    heightRangeLabel,
     historyMessage,
-    objectInText,
-    thingInText,
+    selectionInText,
     tileCount,
+    titleInText,
 } from './map-text'
 import {
-    changeTiles,
+    addBox,
+    addThing,
     findSelected,
-    select,
+    followStep,
+    pick,
     thingsAt,
+    thingsTouching,
+    toggleAt,
+    toSelection,
+    withoutThing,
     type Selected,
     type Selection,
     type Thing,
@@ -31,16 +46,20 @@ import {
     erasable,
     ERASER_SIZES,
     eraserCells,
-    findBrush,
     footprintAt,
     stampFootprint,
     strokeCells,
     type Brush,
-    type BrushChoice,
     type EraserSize,
     type Tool,
 } from './tools'
-import { zoneLook } from './zones'
+import { useBrush, type BrushControls } from './use-brush'
+import {
+    customZoneKey,
+    parseCustomZoneKey,
+    zoneLook,
+    type ZoneKey,
+} from './zones'
 
 /** A drag in progress */
 type Stroke =
@@ -51,26 +70,26 @@ type Stroke =
           /** Every tile it has been over */
           cells: Set<CellId>
       }
-    /** Shift + drag: adds or removes tiles, whichever the first one did */
     | {
-          type: 'tiles'
+          type: 'box'
+          from: LatticePoint
           last: LatticePoint
-          selected: Selected
-          change: 'add' | 'remove'
+          /** Adds to the selection instead of replacing it */
+          adds: boolean
       }
 
 type PressOptions = {
-    /** Shift is held, which picks tiles one at a time */
-    addTiles?: boolean
+    /** Ctrl, Cmd or Shift is held, which adds to the selection or takes something out of it */
+    adds?: boolean
     isDouble?: boolean
 }
 
-export type MapEditor = {
+/** Changes to what's selected. Several objects can only change their color */
+export type SelectedChanges = Partial<Pick<TileFill, 'color' | 'name'>>
+
+export type MapEditor = BrushControls & {
     tool: Tool
     pickTool: (tool: Tool) => void
-    /** Null while there's no map */
-    brush: Brush | null
-    pickBrush: (choice: BrushChoice | null) => void
     /** Null while there's no map */
     gridKind: GridKind | null
     eraserSize: EraserSize
@@ -88,23 +107,41 @@ export type MapEditor = {
     toggleGuide: () => void
     movePlacing: (spot: LatticePoint) => void
 
-    selected: Selected | null
+    /** Empty when nothing is */
+    selected: readonly Selected[]
+    /** What the Selected panel is about */
+    panel: 'selection' | 'brush' | 'nothing'
     thingsAt: (id: CellId) => Thing[]
     /** Picks from the menu, which works in every tool, so this switches to Select */
-    selectThing: (thing: Thing, cells?: ReadonlySet<CellId>) => void
+    selectThing: (
+        thing: Thing,
+        cells: ReadonlySet<CellId>,
+        options?: { adds: boolean },
+    ) => void
     /** Deletes an object or zone area, or only some of its tiles */
     deleteThing: (thing: Thing, cells?: ReadonlySet<CellId>) => void
     deleteSelected: () => void
+    /**
+     * Changes the tiles that were selected, even if they now match a neighbor. Changing the same thing
+     * again is one undo step, unless `run` is different
+     */
+    editSelected: (changes: SelectedChanges, run?: number) => void
+    /** Changes the height of every selected object, as part of the same undo step each time */
+    editSelectedHeights: (edit: HeightEdit) => void
 
     /** Uses the current tool at a point. Draw and Erase then follow `drag` until `release` */
     press: (point: LatticePoint, options?: PressOptions) => void
+    /** Starts a selection box, which then follows `drag` until `release` */
+    startBox: (from: LatticePoint, options: { adds: boolean }) => void
+    /** Where the selection box started, while there is one */
+    boxStart: LatticePoint | null
     drag: (point: LatticePoint) => void
     release: () => void
     isMidStroke: () => boolean
 
     undo: () => void
     redo: () => void
-    /** Stops placing a guide, or else clears the selection */
+    /** Drops the selection box, or stops placing a guide, or clears the selection */
     cancel: () => void
     /** Back to how the page starts, for a newly opened map */
     reset: () => void
@@ -113,6 +150,8 @@ export type MapEditor = {
     announcement: string
     announce: (text: string) => void
 }
+
+const NOTHING_SELECTED = 'Nothing selected'
 
 const NO_THINGS: { objects: MapObject[]; areas: ZoneArea[] } = {
     objects: [],
@@ -150,20 +189,30 @@ export function useMapEditor(
     dispatch: Dispatch<MapAction>,
 ): MapEditor {
     const [tool, setTool] = useState<Tool>('stamp')
-    const [choice, setChoice] = useState<BrushChoice | null>(null)
     const [eraserSize, setEraserSize] = useState<EraserSize>(1)
     const [placedGuide, setPlacedGuide] = useState<{
         point: LatticePoint
         size: GridSize
     } | null>(null)
     const [placing, setPlacing] = useState<MapEditor['placing']>(null)
-    const [selection, setSelection] = useState<Selection | null>(null)
+    // The ID is new each time something else is selected, but not when what's selected is edited
+    const [selection, setSelection] = useState<{
+        id: number
+        parts: Selection
+    }>({ id: 0, parts: [] })
+    // While Select is active, the panel only shows the brush after it's clicked. Otherwise, "Delete
+    // type" would turn up right where "Delete object" was
+    const [brushWasPicked, setBrushWasPicked] = useState(false)
+    const [boxStart, setBoxStart] = useState<LatticePoint | null>(null)
     const [announcement, setAnnouncement] = useState('')
     const stroke = useRef<Stroke | null>(null)
+    // The zone being edited, as it was when its last undo step began
+    const zoneEdit = useRef<{ group: string; zone: ZoneKey } | null>(null)
 
     const things = useThings(doc)
-    const brush = doc && findBrush(doc, choice)
-    const selected = findSelected(things, selection)
+    const brushControls = useBrush(doc, dispatch, announce)
+    const { brush } = brushControls
+    const selected = doc ? findSelected(things, selection.parts, doc.tiles) : []
     // A resize changes the size, which leaves the guide behind
     const guide =
         placedGuide && placedGuide.size === doc?.grid ? placedGuide.point : null
@@ -173,15 +222,38 @@ export function useMapEditor(
         setAnnouncement((last) => (last === text ? `${text}\u00a0` : text))
     }
 
-    function paint(cells: readonly CellId[], target: Brush): void {
+    function setSelected(next: readonly Selected[]): void {
+        setSelection(({ id }) => ({ id: id + 1, parts: toSelection(next) }))
+        setBrushWasPicked(false)
+    }
+
+    /** Runs a change to the brush, then shows it in the panel */
+    function showBrush(change: () => void): void {
+        change()
+        setSelected([])
+        setBrushWasPicked(true)
+    }
+
+    function paint(
+        cells: readonly CellId[],
+        target: Brush,
+        isStamp = false,
+    ): void {
         if (target.layer === 'zone') {
             return dispatch({ type: 'paintZone', zone: target.zone, cells })
         }
-        const { color, height, name } = target.type
+        const { color, height, lastNumber, name, footprint } = target.type
         dispatch({
             type: 'paintTiles',
             cells,
-            fill: { color, height, ...(name && { name }) },
+            fill: {
+                color,
+                height,
+                lastNumber,
+                name,
+                // Only a stamp has the type's footprint, so only it can be "Size 2"
+                footprint: isStamp ? footprint : undefined,
+            },
         })
     }
 
@@ -202,22 +274,21 @@ export function useMapEditor(
         const { size, options } = stampFootprint(map, target)
         const cells = footprintAt(grid, point, size, options)
         if (cells.length === 0) return
-        paint(cells, target)
+        paint(cells, target, true)
         const placed =
             target.layer === 'zone'
                 ? zoneLook(target.zone).label
-                : objectInText(target.type)
+                : titleInText(target.type)
         announce(`Placed ${placed}`)
     }
 
-    function selectThing(
-        thing: Thing,
-        cells: ReadonlySet<CellId> = thing.cells,
-    ): void {
-        setSelection(select(thing, cells))
-        const all = cells.size === thing.cells.size
-        const part = all ? '' : `${tileCount(cells.size)} of `
-        announce(`Selected ${part}${thingInText(thing)}`)
+    function changeSelected(next: readonly Selected[]): void {
+        setSelected(next)
+        announce(
+            next.length > 0
+                ? `Selected ${selectionInText(next)}`
+                : NOTHING_SELECTED,
+        )
     }
 
     function findThings(id: CellId): Thing[] {
@@ -227,37 +298,37 @@ export function useMapEditor(
     function pressSelect(
         grid: Grid,
         point: LatticePoint,
-        { addTiles = false, isDouble = false }: PressOptions,
+        { adds = false, isDouble = false }: PressOptions,
     ): void {
         const [id] = footprintAt(grid, point, 1)
-        const thing = id && findThings(id).at(0)
-        if (addTiles && selected) {
-            // Outside the selected object or zone, there's nothing to add
-            if (!id || !selected.thing.cells.has(id)) return
-            stroke.current = {
-                type: 'tiles',
-                last: point,
-                selected,
-                change: selected.cells.has(id) ? 'remove' : 'add',
-            }
-            return changeSelectedTiles([id])
+        const found = id ? findThings(id) : []
+        if (adds) {
+            // With nothing there, there's nothing to add
+            if (found.length > 0) changeSelected(toggleAt(selected, found, id))
+            return
         }
-        if (!thing) {
-            setSelection(null)
-            return announce('Nothing selected')
-        }
-        selectThing(thing, addTiles || isDouble ? new Set([id]) : undefined)
+        const thing = found.at(0)
+        if (!thing) return changeSelected([])
+        changeSelected([pick(thing, isDouble ? new Set([id]) : undefined)])
     }
 
-    function changeSelectedTiles(cells: readonly CellId[]): void {
-        const current = stroke.current
-        if (current?.type !== 'tiles') return
-        const next = changeTiles(current.selected, cells, current.change)
-        current.selected = {
-            ...current.selected,
-            cells: next?.cells ?? new Set(),
-        }
-        setSelection(next)
+    function selectBox(
+        grid: Grid,
+        { from, last, adds }: Extract<Stroke, { type: 'box' }>,
+    ): void {
+        const tiles = cellsInBox(grid, from, last)
+        const layer = brush?.layer ?? 'object'
+        const touched = thingsTouching(things, layer, tiles)
+        changeSelected(
+            adds
+                ? addBox(selected, touched, tiles)
+                : touched.map((thing) => pick(thing)),
+        )
+    }
+
+    function dropBox(): void {
+        stroke.current = null
+        setBoxStart(null)
     }
 
     function press(point: LatticePoint, options: PressOptions = {}): void {
@@ -287,10 +358,7 @@ export function useMapEditor(
         const grid = gridFor(doc.grid)
         const { last } = current
         current.last = point
-        if (current.type === 'tiles') {
-            const cells = strokeCells(grid, last, point)
-            return changeSelectedTiles(cells)
-        }
+        if (current.type === 'box') return
         const isErasing = current.tool === 'erase'
         const reached = isErasing
             ? eraserCells(grid, last, point, eraserSize)
@@ -308,12 +376,12 @@ export function useMapEditor(
     function release(): void {
         const current = stroke.current
         if (!current) return
-        stroke.current = null
-        if (current.type === 'tiles') {
-            const { cells, thing } = current.selected
-            if (cells.size === 0) return announce('Nothing selected')
-            return selectThing(thing, cells)
+        if (current.type === 'box') {
+            dropBox()
+            if (doc) selectBox(gridFor(doc.grid), current)
+            return
         }
+        stroke.current = null
         dispatch({ type: 'endStep' })
         const { size } = current.cells
         if (current.tool === 'erase') {
@@ -323,20 +391,74 @@ export function useMapEditor(
         } else if (size > 0) announce(`Drew ${tileCount(size)}`)
     }
 
-    function deleteThing(
-        thing: Thing,
-        cells: ReadonlySet<CellId> = thing.cells,
-    ): void {
-        dispatch(
-            thing.layer === 'zone'
-                ? { type: 'deleteZone', zone: thing.zone, cells }
-                : { type: 'deleteTiles', cells },
+    function deleteAll(parts: readonly Selected[]): void {
+        dispatch({ type: 'beginStep', kind: 'delete' })
+        for (const { thing, cells } of parts) {
+            dispatch(
+                thing.layer === 'zone'
+                    ? { type: 'deleteZone', zone: thing.zone, cells }
+                    : { type: 'deleteTiles', cells },
+            )
+        }
+        dispatch({ type: 'endStep' })
+        announce(`Deleted ${selectionInText(parts)}`)
+    }
+
+    function editSelected(changes: SelectedChanges, run = 0): void {
+        const [first] = selected
+        if (!first) return
+        const group = `${Object.keys(changes).join()} ${selection.id} ${run}`
+
+        if (first.thing.layer === 'object') {
+            const cells = selected.flatMap((part) => [...part.cells])
+            dispatch({ type: 'editTiles', cells, changes, group })
+            return keepSelected(selected)
+        }
+        // The key is the zone's name and color, so editing either one changes it
+        const continues = history.past.at(-1)?.group === group
+        const last = zoneEdit.current
+        const zone =
+            continues && last?.group === group ? last.zone : first.thing.zone
+        const custom = parseCustomZoneKey(zone)
+        if (!custom) return
+        const { cells } = first
+        zoneEdit.current = { group, zone }
+        const { name = custom.name, color = custom.color } = changes
+        dispatch({
+            type: 'editZone',
+            zone,
+            cells,
+            changes: { name, color },
+            group,
+        })
+        const edited = customZoneKey({ name, color })
+        keepSelected([
+            { ...first, thing: { layer: 'zone', zone: edited, cells } },
+        ])
+    }
+
+    function editSelectedHeights(edit: HeightEdit): void {
+        const edits = selected.flatMap(({ thing, cells }) => {
+            if (thing.layer === 'zone') return []
+            // Pieces that merged at ∞ can have different numbers to go back to. They're one object
+            // now, so they stay one
+            const [firstTile] = cells
+            const before = doc?.tiles.get(firstTile)
+            return before ? { cells, ...editHeight(before, edit) } : []
+        })
+        if (edits.length === 0) return
+        const group = `height ${selection.id}`
+        dispatch({ type: 'editHeights', edits, group })
+        announce(
+            `Height ${heightRangeLabel(edits.map(({ height }) => height))}`,
         )
-        // Otherwise undoing this would bring back an old selection too
-        if (selected?.thing.cells === thing.cells) setSelection(null)
-        const all = cells.size === thing.cells.size
-        const part = all ? '' : `${tileCount(cells.size)} of `
-        announce(`Deleted ${part}${thingInText(thing)}`)
+        keepSelected(selected)
+    }
+
+    /** Keeps the same tiles selected after editing them */
+    function keepSelected(edited: readonly Selected[]): void {
+        const parts = edited.map((part) => ({ ...part, isEdited: true }))
+        setSelection(({ id }) => ({ id, parts: toSelection(parts) }))
     }
 
     function travel(direction: 'undo' | 'redo'): void {
@@ -345,6 +467,10 @@ export function useMapEditor(
         // The reducer does nothing in the middle of a stroke
         if (!record || step) return
         dispatch({ type: direction })
+        setSelection(({ id, parts }) => ({
+            id,
+            parts: followStep(parts, record, direction),
+        }))
         announce(
             historyMessage(
                 direction === 'undo' ? 'Undid' : 'Redid',
@@ -358,16 +484,21 @@ export function useMapEditor(
         if (doc) announce(`Erase ${footprintLabel(doc.grid.kind, size)}`)
     }
 
+    const brushOrNothing =
+        tool !== 'select' || brushWasPicked ? 'brush' : 'nothing'
+
     return {
         tool,
         pickTool: (next) => {
             setPlacing(null)
             if (next === tool) return
             setTool(next)
-            setSelection(null)
+            setSelected([])
         },
-        brush,
-        pickBrush: setChoice,
+        ...brushControls,
+        pickBrush: (choice) => showBrush(() => brushControls.pickBrush(choice)),
+        addLegendType: () => showBrush(brushControls.addLegendType),
+        addCustomZone: () => showBrush(brushControls.addCustomZone),
         gridKind: doc && doc.grid.kind,
         eraserSize,
         setEraserSize: changeEraserSize,
@@ -391,18 +522,36 @@ export function useMapEditor(
         movePlacing: (spot) => setPlacing({ spot }),
 
         selected,
+        panel: selected.length > 0 ? 'selection' : brushOrNothing,
         thingsAt: findThings,
-        selectThing: (thing, cells) => {
+        selectThing: (thing, cells, { adds } = { adds: false }) => {
             setPlacing(null)
             setTool('select')
-            selectThing(thing, cells)
+            const picked = pick(thing, cells)
+            changeSelected(adds ? addThing(selected, picked) : [picked])
         },
-        deleteThing,
+        deleteThing: (thing, cells) => {
+            deleteAll([pick(thing, cells)])
+            // Otherwise undoing this would bring back an old selection too
+            setSelection(({ id }) => ({
+                id,
+                parts: toSelection(withoutThing(selected, thing)),
+            }))
+        },
         deleteSelected: () => {
-            if (selected) deleteThing(selected.thing, selected.cells)
+            if (selected.length === 0) return
+            deleteAll(selected)
+            setSelected([])
         },
+        editSelected,
+        editSelectedHeights,
 
         press,
+        startBox: (from, { adds }) => {
+            stroke.current = { type: 'box', from, last: from, adds }
+            setBoxStart(from)
+        },
+        boxStart,
         drag,
         release,
         isMidStroke: () => stroke.current !== null,
@@ -410,17 +559,15 @@ export function useMapEditor(
         undo: () => travel('undo'),
         redo: () => travel('redo'),
         cancel: () => {
-            if (placing) setPlacing(null)
-            else if (selected) {
-                setSelection(null)
-                announce('Nothing selected')
-            }
+            if (boxStart) dropBox()
+            else if (placing) setPlacing(null)
+            else if (selected.length > 0) changeSelected([])
         },
         reset: () => {
             setTool('stamp')
             setPlacing(null)
             setPlacedGuide(null)
-            setSelection(null)
+            setSelected([])
             setAnnouncement('')
         },
 

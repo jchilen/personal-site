@@ -1,3 +1,4 @@
+import { addRecentColor, isHexColor, MAX_RECENT_COLORS } from './palette'
 import {
     restoreMapSettings,
     restoreNewMapChoices,
@@ -7,6 +8,7 @@ import {
 
 const NEW_MAP_KEY = 'map-maker-new-map'
 const SETTINGS_KEY = 'map-maker-settings'
+const RECENT_COLORS_KEY = 'map-maker-recent-colors'
 
 // Browser storage can be unavailable (some private windows) or hold anything, so neither throws
 
@@ -40,4 +42,15 @@ export function loadMapSettings(): MapSettings {
 
 export function storeMapSettings(settings: MapSettings): void {
     write(SETTINGS_KEY, settings)
+}
+
+export function loadRecentColors(): readonly string[] {
+    const saved = read(RECENT_COLORS_KEY)
+    return Array.isArray(saved)
+        ? saved.filter(isHexColor).slice(0, MAX_RECENT_COLORS)
+        : []
+}
+
+export function storeRecentColor(color: string): void {
+    write(RECENT_COLORS_KEY, addRecentColor(loadRecentColors(), color))
 }

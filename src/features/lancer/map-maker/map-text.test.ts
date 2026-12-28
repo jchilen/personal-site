@@ -1,18 +1,23 @@
 import { describe, expect, test } from 'vitest'
-import type { CellId } from '@/lib/grid/types'
+import type { CellId, FootprintSize } from '@/lib/grid/types'
+import { DEFAULT_LEGEND, type Height } from './map-state'
 import {
     describeTile,
     footprintLabel,
     justThisTile,
-    objectInText,
-    objectTitle,
     thingInText,
     tileCount,
+    autoName,
+    selectionInText,
+    titleInText,
+    titleOf,
     zoneTitle,
     exportSizeLabel,
     heightLabel,
+    heightRangeLabel,
     mapSizeLabel,
 } from './map-text'
+import { pick, type Selected, type Thing } from './selection'
 
 describe('map text', () => {
     test('names the size and kind of a map', () => {
@@ -50,6 +55,9 @@ describe('describeTile', () => {
         const object = { cells, color: '#eab308', height: 2 as const }
         expect(describeTile(cell, [], [])).toBe('12, 7, empty')
         expect(describeTile(cell, [object], [])).toBe('12, 7, height 2')
+        expect(describeTile(cell, [{ ...object, footprint: 2 }], [])).toBe(
+            '12, 7, size 2',
+        )
         expect(
             describeTile(
                 cell,
@@ -68,9 +76,66 @@ describe('names for what’s on the map', () => {
 
     test('objects go by name, or by height without one', () => {
         const unnamed = { color: '#eab308', height: 'half' as const }
-        expect(objectTitle(unnamed)).toBe('Height ½')
-        expect(objectInText(unnamed)).toBe('height ½')
-        expect(objectTitle({ ...unnamed, name: 'Rubble' })).toBe('Rubble')
+        expect(titleOf(unnamed)).toBe('Height ½')
+        expect(titleInText(unnamed)).toBe('height ½')
+        expect(titleOf({ ...unnamed, height: 2 })).toBe('Height 2')
+        expect(titleOf({ ...unnamed, name: 'Rubble' })).toBe('Rubble')
+    })
+
+    test('types are a size only when the footprint matches the height', () => {
+        const name = (height: Height, footprint: FootprintSize): string =>
+            autoName({ height, footprint })
+        expect([name('half', 1), name(1, 1), name(2, 2), name(5, 5)]).toEqual([
+            'Size ½',
+            'Size 1',
+            'Size 2',
+            'Size 5',
+        ])
+        expect([name('half', 2), name(2, 1), name(1, 2), name(6, 5)]).toEqual([
+            'Height ½',
+            'Height 2',
+            'Height 1',
+            'Height 6',
+        ])
+        expect(name('infinite', 1)).toBe('Height ∞')
+    })
+
+    test('different heights read as a range, lowest first', () => {
+        expect(heightRangeLabel([3])).toBe('3')
+        expect(heightRangeLabel([3, 3])).toBe('3')
+        expect(heightRangeLabel([10, 2, 3])).toBe('2–10')
+        expect(heightRangeLabel(['infinite', 2])).toBe('2–∞')
+        expect(heightRangeLabel([1, 'half'])).toBe('½–1')
+    })
+
+    test('the default legend is the four sizes', () => {
+        expect(DEFAULT_LEGEND.map(titleOf)).toEqual([
+            'Size ½',
+            'Size 1',
+            'Size 2',
+            'Size 3',
+        ])
+        expect(titleInText(DEFAULT_LEGEND[2])).toBe('size 2')
+        expect(titleInText({ ...DEFAULT_LEGEND[2], name: 'Hab' })).toBe('Hab')
+    })
+
+    test('selections are counted by kind, or by tile', () => {
+        const more = new Set<CellId>(['1,1', '2,1'])
+        const object: Thing = {
+            layer: 'object',
+            object: { cells: more, color: '#e66e6a', height: 2 },
+            cells: more,
+        }
+        const zone: Thing = { layer: 'zone', zone: 'EZ', cells }
+        const says = (...selected: Selected[]): string =>
+            selectionInText(selected)
+        expect(says(pick(object))).toBe('height 2')
+        expect(says(pick(object, cells))).toBe('1 tile of height 2')
+        expect(says(pick(object), pick(object))).toBe('2 objects')
+        expect(says(pick(object), pick(object), pick(zone))).toBe(
+            '2 objects and 1 zone',
+        )
+        expect(says(pick(object, cells), pick(zone))).toBe('2 tiles')
     })
 
     test('zones start with what’s on the chip', () => {

@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { reducedMotionClass } from '@/components/motion-styles'
 import {
     AlertDialog,
+    AlertDialogAction,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
@@ -88,6 +89,37 @@ export function DiscardDialog({
                     >
                         Discard
                     </Button>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    )
+}
+
+/** Asks first, since undo doesn't cover the legend */
+export function ResetLegendDialog({
+    open,
+    onClose,
+    onCloseAutoFocus,
+    onReset,
+}: MapDialogProps & { onReset: () => void }) {
+    return (
+        <AlertDialog open={open} onOpenChange={onClose}>
+            <AlertDialogContent
+                onCloseAutoFocus={onCloseAutoFocus}
+                className={reducedMotionClass}
+            >
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Reset legend?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This removes your types and custom zones. Pieces on the
+                        map stay.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction variant="destructive" onClick={onReset}>
+                        Reset
+                    </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>

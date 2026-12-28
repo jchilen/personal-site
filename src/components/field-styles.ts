@@ -4,9 +4,21 @@ export const underlineInputClass =
 
 export const numberInputClass = `${underlineInputClass} text-right font-heading text-xl font-semibold`
 
-// A choice in a ToggleGroup: outlined, gold when selected
-export const choiceItemClass =
-    'corner-brackets h-10 border text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary'
+// A choice in a ToggleGroup: outlined, gold when selected. For one that's filled by a picture, which the
+// corner brackets below would cover
+export const plainChoiceItemClass =
+    'h-10 border text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary'
+
+export const choiceItemClass = `corner-brackets ${plainChoiceItemClass}`
+
+// For a choice that a second click turns off: hovering it while it's on softens its gold, a hint that
+// clicking does that. Not for radio-style choices, which stay on
+export const turnsOffClass =
+    'data-[state=on]:hover:border-primary/60 data-[state=on]:hover:bg-primary/5'
+// The same for a button that's on by aria-pressed. An outline button has its own hover fill in dark mode,
+// so this needs a dark one too
+export const pressedTurnsOffClass =
+    'aria-pressed:hover:border-primary/60 aria-pressed:hover:bg-primary/5 dark:aria-pressed:hover:bg-primary/5'
 
 // Controls that don't apply right now: faded and striped, with a "not allowed" cursor and no hover
 // effects. They use aria-disabled rather than disabled, so they still receive the mouse, for the

@@ -1,0 +1,101 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Locator, type Page } from '@playwright/test'
+import { seedMap } from './seed-map'
+
+const PAGE = '/lancer/map-maker'
+/** How many tiles across and down the maps these work on are */
+export const COLS = 12
+export const ROWS = 10
+
+export async function openMap(page: Page, map: unknown): Promise<Locator> {
+    await seedMap(page, map)
+    await page.goto(PAGE)
+    const area = page.getByRole('application')
+    await expect(area).toBeVisible()
+    return area
+}
+
+/** Where a tile is on screen while the whole map fits. Fractions are parts of a tile */
+export async function spot(
+    area: Locator,
+    col: number,
+    row: number,
+): Promise<[number, number]> {
+    const box = await area.boundingBox()
+    if (!box) throw new Error('Not on the page')
+    const size = Math.min(box.width / COLS, box.height / ROWS)
+    return [
+        box.x + (box.width - COLS * size) / 2 + (col + 0.5) * size,
+        box.y + (box.height - ROWS * size) / 2 + (row + 0.5) * size,
+    ]
+}
+
+export function tool(page: Page, name: string): Locator {
+    return page
+        .getByRole('group', { name: 'Tools' })
+        .getByRole('button', { name, exact: true })
+}
+
+export function brush(page: Page, name: string): Locator {
+    return page
+        .getByRole('radiogroup', { name: 'Brush' })
+        .getByRole('radio', { name })
+}
+
+export async function expectSays(page: Page, text: string): Promise<void> {
+    await expect(page.getByRole('status')).toHaveText(text)
+}
+
+type Saved = {
+    tiles: [string, { name?: string; height: number | string }][]
+    zones: [string, string[]][]
+}
+
+export async function savedMap(page: Page): Promise<Saved> {
+    return page.evaluate(() =>
+        JSON.parse(localStorage.getItem('map-maker-map') ?? 'null'),
+    )
+}
+
+/** Checks which tiles hold an object with this name, once the page has saved */
+export async function expectTiles(
+    page: Page,
+    name: string,
+    ids: string[],
+): Promise<void> {
+    await expect
+        .poll(async () =>
+            (await savedMap(page)).tiles
+                .filter(([, tile]) => tile.name === name)
+                .map(([id]) => id)
+                .sort(),
+        )
+        .toEqual([...ids].sort())
+}
+
+export async function expectZone(
+    page: Page,
+    zone: string,
+    ids: string[],
+): Promise<void> {
+    await expect
+        .poll(async () =>
+            (await savedMap(page)).zones
+                .filter(([key]) => key === zone)
+                .flatMap(([, cells]) => cells)
+                .sort(),
+        )
+        .toEqual([...ids].sort())
+}
+
+export async function expectNoAxeViolations(
+    page: Page,
+    part = 'html',
+): Promise<void> {
+    // The site's palette is a deliberate exception, so contrast isn't checked
+    const { violations } = await new AxeBuilder({ page })
+        .include(part)
+        .disableRules(['color-contrast'])
+        .analyze()
+    expect(violations).toEqual([])
+}

@@ -6,6 +6,7 @@ import {
     type RefObject,
 } from 'react'
 import type { LatticePoint, PixelPoint } from '@/lib/grid/types'
+import { addsToSelection, isMac, isRightClick } from './input-mapping'
 import type { MapPointer } from './map-pointer'
 import type { MapEditor } from './use-map-editor'
 
@@ -16,6 +17,8 @@ const LONG_PRESS_MS = 500
 // Fingers are never perfectly still
 const TAP_DISTANCE = 10
 const RIGHT_CLICK_DISTANCE = 4
+// How far the mouse moves before a click with Select becomes a box
+const BOX_DISTANCE = 4
 const DOUBLE_CLICK_MS = 500
 const DOUBLE_CLICK_DISTANCE = { mouse: 6, touch: 24 }
 
@@ -25,12 +28,17 @@ type Click = { at: PixelPoint; time: number }
 type Touch = {
     pointerId: number
     start: PixelPoint
-    /** `ignored` once a second finger has made it a pan, or a long press has opened the menu */
+    /** `painting` covers a selection box too, and `ignored` is once a second finger has made it a pan, or a long press has opened the menu */
     phase: 'waiting' | 'painting' | 'ignored'
     timer?: ReturnType<typeof setTimeout>
 }
 
+/** A press of the left button with Select, which is a click until it moves */
+type SelectPress = { start: PixelPoint; adds: boolean }
+
 type RightPress = {
+    /** Not always the right one: it's the left one for Ctrl + click on a Mac */
+    button: number
     start: PixelPoint
     moved: boolean
     released: boolean
@@ -74,6 +82,7 @@ export function useToolPointer({
     const fingers = useRef(new Set<number>())
     const touch = useRef<Touch | null>(null)
     const mouseIsDown = useRef(false)
+    const selectPress = useRef<SelectPress | null>(null)
     const rightPress = useRef<RightPress | null>(null)
     const lastClick = useRef<Click | null>(null)
 
@@ -138,7 +147,11 @@ export function useToolPointer({
         const moved = distance(at, current.start)
         if (current.phase === 'waiting') {
             if (strokes && moved > TOUCH_START_DISTANCE) startPainting()
-            if (selects && moved > TAP_DISTANCE) ignoreTouch()
+            if (selects && moved > TAP_DISTANCE) {
+                clearTimeout(current.timer)
+                current.phase = 'painting'
+                editor.startBox(toLattice(current.start), { adds: false })
+            }
         }
         if (touch.current?.phase === 'painting') editor.drag(toLattice(at))
     }
@@ -157,13 +170,19 @@ export function useToolPointer({
         editor.release()
     }
 
+    /** The browser took the pointer away, so what was painted stays, but a box selects nothing */
+    function cancelStroke(): void {
+        if (editor.boxStart) editor.cancel()
+        else editor.release()
+    }
+
     function endTouch(event: PointerEvent, wasCanceled: boolean): void {
         fingers.current.delete(event.pointerId)
         const current = touch.current
         if (current?.pointerId !== event.pointerId) return
         if (wasCanceled) {
             clearTimeout(current.timer)
-            editor.release()
+            cancelStroke()
         } else liftTouch(current, onMap(event))
         touch.current = null
         pointer.set(null)
@@ -182,21 +201,24 @@ export function useToolPointer({
                 return
             }
             pointer.set({ screen: at, isTouch: false })
-            if (event.button === 2) {
+            const onMac = isMac()
+            if (isRightClick(event, onMac)) {
                 rightPress.current = {
+                    button: event.button,
                     start: at,
                     moved: false,
                     released: false,
                     menuRequested: false,
                 }
+                return
             }
             if (event.button !== 0 || spaceHeld) return
             mouseIsDown.current = true
-            onPress(toLattice(at), {
-                addTiles: event.shiftKey,
-                isDouble:
-                    selects && !event.shiftKey && isDoubleClick(at, 'mouse'),
-            })
+            if (!selects) return onPress(toLattice(at))
+            selectPress.current = {
+                start: at,
+                adds: addsToSelection(event, onMac),
+            }
         },
         onPointerMove: (event) => {
             const at = onMap(event)
@@ -212,12 +234,18 @@ export function useToolPointer({
             if (right && distance(at, right.start) > RIGHT_CLICK_DISTANCE) {
                 right.moved = true
             }
+            const press = selectPress.current
+            if (press && distance(at, press.start) > BOX_DISTANCE) {
+                selectPress.current = null
+                lastClick.current = null
+                editor.startBox(toLattice(press.start), press)
+            }
             if (mouseIsDown.current) editor.drag(toLattice(at))
         },
         onPointerUp: (event) => {
             if (event.pointerType === 'touch') return endTouch(event, false)
             const right = rightPress.current
-            if (event.button === 2 && right) {
+            if (right?.button === event.button) {
                 right.released = true
                 if (right.menuRequested) {
                     rightPress.current = null
@@ -226,12 +254,20 @@ export function useToolPointer({
             }
             if (!mouseIsDown.current) return
             mouseIsDown.current = false
-            editor.release()
+            const press = selectPress.current
+            selectPress.current = null
+            if (!press) return editor.release()
+            const { start, adds } = press
+            onPress(toLattice(start), {
+                adds,
+                isDouble: !adds && isDoubleClick(start, 'mouse'),
+            })
         },
         onPointerCancel: (event) => {
             if (event.pointerType === 'touch') return endTouch(event, true)
             mouseIsDown.current = false
-            editor.release()
+            selectPress.current = null
+            cancelStroke()
         },
         onPointerLeave: () => {
             if (!touch.current) pointer.set(null)

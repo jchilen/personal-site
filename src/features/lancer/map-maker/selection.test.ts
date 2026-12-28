@@ -1,33 +1,67 @@
 import { describe, expect, test } from 'vitest'
 import type { CellId } from '@/lib/grid/types'
 import { mapObjects, zoneAreas } from './derive'
-import type { GridSize, TileFill } from './map-state'
-import { changeTiles, findSelected, select, thingsAt } from './selection'
-import type { ZoneKey } from './zones'
+import { recordChanges } from './history'
+import type { GridSize, MapContent, TileFill } from './map-state'
+import {
+    addBox,
+    findSelected,
+    followStep,
+    pick,
+    thingsAt,
+    thingsTouching,
+    toggleAt,
+    toSelection,
+    withoutThing,
+    type Selected,
+    type Thing,
+} from './selection'
+import { customZoneKey, type ZoneKey } from './zones'
 
 const grid: GridSize = { kind: 'square', cols: 6, rows: 6 }
-const RED: TileFill = { color: '#e66e6a', height: 2, name: 'Hab block' }
+const RED: TileFill = {
+    color: '#e66e6a',
+    height: 2,
+    lastNumber: 2,
+    name: 'Hab block',
+}
+const BLUE: TileFill = { color: '#137ece', height: 1, lastNumber: 1 }
 
-function thingsOn(
-    tiles: CellId[],
+type TestMap = MapContent & Parameters<typeof thingsAt>[0]
+
+function mapWith(
+    objects: [TileFill, CellId[]][],
     zones: [ZoneKey, CellId[]][] = [],
-): Parameters<typeof thingsAt>[0] {
+): TestMap {
+    const content: MapContent = {
+        grid,
+        tiles: new Map(
+            objects.flatMap(([fill, ids]) => ids.map((id) => [id, fill])),
+        ),
+        zones: new Map(zones.map(([zone, ids]) => [zone, new Set(ids)])),
+    }
     return {
-        objects: mapObjects({
-            grid,
-            tiles: new Map(tiles.map((id) => [id, RED])),
-        }),
-        areas: zoneAreas({
-            grid,
-            zones: new Map(zones.map(([zone, ids]) => [zone, new Set(ids)])),
-        }),
+        ...content,
+        objects: mapObjects(content),
+        areas: zoneAreas(content),
     }
 }
 
+function top(map: TestMap, id: CellId, zonesFirst = false): Thing {
+    const [thing] = thingsAt(map, id, zonesFirst)
+    if (!thing) throw new Error(`Nothing at ${id}`)
+    return thing
+}
+
+const find = (map: TestMap, selected: Selected[]): Selected[] =>
+    findSelected(map, toSelection(selected), map.tiles)
+const tilesOf = (selected: readonly Selected[]): CellId[][] =>
+    selected.map(({ cells }) => [...cells].sort())
+
 describe('what a click finds', () => {
     // CZ is drawn above EZ
-    const map = thingsOn(
-        ['1,1', '2,1'],
+    const map = mapWith(
+        [[RED, ['1,1', '2,1']]],
         [
             ['EZ', ['1,1']],
             ['CZ', ['1,1', '4,4']],
@@ -51,49 +85,158 @@ describe('what a click finds', () => {
         expect(found('4,4', false)).toEqual(['CZ'])
         expect(found('5,5', false)).toEqual([])
     })
+
+    test('a box finds only its own layer', () => {
+        const box = new Set<CellId>(['1,1', '1,2'])
+        expect(thingsTouching(map, 'object', box)).toEqual([top(map, '1,1')])
+        expect(
+            thingsTouching(map, 'zone', box).map(({ cells }) => cells.size),
+        ).toHaveLength(2)
+        expect(thingsTouching(map, 'object', new Set(['4,4']))).toEqual([])
+    })
 })
 
 describe('keeping up with the map', () => {
     test('knows a whole object from part of one', () => {
-        const map = thingsOn(['1,1', '2,1'])
-        const [thing] = thingsAt(map, '1,1', false)
-        expect(findSelected(map, select(thing))?.isWhole).toBe(true)
-        expect(
-            findSelected(map, select(thing, new Set(['1,1'])))?.isWhole,
-        ).toBe(false)
+        const map = mapWith([[RED, ['1,1', '2,1']]])
+        const thing = top(map, '1,1')
+        expect(find(map, [pick(thing)])[0].isWhole).toBe(true)
+        expect(find(map, [pick(thing, new Set(['1,1']))])[0].isWhole).toBe(
+            false,
+        )
     })
 
-    test('finds nothing once its tiles are gone or belong to separate pieces', () => {
-        const [thing] = thingsAt(thingsOn(['1,1', '2,1', '3,1']), '1,1', false)
-        const selection = select(thing)
-        expect(findSelected(thingsOn(['5,5']), selection)).toBeNull()
-        expect(findSelected(thingsOn(['1,1', '3,1']), selection)).toBeNull()
+    test('leaves out only what’s gone or in separate pieces', () => {
+        const before = mapWith([[RED, ['1,1', '2,1', '3,1', '5,5']]])
+        const both = [pick(top(before, '1,1')), pick(top(before, '5,5'))]
+        const split = mapWith([[RED, ['1,1', '3,1', '5,5']]])
+        expect(tilesOf(find(split, both))).toEqual([['5,5']])
+        expect(find(mapWith([]), both)).toEqual([])
     })
 
     test('a zone is only found as the same type', () => {
-        const [thing] = thingsAt(thingsOn([], [['EZ', ['1,1']]]), '1,1', false)
-        const other = thingsOn([], [['CZ', ['1,1']]])
-        expect(findSelected(other, select(thing))).toBeNull()
+        const map = mapWith([], [['EZ', ['1,1']]])
+        const other = mapWith([], [['CZ', ['1,1']]])
+        expect(find(other, [pick(top(map, '1,1'))])).toEqual([])
+    })
+
+    test('an edited object stays the tiles it was, with its own name', () => {
+        const before = mapWith([
+            [BLUE, ['1,1']],
+            [RED, ['2,1', '3,1']],
+        ])
+        const selected = { ...pick(top(before, '1,1')), isEdited: true }
+        // Now it matches the object beside it
+        const after = mapWith([
+            [{ ...RED, name: 'Mine' }, ['1,1']],
+            [RED, ['2,1', '3,1']],
+        ])
+        const [found] = find(after, [selected])
+        expect(tilesOf([found])).toEqual([['1,1']])
+        expect(found.isWhole).toBe(true)
+        expect(found.thing).toMatchObject({ object: { name: 'Mine' } })
+        // Without the edit, it's one tile of the bigger object
+        expect(find(after, [pick(selected.thing)])[0].isWhole).toBe(false)
     })
 })
 
-describe('adding and removing tiles', () => {
-    const map = thingsOn(['1,1', '2,1', '3,1', '5,5'])
-    const [thing] = thingsAt(map, '1,1', false)
-    const one = findSelected(map, select(thing, new Set(['1,1'])))
-    if (!one) throw new Error('Nothing selected')
+describe('Ctrl or Shift + click', () => {
+    const map = mapWith(
+        [
+            [RED, ['1,1', '2,1', '3,1']],
+            [BLUE, ['5,5']],
+        ],
+        [['EZ', ['1,1', '4,1']]],
+    )
+    const click = (selected: Selected[], id: CellId): Selected[] =>
+        toggleAt(selected, thingsAt(map, id, false), id)
+    const red = pick(top(map, '1,1'))
 
-    test('adds only tiles of the same object', () => {
-        const next = changeTiles(one, ['2,1', '5,5', '0,0'], 'add')
-        expect(next?.cells).toEqual(new Set(['1,1', '2,1']))
+    test('adds things and takes them out, leaving the rest', () => {
+        const both = click([red], '5,5')
+        expect(tilesOf(both)).toEqual([['1,1', '2,1', '3,1'], ['5,5']])
+        expect(tilesOf(click(both, '2,1'))).toEqual([['5,5']])
+        expect(click([red], '1,1')).toEqual([])
     })
 
-    test('removes tiles, down to nothing', () => {
-        const whole = findSelected(map, select(thing))
-        if (!whole) throw new Error('Nothing selected')
-        expect(changeTiles(whole, ['2,1'], 'remove')?.cells).toEqual(
-            new Set(['1,1', '3,1']),
-        )
-        expect(changeTiles(one, ['1,1'], 'remove')).toBeNull()
+    test('a zone under a selected object is a thing of its own', () => {
+        const withZone = click([red], '4,1')
+        expect(withZone.map(({ thing }) => thing.layer)).toEqual([
+            'object',
+            'zone',
+        ])
+    })
+
+    test('does nothing where there’s nothing', () => {
+        expect(click([red], '0,5')).toEqual([red])
+    })
+
+    test('with only some tiles selected, picks tiles of the same thing', () => {
+        const one = [pick(red.thing, new Set<CellId>(['1,1']))]
+        const two = click(one, '3,1')
+        expect(tilesOf(two)).toEqual([['1,1', '3,1']])
+        expect(two[0].isWhole).toBe(false)
+        expect(click(two, '2,1')[0].isWhole).toBe(true)
+        expect(click(one, '1,1')).toEqual([])
+        expect(tilesOf(click(one, '5,5'))).toEqual([['1,1'], ['5,5']])
+    })
+})
+
+describe('Ctrl or Shift + drag', () => {
+    const map = mapWith([
+        [RED, ['1,1', '2,1', '3,1']],
+        [BLUE, ['1,2', '5,5']],
+    ])
+    const drag = (selected: Selected[], ...ids: CellId[]): Selected[] => {
+        const box = new Set(ids)
+        return addBox(selected, thingsTouching(map, 'object', box), box)
+    }
+
+    test('adds what the box touches, once each', () => {
+        const blue = pick(top(map, '5,5'))
+        expect(tilesOf(drag([blue], '1,1', '1,2', '5,5'))).toEqual([
+            ['1,1', '2,1', '3,1'],
+            ['1,2'],
+            ['5,5'],
+        ])
+    })
+
+    test('with only some tiles selected, adds tiles and nothing around them', () => {
+        const one = pick(top(map, '1,1'), new Set<CellId>(['3,1']))
+        expect(tilesOf(drag([one], '1,1', '1,2'))).toEqual([['1,1', '3,1']])
+    })
+})
+
+test('deleting a thing takes it, or any part of it, out of the selection', () => {
+    const map = mapWith([[RED, ['1,1', '2,1']]], [['EZ', ['1,1']]])
+    const red = top(map, '1,1')
+    const zone = pick(top(map, '1,1', true))
+    expect(
+        withoutThing([pick(red, new Set<CellId>(['2,1'])), zone], red),
+    ).toEqual([zone])
+})
+
+describe('undo and redo', () => {
+    const fire = customZoneKey({ name: 'Fire', color: '#ff8800' })
+    const smoke = customZoneKey({ name: 'Smoke', color: '#ff8800' })
+    const before = mapWith([], [[fire, ['1,1', '2,1']]])
+    const after = mapWith([], [[smoke, ['1,1', '2,1']]])
+    const renamed = toSelection([
+        { ...pick(top(after, '1,1')), isEdited: true },
+    ])
+
+    test('a renamed zone stays selected, whichever name it has', () => {
+        const record = recordChanges('edit', before, after)
+        if (!record) throw new Error('Nothing changed')
+        const undone = followStep(renamed, record, 'undo')
+        expect(findSelected(before, undone, before.tiles)).toHaveLength(1)
+        const redone = followStep(undone, record, 'redo')
+        expect(findSelected(after, redone, after.tiles)).toHaveLength(1)
+    })
+
+    test('anything but an edit ends the edited tiles’ own identity', () => {
+        const record = recordChanges('erase', before, after)
+        if (!record) throw new Error('Nothing changed')
+        expect(followStep(renamed, record, 'undo')[0].isEdited).toBe(false)
     })
 })

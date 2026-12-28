@@ -16,10 +16,11 @@ import {
     DiscardDialog,
     LoadErrorDialog,
     NewMapDialog,
+    ResetLegendDialog,
     SettingsDialog,
 } from './map-dialogs'
 import { downloadMap, readMapFile } from './map-file'
-import { BrushBar, LegendZonesPanel, SelectedPanel } from './map-panels'
+import { BrushBar, LegendZonesPanel } from './map-panels'
 import { hasContent, type GridSize, type MapDoc } from './map-state'
 import { DesktopToolbar, PhoneToolbar } from './map-toolbar'
 import { MapView } from './map-view'
@@ -27,6 +28,7 @@ import { NewMapForm } from './new-map-form'
 import type { MapSettings } from './page-settings'
 import { loadMapSettings, storeMapSettings } from './page-settings-storage'
 import { DESKTOP_QUERY } from './screen-sizes'
+import { SelectedPanel } from './selected-panel'
 import { EraserSizes, ToolButtons } from './toolbar-parts'
 import { useMapEditor } from './use-map-editor'
 import { useMapState } from './use-map-state'
@@ -36,7 +38,8 @@ import { Viewport } from './viewport-store'
 
 const ERASER_STRIP_HEIGHT = 56
 
-type OpenDialog = 'newMap' | 'discard' | 'loadError' | 'settings'
+type OpenDialog =
+    'newMap' | 'discard' | 'loadError' | 'settings' | 'resetLegend'
 
 export function MapMakerPage() {
     const { state, dispatch } = useMapState()
@@ -56,6 +59,8 @@ export function MapMakerPage() {
     const filePickerRef = useRef<HTMLInputElement>(null)
     const mapRef = useRef<HTMLDivElement>(null)
     const formTitleRef = useRef<HTMLElement>(null)
+    const nameRef = useRef<HTMLInputElement>(null)
+    const deleteTypeRef = useRef<HTMLButtonElement>(null)
     // Where focus goes once every dialog has closed: whatever opened the first one
     const returnFocusTo = useRef<HTMLElement | null>(null)
     const focusAfterRender = useFocusAfterRender()
@@ -129,6 +134,24 @@ export function MapMakerPage() {
         storeMapSettings(next)
     }
 
+    function addZone(): void {
+        editor.addCustomZone()
+        focusAfterRender(() => nameRef.current)
+    }
+
+    /** Deletes a type from its own button, then stays on the next type's */
+    function deleteType(remove: () => void): void {
+        remove()
+        focusAfterRender(
+            () =>
+                // Built-in zones have no such button, so go to the brush itself
+                deleteTypeRef.current ??
+                document.querySelector<HTMLElement>(
+                    '[aria-label="Brush"] [aria-checked="true"]',
+                ),
+        )
+    }
+
     const pickFile = (): void => filePickerRef.current?.click()
     const Toolbar = isDesktop ? DesktopToolbar : PhoneToolbar
     const { brush } = editor
@@ -164,11 +187,18 @@ export function MapMakerPage() {
                 className={cn(
                     'grid min-h-0 flex-1',
                     isDesktop
-                        ? 'mt-4 grid-cols-[17rem_minmax(0,1fr)_16rem] gap-4 px-6 pb-6'
+                        ? 'mt-4 grid-cols-[17rem_minmax(0,1fr)_16rem] gap-4 px-6 pb-6 short-desktop:mt-2 short-desktop:pb-3'
                         : 'mt-3',
                 )}
             >
-                {isDesktop && <LegendZonesPanel doc={doc} editor={editor} />}
+                {isDesktop && (
+                    <LegendZonesPanel
+                        doc={doc}
+                        editor={editor}
+                        onAddZone={addZone}
+                        onResetLegend={() => openDialog('resetLegend')}
+                    />
+                )}
                 <div
                     className={cn(
                         'relative flex min-h-0 min-w-0',
@@ -209,10 +239,18 @@ export function MapMakerPage() {
                 </div>
                 {isDesktop && (
                     <SelectedPanel
+                        doc={doc}
                         viewport={viewport}
-                        hasMap={doc !== null}
-                        selected={editor.selected}
-                        onDelete={() => {
+                        editor={editor}
+                        nameRef={nameRef}
+                        deleteTypeRef={deleteTypeRef}
+                        onDeleteLegendType={(type) =>
+                            deleteType(() => editor.removeLegendType(type))
+                        }
+                        onDeleteCustomZone={(type) =>
+                            deleteType(() => editor.removeCustomZone(type))
+                        }
+                        onDeleteSelected={() => {
                             editor.deleteSelected()
                             // The button is about to go away
                             mapRef.current?.focus()
@@ -253,6 +291,11 @@ export function MapMakerPage() {
                     continueAfterDiscard()
                 }}
                 onDiscard={continueAfterDiscard}
+            />
+            <ResetLegendDialog
+                {...dialogProps}
+                open={dialog === 'resetLegend'}
+                onReset={editor.resetLegend}
             />
             <LoadErrorDialog {...dialogProps} open={dialog === 'loadError'} />
             <SettingsDialog

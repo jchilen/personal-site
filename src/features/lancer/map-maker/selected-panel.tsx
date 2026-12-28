@@ -1,0 +1,458 @@
+import type { ReactNode, Ref } from 'react'
+import { IconPlus, IconTrash } from '@tabler/icons-react'
+import { cn } from 'cn'
+import { lockedButtonClass } from '@/components/field-styles'
+import { Hint } from '@/components/hint'
+import { reducedMotionClass } from '@/components/motion-styles'
+import { PanelHeader } from '@/components/panel-header'
+import { Button } from '@/components/ui/button'
+import { HeightField } from './height-field'
+import { LOCK_REASONS } from './lock-reasons'
+import type { CustomZoneType, LegendType, MapDoc } from './map-state'
+import { autoName, titleOf, severalInText, tileCount } from './map-text'
+import type { Selected } from './selection'
+import { SidePanel } from './side-panel'
+import { ObjectSwatch, ZoneSwatch } from './swatches'
+import { stampFootprint } from './tools'
+import { ColorField, FootprintField, NameField } from './type-fields'
+import type { MapEditor } from './use-map-editor'
+import { PanPad, ZoomControls } from './view-controls'
+import type { Viewport } from './viewport-store'
+import {
+    customZoneKey,
+    isBuiltInZone,
+    parseCustomZoneKey,
+    zoneLook,
+    type ZoneKey,
+} from './zones'
+
+export type SelectedDetailsProps = {
+    doc: MapDoc
+    editor: MapEditor
+    nameRef: Ref<HTMLInputElement>
+    deleteTypeRef: Ref<HTMLButtonElement>
+    onDeleteSelected: () => void
+    onDeleteLegendType: (type: LegendType) => void
+    onDeleteCustomZone: (type: CustomZoneType) => void
+}
+
+type SelectedPanelProps = Omit<SelectedDetailsProps, 'doc'> & {
+    doc: MapDoc | null
+    viewport: Viewport
+}
+
+export function SelectedPanel({
+    doc,
+    viewport,
+    ...details
+}: SelectedPanelProps) {
+    const hasMap = doc !== null
+    return (
+        <SidePanel>
+            <PanelHeader number={3} label="Selected" />
+            {/* Only this part scrolls, so the pan pad and zoom are always in reach. The padding leaves
+                room for focus outlines, which it would cut off */}
+            <div className="-my-1 flex min-h-12 flex-1 flex-col overflow-y-auto px-(--card-spacing) py-1">
+                {doc ? (
+                    <SelectedDetails doc={doc} {...details} />
+                ) : (
+                    <NothingSelected />
+                )}
+            </div>
+            <div className="flex shrink-0 flex-col items-center gap-2 border-t pt-3 short-desktop:gap-1 short-desktop:pt-1.5">
+                <PanPad viewport={viewport} hasMap={hasMap} />
+                <ZoomControls viewport={viewport} hasMap={hasMap} />
+            </div>
+        </SidePanel>
+    )
+}
+
+function NothingSelected() {
+    return <p className="text-muted-foreground">Nothing selected</p>
+}
+
+/** What's selected on the map, or else the brush, with everything about it that can be changed */
+export function SelectedDetails(props: SelectedDetailsProps) {
+    const { doc, editor, onDeleteCustomZone, onDeleteLegendType } = props
+    const { brush, selected, panel } = editor
+    if (panel === 'selection') {
+        return <SelectionDetails {...props} selected={selected} />
+    }
+    if (panel === 'nothing' || !brush) return <NothingSelected />
+    if (brush.layer === 'object') {
+        const { type } = brush
+        return (
+            <LegendTypeDetails
+                {...props}
+                key={type.id}
+                type={type}
+                onDelete={() => onDeleteLegendType(type)}
+            />
+        )
+    }
+    const { zone } = brush
+    const custom = doc.customZoneTypes.find(
+        (type) => customZoneKey(type) === zone,
+    )
+    return (
+        <ZoneTypeDetails
+            {...props}
+            key={custom?.id ?? zone}
+            zone={zone}
+            custom={custom}
+            onDelete={() => custom && onDeleteCustomZone(custom)}
+        />
+    )
+}
+
+function Details({ children }: { children: ReactNode }) {
+    return (
+        <div
+            className={cn(
+                'flex animate-in flex-col gap-2 duration-200 fade-in-0 short-desktop:gap-1.25',
+                reducedMotionClass,
+            )}
+        >
+            {children}
+        </div>
+    )
+}
+
+type HeadingProps = {
+    swatch?: ReactNode
+    /** What kind of thing it is */
+    title: string
+    /** Which one, or something to know about it */
+    note?: string
+}
+
+function Heading({ swatch, title, note }: HeadingProps) {
+    return (
+        <div className="flex items-center gap-3">
+            {swatch}
+            <div className="min-w-0">
+                <h3 className="font-heading leading-tight font-semibold wrap-break-word">
+                    {title}
+                </h3>
+                {note && (
+                    <p className="text-[11px] wrap-break-word text-muted-foreground">
+                        {note}
+                    </p>
+                )}
+            </div>
+        </div>
+    )
+}
+
+type DeleteButtonProps = {
+    label: string
+    onClick: () => void
+    buttonRef?: Ref<HTMLButtonElement>
+}
+
+function DeleteButton({ label, onClick, buttonRef }: DeleteButtonProps) {
+    return (
+        <Button
+            ref={buttonRef}
+            type="button"
+            variant="destructive"
+            onClick={onClick}
+            className="h-8 short-desktop:h-7"
+        >
+            <IconTrash data-icon="inline-start" />
+            {label}
+        </Button>
+    )
+}
+
+type TypeDetailsProps = SelectedDetailsProps & { onDelete: () => void }
+
+function LegendTypeDetails({
+    doc,
+    editor,
+    type,
+    nameRef,
+    deleteTypeRef,
+    onDelete,
+}: TypeDetailsProps & { type: LegendType }) {
+    const { kind } = doc.grid
+    const edit = (changes: Partial<LegendType>): void =>
+        editor.editLegendType(type, changes)
+    return (
+        <Details>
+            <Heading
+                swatch={<ObjectSwatch {...type} />}
+                title="Legend type"
+                note="Changes apply to new pieces only."
+            />
+            <HeightField
+                heights={[type.height]}
+                onEdit={(change) => editor.editLegendHeight(type, change)}
+            />
+            <FootprintField
+                kind={kind}
+                size={type.footprint}
+                onChange={(footprint) => edit({ footprint })}
+                flip={
+                    kind === 'hex'
+                        ? {
+                              flipped: type.flipped,
+                              onChange: (flipped) => edit({ flipped }),
+                          }
+                        : undefined
+                }
+            />
+            <ColorField
+                colors={[type.color]}
+                onChange={(color) => edit({ color })}
+            />
+            <NameField
+                inputRef={nameRef}
+                name={titleOf(type)}
+                autoName={autoName(type)}
+                onChange={(name) => edit({ name })}
+            />
+            <DeleteButton
+                buttonRef={deleteTypeRef}
+                label="Delete type"
+                onClick={onDelete}
+            />
+        </Details>
+    )
+}
+
+function ZoneTypeDetails({
+    doc,
+    editor,
+    zone,
+    custom,
+    nameRef,
+    deleteTypeRef,
+    onDelete,
+}: TypeDetailsProps & { zone: ZoneKey; custom?: CustomZoneType }) {
+    const { size } = stampFootprint(doc, { layer: 'zone', zone })
+    return (
+        <Details>
+            <Heading
+                swatch={<ZoneSwatch zone={zone} />}
+                title={zoneLook(zone).name}
+            />
+            <FootprintField
+                kind={doc.grid.kind}
+                size={size}
+                onChange={(stampSize) => {
+                    if (custom) editor.editCustomZone(custom, { stampSize })
+                    else if (isBuiltInZone(zone)) {
+                        editor.setZoneStampSize(zone, stampSize)
+                    }
+                }}
+            />
+            {custom && (
+                <>
+                    <ColorField
+                        colors={[custom.color]}
+                        onChange={(color) =>
+                            editor.editCustomZone(custom, { color })
+                        }
+                    />
+                    <NameField
+                        inputRef={nameRef}
+                        name={custom.name}
+                        onChange={(name) =>
+                            editor.editCustomZone(custom, { name })
+                        }
+                    />
+                    <DeleteButton
+                        buttonRef={deleteTypeRef}
+                        label="Delete type"
+                        onClick={onDelete}
+                    />
+                </>
+            )}
+        </Details>
+    )
+}
+
+type SelectionDetailsProps = SelectedDetailsProps & {
+    selected: readonly Selected[]
+}
+
+function SelectionDetails(props: SelectionDetailsProps) {
+    const { selected } = props
+    if (selected.length > 1) return <SeveralDetails {...props} />
+    const [only] = selected
+    const [firstTile] = only.cells
+    // Starts over for another thing, but not when this one's name or color changes
+    const key = `${only.thing.layer} ${firstTile}`
+    return only.isWhole ? (
+        <WholeDetails {...props} key={key} />
+    ) : (
+        <TilesDetails {...props} key={key} />
+    )
+}
+
+function SeveralDetails({
+    editor,
+    selected,
+    onDeleteSelected,
+}: SelectionDetailsProps) {
+    const wholeObjects = selected.flatMap(({ thing, isWhole }) =>
+        isWhole && thing.layer === 'object' ? thing.object : [],
+    )
+    const text = severalInText(selected)
+    const onlyObjects = wholeObjects.length === selected.length
+    const onlyZones = selected.every(({ thing }) => thing.layer === 'zone')
+    const areWhole = selected.every(({ isWhole }) => isWhole)
+
+    function deleteLabel(): string {
+        if (!areWhole) return 'Delete tiles'
+        if (onlyObjects) return 'Delete objects'
+        return onlyZones ? 'Delete zones' : 'Delete all'
+    }
+
+    return (
+        <Details>
+            <Heading title={`${text} selected`} />
+            {onlyObjects && (
+                <>
+                    <HeightField
+                        heights={wholeObjects.map(({ height }) => height)}
+                        onEdit={editor.editSelectedHeights}
+                    />
+                    <ColorField
+                        colors={wholeObjects.map(({ color }) => color)}
+                        onChange={(color, run) =>
+                            editor.editSelected({ color }, run)
+                        }
+                    />
+                </>
+            )}
+            <DeleteButton label={deleteLabel()} onClick={onDeleteSelected} />
+        </Details>
+    )
+}
+
+function ThingSwatch({ thing }: Pick<Selected, 'thing'>) {
+    return thing.layer === 'object' ? (
+        <ObjectSwatch {...thing.object} />
+    ) : (
+        <ZoneSwatch zone={thing.zone} />
+    )
+}
+
+function TilesDetails({ selected, onDeleteSelected }: SelectionDetailsProps) {
+    const [{ thing, cells }] = selected
+    return (
+        <Details>
+            <Heading
+                swatch={<ThingSwatch thing={thing} />}
+                title={`${tileCount(cells.size)} selected`}
+                note={
+                    thing.layer === 'object'
+                        ? titleOf(thing.object)
+                        : zoneLook(thing.zone).name
+                }
+            />
+            <DeleteButton
+                label={cells.size === 1 ? 'Delete tile' : 'Delete tiles'}
+                onClick={onDeleteSelected}
+            />
+        </Details>
+    )
+}
+
+function WholeDetails({
+    doc,
+    editor,
+    selected,
+    onDeleteSelected,
+}: SelectionDetailsProps) {
+    const [{ thing }] = selected
+    const swatch = <ThingSwatch thing={thing} />
+
+    if (thing.layer === 'object') {
+        const { object } = thing
+        return (
+            <Details>
+                <Heading
+                    swatch={swatch}
+                    title="Placed object"
+                    note={titleOf(object)}
+                />
+                <HeightField
+                    heights={[object.height]}
+                    onEdit={editor.editSelectedHeights}
+                />
+                <ColorField
+                    colors={[object.color]}
+                    onChange={(color, run) =>
+                        editor.editSelected({ color }, run)
+                    }
+                />
+                <NameField
+                    name={titleOf(object)}
+                    autoName={autoName(object)}
+                    onChange={(name) => editor.editSelected({ name })}
+                />
+                <DeleteButton
+                    label="Delete object"
+                    onClick={onDeleteSelected}
+                />
+            </Details>
+        )
+    }
+
+    const { zone } = thing
+    const custom = parseCustomZoneKey(zone)
+    return (
+        <Details>
+            <Heading swatch={swatch} title={zoneLook(zone).name} />
+            {custom && (
+                <>
+                    <ColorField
+                        colors={[custom.color]}
+                        onChange={(color, run) =>
+                            editor.editSelected({ color }, run)
+                        }
+                    />
+                    <NameField
+                        name={custom.name}
+                        onChange={(name) => editor.editSelected({ name })}
+                    />
+                    <AddToZonesButton
+                        isThere={doc.customZoneTypes.some(
+                            (type) => customZoneKey(type) === zone,
+                        )}
+                        onClick={() => editor.addToZones(zone)}
+                    />
+                </>
+            )}
+            <DeleteButton label="Delete zone" onClick={onDeleteSelected} />
+        </Details>
+    )
+}
+
+function AddToZonesButton({
+    isThere,
+    onClick,
+}: {
+    isThere: boolean
+    onClick: () => void
+}) {
+    return (
+        <Hint label={isThere ? LOCK_REASONS.alreadyInZones : null}>
+            <Button
+                type="button"
+                variant="outline"
+                aria-disabled={isThere}
+                onClick={() => {
+                    if (!isThere) onClick()
+                }}
+                className={cn('h-8', isThere && lockedButtonClass)}
+            >
+                <IconPlus data-icon="inline-start" />
+                Add to zones
+            </Button>
+        </Hint>
+    )
+}

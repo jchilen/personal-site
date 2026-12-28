@@ -25,7 +25,7 @@ import { describeTile, EXPORT_TILE_SIZE, mapSizeLabel } from './map-text'
 import { DeletePreview, PlacementPreview } from './placement-preview'
 import { Ruler, RulerLines } from './ruler'
 import type { Thing } from './selection'
-import { SelectionOutline } from './selection-outline'
+import { SelectionBox, SelectionOutline } from './selection-outline'
 import { SpotMenu } from './spot-menu'
 import { useMapCursor } from './use-map-cursor'
 import type { MapEditor } from './use-map-editor'
@@ -238,10 +238,18 @@ export function MapView({
                             {editor.guide && (
                                 <GuideLines grid={grid} point={editor.guide} />
                             )}
-                            {selected && (
+                            {selected.map(({ thing, cells }) => (
                                 <SelectionOutline
+                                    key={selectionKey(thing, cells)}
                                     grid={grid}
-                                    cells={selected.cells}
+                                    cells={cells}
+                                />
+                            ))}
+                            {editor.boxStart && (
+                                <SelectionBox
+                                    grid={grid}
+                                    from={editor.boxStart}
+                                    pointer={pointer}
                                 />
                             )}
                             {placing && (
@@ -301,6 +309,12 @@ export function MapView({
             </p>
         </div>
     )
+}
+
+/** Zones can overlap an object or each other, so the tiles alone don't tell them apart */
+function selectionKey(thing: Thing, cells: ReadonlySet<CellId>): string {
+    const [first] = cells
+    return `${thing.layer === 'zone' ? thing.zone : 'object'} ${first}`
 }
 
 function visibleSize(map: HTMLElement, coveredBottom: number): Size {

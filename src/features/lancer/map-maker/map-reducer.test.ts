@@ -13,14 +13,22 @@ import {
     hasContent,
     isDefaultLegend,
     type GridSize,
+    type Height,
     type LegendType,
     type MapDoc,
+    type NumberedHeight,
     type TileFill,
 } from './map-state'
+import { titleOf } from './map-text'
 import { customZoneKey } from './zones'
 
-const RED: TileFill = { color: '#ff0000', height: 2, name: 'Wall' }
-const BLUE: TileFill = { color: '#0000ff', height: 1 }
+const RED: TileFill = {
+    color: '#ff0000',
+    height: 2,
+    lastNumber: 2,
+    name: 'Wall',
+}
+const BLUE: TileFill = { color: '#0000ff', height: 1, lastNumber: 1 }
 const FIRE = { name: 'Fire', color: '#ff8800' }
 const FIRE_KEY = customZoneKey(FIRE)
 
@@ -28,6 +36,7 @@ const TOWER: LegendType = {
     id: 'tower',
     color: '#b4acfa',
     height: 3,
+    lastNumber: 3,
     footprint: 3,
     flipped: false,
 }
@@ -235,13 +244,74 @@ describe('editing placed pieces', () => {
             paint(BLUE, '2,0'),
         )
         expect(objectSizes(state)).toEqual([2, 1])
-        const { color, height } = RED
-        const edited = after(state, {
-            type: 'editTiles',
-            cells: ['2,0'],
-            changes: { color, height },
-        })
+        const { color } = RED
+        const edited = after(
+            state,
+            { type: 'editTiles', cells: ['2,0'], changes: { color } },
+            {
+                type: 'editHeights',
+                edits: [{ cells: ['2,0'], height: 2, lastNumber: 2 }],
+            },
+        )
         expect(objectSizes(edited)).toEqual([3])
+    })
+
+    test('several objects can each get their own height', () => {
+        const state = after(
+            start(),
+            paint(RED, '0,0', '1,0'),
+            paint(BLUE, '3,0'),
+            {
+                type: 'editHeights',
+                edits: [
+                    {
+                        cells: ['0,0', '1,0'],
+                        height: 'infinite',
+                        lastNumber: 4,
+                    },
+                    {
+                        cells: ['3,0', '3,3'],
+                        height: 'half',
+                        lastNumber: 'half',
+                    },
+                ],
+            },
+        )
+        const heights = [...docOf(state).tiles].map(
+            ([id, { height, lastNumber }]) => [id, height, lastNumber],
+        )
+        expect(heights).toEqual([
+            ['0,0', 'infinite', 4],
+            ['1,0', 'infinite', 4],
+            ['3,0', 'half', 'half'],
+        ])
+    })
+
+    test('a stamped piece goes by its size only while its height matches, both ways', () => {
+        const height = (value: NumberedHeight): MapAction => ({
+            type: 'editHeights',
+            edits: [{ cells: ['0,0'], height: value, lastNumber: value }],
+        })
+        const title = (state: MapState): string => {
+            const { grid, tiles } = docOf(state)
+            const [object] = mapObjects({ grid, tiles })
+            return titleOf(object)
+        }
+        // Stamped at height 1 with the 3-hex triangle
+        const stamped = after(start(), paint({ ...BLUE, footprint: 2 }, '0,0'))
+        expect(title(stamped)).toBe('Height 1')
+        const raised = after(stamped, height(2))
+        expect(title(raised)).toBe('Size 2')
+        expect(title(after(raised, height(1)))).toBe('Height 1')
+        // Drawn pieces have no footprint, and a typed name stays
+        const drawn = after(start(), paint(BLUE, '0,0'), height(2))
+        expect(title(drawn)).toBe('Height 2')
+        const named = after(
+            start(),
+            paint({ ...BLUE, footprint: 2, name: 'Tower' }, '0,0'),
+            height(2),
+        )
+        expect(title(named)).toBe('Tower')
     })
 
     test('an empty name removes it, and empty tiles stay empty', () => {
@@ -253,7 +323,7 @@ describe('editing placed pieces', () => {
             }),
         )
         expect(tiles).toEqual(
-            new Map([['0,0', { color: '#ff0000', height: 2 }]]),
+            new Map([['0,0', { color: '#ff0000', height: 2, lastNumber: 2 }]]),
         )
     })
 
@@ -308,15 +378,14 @@ describe('editing placed pieces', () => {
             zone: FIRE_KEY,
             cells: ['0,0'],
             changes: { color: value },
+            group: 'picker',
         })
         const state = after(
             start(),
             zone(FIRE_KEY, '0,0'),
             { type: 'paintZone', zone: other, cells: ['0,0', '1,0'] },
-            { type: 'beginStep', kind: 'edit' },
             color('#00ff00'),
             color('#0000ff'),
-            { type: 'endStep' },
         )
         expect(docOf(state).zones).toEqual(
             new Map([
@@ -356,7 +425,18 @@ describe('undo and redo', () => {
         ['erasing objects', { type: 'eraseTiles', cells: ['1,1'] }],
         [
             'editing an object',
-            { type: 'editTiles', cells: ['1,1'], changes: { height: 5 } },
+            {
+                type: 'editTiles',
+                cells: ['1,1'],
+                changes: { color: '#123456' },
+            },
+        ],
+        [
+            'changing a height',
+            {
+                type: 'editHeights',
+                edits: [{ cells: ['1,1'], height: 5, lastNumber: 5 }],
+            },
         ],
         ['deleting tiles', { type: 'deleteTiles', cells: ['1,1', '2,1'] }],
         ['stamping a zone', zone('EZ', '0,0', '1,1')],
@@ -432,6 +512,48 @@ describe('undo and redo', () => {
         expect(after(base, { type: 'resize', change: none })).toBe(base)
     })
 
+    describe('edits in a row', () => {
+        const height = (value: NumberedHeight, group?: string): MapAction => ({
+            type: 'editHeights',
+            edits: [{ cells: ['0,0'], height: value, lastNumber: value }],
+            group,
+        })
+        const painted = after(start(), paint(BLUE, '0,0'))
+        const heightOf = (state: MapState): Height | undefined =>
+            docOf(state).tiles.get('0,0')?.height
+
+        test('are one step while the group is the same', () => {
+            const edited = after(painted, height(2, 'a'), height(3, 'a'))
+            expect(edited.history.past).toHaveLength(2)
+            const undone = after(edited, { type: 'undo' })
+            expect(heightOf(undone)).toBe(1)
+            expect(heightOf(after(undone, { type: 'redo' }))).toBe(3)
+        })
+
+        test('are separate steps in another group, or without one', () => {
+            const other = after(painted, height(2, 'a'), height(3, 'b'))
+            expect(heightOf(after(other, { type: 'undo' }))).toBe(2)
+            const none = after(painted, height(2), height(3))
+            expect(heightOf(after(none, { type: 'undo' }))).toBe(2)
+        })
+
+        test('start a new step after something else happens', () => {
+            const state = after(
+                painted,
+                height(2, 'a'),
+                paint(BLUE, '5,5'),
+                height(3, 'a'),
+            )
+            expect(heightOf(after(state, { type: 'undo' }))).toBe(2)
+        })
+
+        test('leave no step if they end up where they began', () => {
+            const state = after(painted, height(2, 'a'), height(1, 'a'))
+            expect(content(state)).toEqual(content(painted))
+            expect(state.history.past).toHaveLength(1)
+        })
+    })
+
     test('nothing to undo or redo changes nothing', () => {
         const state = start()
         expect(after(state, { type: 'undo' })).toBe(state)
@@ -440,7 +562,7 @@ describe('undo and redo', () => {
 
     test('only the latest steps are kept', () => {
         const paints = Array.from({ length: MAX_UNDO_STEPS + 5 }, (_, i) =>
-            paint({ color: '#ff0000', height: i % 2 ? 1 : 2 }, '0,0'),
+            paint(i % 2 ? BLUE : RED, '0,0'),
         )
         const full = after(start(), ...paints)
         const undone = after(
@@ -517,7 +639,11 @@ describe('legend and zone types', () => {
             start(),
             paint(RED, '0,0'),
             { type: 'addLegendType', legendType: TOWER },
-            { type: 'editLegendType', id: 'tower', changes: { height: 4 } },
+            {
+                type: 'editLegendType',
+                id: 'tower',
+                changes: { height: 4, lastNumber: 4 },
+            },
             {
                 type: 'addCustomZoneType',
                 zoneType: { id: 'f', ...FIRE, stampSize: 1 },
@@ -526,7 +652,11 @@ describe('legend and zone types', () => {
         expect(state.history.past).toHaveLength(1)
         const undone = docOf(after(state, { type: 'undo' }))
         expect(undone.tiles.size).toBe(0)
-        expect(undone.legend.at(-1)).toEqual({ ...TOWER, height: 4 })
+        expect(undone.legend.at(-1)).toEqual({
+            ...TOWER,
+            height: 4,
+            lastNumber: 4,
+        })
         expect(undone.customZoneTypes).toHaveLength(1)
     })
 

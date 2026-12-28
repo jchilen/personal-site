@@ -4,16 +4,18 @@ import { isOneOf, oneOf } from '@/lib/one-of'
 import {
     DEFAULT_LEGEND,
     GRID_KINDS,
-    HEIGHTS,
     gridFor,
+    isHeight,
     isMapLength,
     type CustomZoneType,
     type GridSize,
     type LegendType,
     type MapDoc,
     type MapTemplates,
+    type NumberedHeight,
     type TileFill,
 } from './map-state'
+import { autoName, heightTitle } from './map-text'
 import { isHexColor } from './palette'
 import {
     BUILT_IN_ZONE_IDS,
@@ -24,11 +26,12 @@ import {
 } from './zones'
 
 /**
- * The saved format's version. Autosave and downloaded map files use the same format. When it
- * changes, add a step here that turns the old version into the next one, like chance-to-hit's
- * saved-settings.ts.
+ * The saved format's version. Autosave and downloaded map files use the same format. Each older
+ * version has a migration below that turns it into the next one:
+ * - 1: a stamped piece had its size as its name
+ * - 2: every height has the number it goes back to from ∞, and stamped pieces have a footprint
  */
-export const SAVE_VERSION = 1
+export const SAVE_VERSION = 2
 
 export type SavedMap = MapTemplates & {
     version: number
@@ -60,6 +63,37 @@ function list(value: unknown): unknown[] {
     return Array.isArray(value) ? value : []
 }
 
+/** Version 1 to 2, for one tile or legend type */
+function fillFromVersion1(fill: unknown): unknown {
+    if (!isFields(fill)) return fill
+    const { name, ...rest } = fill
+    const size = FOOTPRINT_SIZES.find(
+        (footprint) =>
+            isHeight(fill.height) &&
+            name === autoName({ height: fill.height, footprint }) &&
+            name !== heightTitle(fill.height),
+    )
+    // A legend type has its own footprint, and its automatic name was never saved
+    return size && !('footprint' in fill)
+        ? { ...rest, lastNumber: 1, footprint: size }
+        : { ...fill, lastNumber: 1 }
+}
+
+function fromVersion1(save: Fields): Fields {
+    return {
+        ...save,
+        version: 2,
+        tiles: list(save.tiles).map((entry) => {
+            const [id, fill] = list(entry)
+            return [id, fillFromVersion1(fill)]
+        }),
+        // A missing legend stays missing, since it gets the default one
+        ...(Array.isArray(save.legend) && {
+            legend: save.legend.map(fillFromVersion1),
+        }),
+    }
+}
+
 function restoreGrid(value: unknown): GridSize | null {
     if (!isFields(value)) return null
     const { kind, cols, rows } = value
@@ -68,14 +102,21 @@ function restoreGrid(value: unknown): GridSize | null {
     return { kind, cols, rows }
 }
 
+function restoreLastNumber(value: unknown): NumberedHeight {
+    return isHeight(value) && value !== 'infinite' ? value : 1
+}
+
 function restoreFill(value: unknown): TileFill | null {
     if (!isFields(value)) return null
-    const { color, height, name } = value
-    if (!isHexColor(color) || !isOneOf(height, HEIGHTS)) return null
+    const { color, height, lastNumber, name, footprint } = value
+    if (!isHexColor(color) || !isHeight(height)) return null
     return {
         color: color.toLowerCase(),
         height,
+        lastNumber:
+            height === 'infinite' ? restoreLastNumber(lastNumber) : height,
         ...(typeof name === 'string' && name !== '' && { name }),
+        ...(isOneOf(footprint, FOOTPRINT_SIZES) && { footprint }),
     }
 }
 
@@ -143,8 +184,9 @@ function restoreZoneStampSizes(value: unknown): MapDoc['zoneStampSizes'] {
  * usable version or grid. Past that, each broken tile, zone, or type is skipped on its own, and
  * the rest still loads.
  */
-export function restoreMap(saved: unknown): MapDoc | null {
-    if (!isFields(saved)) return null
+export function restoreMap(value: unknown): MapDoc | null {
+    if (!isFields(value)) return null
+    const saved = value.version === 1 ? fromVersion1(value) : value
     // A newer version could mean anything, so don't guess
     if (saved.version !== SAVE_VERSION) return null
     const grid = restoreGrid(saved.grid)

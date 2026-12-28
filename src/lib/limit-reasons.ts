@@ -2,7 +2,7 @@
 // once here, so every stepper on the site words its limits the same way
 
 /** "Can't go lower than zero", or "Can't go lower than -5" for limits other than 0 */
-export function lowerLimitReason(min: number): string {
+export function lowerLimitReason(min: number | string): string {
     return `Can't go lower than ${min === 0 ? 'zero' : min}`
 }
 

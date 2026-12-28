@@ -15,7 +15,7 @@ import type { TileFill } from './map-state'
 import { customZoneKey, zoneLook, type ZoneKey } from './zones'
 
 const grid = { kind: 'square', cols: 8, rows: 8 } as const
-const WALL: TileFill = { color: '#ff0000', height: 2 }
+const WALL: TileFill = { color: '#ff0000', height: 2, lastNumber: 2 }
 
 function objectsFrom(...tiles: [CellId, TileFill][]): MapObject[] {
     return mapObjects({ grid, tiles: new Map(tiles) })
@@ -34,6 +34,16 @@ describe('objects', () => {
             ['2,0'],
             ['0,1'],
         ])
+    })
+
+    test('go by the footprint most of their stamped tiles have', () => {
+        const [stamped] = objectsFrom(
+            ['0,0', WALL],
+            ['1,0', { ...WALL, footprint: 2 }],
+        )
+        expect(stamped.footprint).toBe(2)
+        const [drawn] = objectsFrom(['0,0', WALL])
+        expect(drawn).not.toHaveProperty('footprint')
     })
 
     test('stay separate when they only touch at a corner', () => {
@@ -216,7 +226,7 @@ describe('where numbers and labels go', () => {
 })
 
 describe('things that didn’t change', () => {
-    const CRATE: TileFill = { color: '#0000ff', height: 1 }
+    const CRATE: TileFill = { color: '#0000ff', height: 1, lastNumber: 1 }
     const before = () =>
         objectsFrom(['0,0', WALL], ['5,5', CRATE], ['6,5', CRATE])
 
@@ -239,6 +249,7 @@ describe('things that didn’t change', () => {
         ['color', { ...WALL, color: '#00ff00' }],
         ['height', { ...WALL, height: 3 }],
         ['name', { ...WALL, name: 'Wall' }],
+        ['footprint', { ...WALL, footprint: 1 }],
     ] satisfies [string, TileFill][])(
         'a new %s counts as a change',
         (_, fill) => {

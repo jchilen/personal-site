@@ -2,8 +2,14 @@ import { cellId } from '@/lib/grid/cells'
 import type { Cell, FootprintSize, Size } from '@/lib/grid/types'
 import type { MapObject, ZoneArea } from './derive'
 import type { StepKind } from './history'
-import { gridFor, type GridKind, type GridSize, type Height } from './map-state'
-import type { Thing } from './selection'
+import {
+    gridFor,
+    type GridKind,
+    type GridSize,
+    type Height,
+    type TileFill,
+} from './map-state'
+import type { Selected, Thing } from './selection'
 import { footprintShape } from './tools'
 import { zoneLook, type ZoneKey } from './zones'
 
@@ -33,12 +39,49 @@ export function heightLabel(height: Height): string {
     return String(height)
 }
 
-/** "Hab block", or "Height 2" for something without a name */
-export function objectTitle({
-    name,
+/** "2", or "2–3" for several things of different heights */
+export function heightRangeLabel(heights: readonly Height[]): string {
+    const inOrder = heights.toSorted((a, b) => tallness(a) - tallness(b))
+    const lowest = heightLabel(inOrder[0])
+    const highest = heightLabel(inOrder[inOrder.length - 1])
+    return lowest === highest ? lowest : `${lowest}–${highest}`
+}
+
+function tallness(height: Height): number {
+    if (height === 'half') return 0.5
+    return height === 'infinite' ? Infinity : height
+}
+
+/** "Height 2" */
+export function heightTitle(height: Height): string {
+    return `Height ${heightLabel(height)}`
+}
+
+type Named = Pick<TileFill, 'name' | 'height' | 'footprint'>
+
+/**
+ * What a type or piece is called until it's given a name: "Size 2" if its footprint matches, or
+ * "Height 2". In Lancer, a size comes with a footprint and a height doesn't
+ */
+export function autoName({
     height,
-}: Pick<MapObject, 'name' | 'height'>): string {
-    return name ?? `Height ${heightLabel(height)}`
+    footprint,
+}: Pick<TileFill, 'height' | 'footprint'>): string {
+    // Sizes ½ and 1 both take one tile
+    const size = height === 'half' ? 1 : height
+    return size === footprint
+        ? `Size ${heightLabel(height)}`
+        : heightTitle(height)
+}
+
+/** "Hab block" or "Size 2", for a type or for a piece on the map */
+export function titleOf(named: Named): string {
+    return named.name ?? autoName(named)
+}
+
+/** The same partway through a sentence: "Hab block" or "size 2" */
+export function titleInText(named: Named): string {
+    return named.name ?? autoName(named).toLowerCase()
 }
 
 /** "EZ, Extraction Zone", or just the name when there's no abbreviation */
@@ -49,21 +92,13 @@ export function zoneTitle(zone: ZoneKey): string {
 
 export function thingTitle(thing: Thing): string {
     return thing.layer === 'object'
-        ? objectTitle(thing.object)
+        ? titleOf(thing.object)
         : zoneTitle(thing.zone)
-}
-
-/** An object as it's written partway through a sentence: "Hab block" or "height 2" */
-export function objectInText({
-    name,
-    height,
-}: Pick<MapObject, 'name' | 'height'>): string {
-    return name ?? `height ${heightLabel(height)}`
 }
 
 export function thingInText(thing: Thing): string {
     return thing.layer === 'object'
-        ? objectInText(thing.object)
+        ? titleInText(thing.object)
         : zoneLook(thing.zone).label
 }
 
@@ -86,6 +121,35 @@ export function tileCount(count: number): string {
     return `${count} ${count === 1 ? 'tile' : 'tiles'}`
 }
 
+function counted(count: number, one: string): string {
+    return `${count} ${count === 1 ? one : `${one}s`}`
+}
+
+/** "3 objects", or "2 objects and 1 zone" */
+function countThings(selected: readonly Selected[]): string {
+    const zones = selected.filter(({ thing }) => thing.layer === 'zone').length
+    const objects = selected.length - zones
+    return [
+        ...(objects > 0 ? [counted(objects, 'object')] : []),
+        ...(zones > 0 ? [counted(zones, 'zone')] : []),
+    ].join(' and ')
+}
+
+/** What a selection of several things is called: "3 objects", or "5 tiles" if only parts of some are */
+export function severalInText(selected: readonly Selected[]): string {
+    return selected.every(({ isWhole }) => isWhole)
+        ? countThings(selected)
+        : tileCount(selected.reduce((sum, { cells }) => sum + cells.size, 0))
+}
+
+/** A selection partway through a sentence: "Hab block", "2 tiles of EZ", or "3 objects" */
+export function selectionInText(selected: readonly Selected[]): string {
+    const [first] = selected
+    if (selected.length !== 1) return severalInText(selected)
+    const part = first.isWhole ? '' : `${tileCount(first.cells.size)} of `
+    return `${part}${thingInText(first.thing)}`
+}
+
 /** "Undid stamp" */
 export function historyMessage(
     verb: 'Undid' | 'Redid',
@@ -103,8 +167,9 @@ export function describeTile(
     const id = cellId(cell)
     const object = objects.find(({ cells }) => cells.has(id))
     const contents = [
-        ...(object?.name ? [object.name] : []),
-        ...(object ? [`height ${heightLabel(object.height)}`] : []),
+        ...(object ? [titleInText(object)] : []),
+        // Without a name, that already says it
+        ...(object?.name ? [heightTitle(object.height).toLowerCase()] : []),
         ...areas
             .filter(({ cells }) => cells.has(id))
             .map(({ zone }) => zoneLook(zone).label),

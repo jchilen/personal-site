@@ -87,6 +87,31 @@ export function wheelAction(
     return { type: 'pan', dx: 0, dy: -deltaY }
 }
 
+/** Macs use Cmd where other systems use Ctrl, and Ctrl + click there is a right-click */
+export function isMac(): boolean {
+    return /^Mac/.test(navigator.platform)
+}
+
+type ClickInput = Pick<
+    MouseEvent,
+    'button' | 'ctrlKey' | 'metaKey' | 'shiftKey'
+>
+
+export function isRightClick(
+    { button, ctrlKey }: ClickInput,
+    onMac: boolean,
+): boolean {
+    return button === 2 || (onMac && button === 0 && ctrlKey)
+}
+
+/** True if a click or drag adds to the selection instead of replacing it */
+export function addsToSelection(
+    { ctrlKey, metaKey, shiftKey }: ClickInput,
+    onMac: boolean,
+): boolean {
+    return shiftKey || (onMac ? metaKey : ctrlKey)
+}
+
 type KeyInput = Pick<
     KeyboardEvent,
     'key' | 'ctrlKey' | 'metaKey' | 'altKey'

@@ -23,7 +23,7 @@ type MapCursorOptions = {
     } | null
     /** The arrow keys stopped here, so say what it is */
     onSettle: (cell: Cell, guideSpot: LatticePoint | null) => void
-    onAct: (point: LatticePoint, options: { addTiles: boolean }) => void
+    onAct: (point: LatticePoint, options: { adds: boolean }) => void
     onDelete: () => void
     onMenu: (cell: Cell) => void
 }
@@ -151,7 +151,7 @@ export function useMapCursor({
         if (event.repeat) return
         clearTimeout(settling.current)
         if (action.type === 'menu') return onMenu(from)
-        onAct(guide?.spot ?? grid.center(from), { addTiles: event.shiftKey })
+        onAct(guide?.spot ?? grid.center(from), { adds: event.shiftKey })
     }
 
     return {

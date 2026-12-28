@@ -13,7 +13,7 @@ import {
     IconPlus,
 } from '@tabler/icons-react'
 import { cn } from 'cn'
-import { lockedButtonClass } from '@/components/field-styles'
+import { lockedButtonClass, lockedClass } from '@/components/field-styles'
 import { Hint } from '@/components/hint'
 import { reducedMotionClass } from '@/components/motion-styles'
 import { Button } from '@/components/ui/button'
@@ -49,6 +49,8 @@ type PadButton = {
     /** Its place in the pad's 5 × 5 cross */
     place: string
     side: MapSide
+    /** At the end of the cross, so it's shaped like an arrow */
+    pointsOut?: boolean
     onClick: (viewport: Viewport) => void
 }
 
@@ -59,6 +61,7 @@ const PAD_BUTTONS: PadButton[] = [
         icon: IconChevronsUp,
         place: 'col-start-3 row-start-1',
         side: 'top',
+        pointsOut: true,
         onClick: (viewport) => viewport.goToSide('top'),
     },
     {
@@ -73,6 +76,7 @@ const PAD_BUTTONS: PadButton[] = [
         icon: IconChevronsLeft,
         place: 'col-start-1 row-start-3',
         side: 'left',
+        pointsOut: true,
         onClick: (viewport) => viewport.goToSide('left'),
     },
     {
@@ -94,6 +98,7 @@ const PAD_BUTTONS: PadButton[] = [
         icon: IconChevronsRight,
         place: 'col-start-5 row-start-3',
         side: 'right',
+        pointsOut: true,
         onClick: (viewport) => viewport.goToSide('right'),
     },
     {
@@ -108,12 +113,119 @@ const PAD_BUTTONS: PadButton[] = [
         icon: IconChevronsDown,
         place: 'col-start-3 row-start-5',
         side: 'bottom',
+        pointsOut: true,
         onClick: (viewport) => viewport.goToSide('bottom'),
     },
 ]
 
+type Points = readonly (readonly [number, number])[]
+
+// In percent of the button, so one outline fits every size
+const SQUARE: Points = [
+    [0, 0],
+    [100, 0],
+    [100, 100],
+    [0, 100],
+]
+const ARROWS: Record<MapSide, Points> = {
+    top: [
+        [50, 0],
+        [100, 38],
+        [100, 100],
+        [0, 100],
+        [0, 38],
+    ],
+    right: [
+        [100, 50],
+        [62, 100],
+        [0, 100],
+        [0, 0],
+        [62, 0],
+    ],
+    bottom: [
+        [50, 100],
+        [0, 62],
+        [0, 0],
+        [100, 0],
+        [100, 62],
+    ],
+    left: [
+        [0, 50],
+        [38, 0],
+        [100, 0],
+        [100, 100],
+        [38, 100],
+    ],
+}
+
+type PadShapeProps = {
+    label: string
+    icon: ComponentType<{ className?: string }>
+    points: Points
+    lockedReason?: string
+    phoneLayout: boolean
+    onClick: () => void
+}
+
+/** A button in any shape. A border and focus ring can only be rectangles, so its outline is drawn */
+function PadShape({
+    label,
+    icon: Icon,
+    points,
+    lockedReason,
+    phoneLayout,
+    onClick,
+}: PadShapeProps) {
+    const isLocked = lockedReason !== undefined
+    const corners = points.map(([x, y]) => `${x}% ${y}%`).join(', ')
+    return (
+        <Hint label={lockedReason ?? label}>
+            <button
+                type="button"
+                aria-label={label}
+                aria-disabled={isLocked}
+                onClick={() => {
+                    if (!isLocked) onClick()
+                }}
+                style={{ clipPath: `polygon(${corners})` }}
+                className={cn(
+                    'group/pad relative flex size-6.5 items-center justify-center outline-none',
+                    phoneLayout && 'size-9',
+                    isLocked
+                        ? lockedClass
+                        : 'hover:text-primary focus-visible:text-primary',
+                )}
+            >
+                <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    className="absolute inset-0 size-full"
+                >
+                    {/* The button's shape cuts off the outer half of the line */}
+                    <polygon
+                        points={points.map((point) => point.join()).join(' ')}
+                        fill="none"
+                        strokeWidth={2.5}
+                        vectorEffect="non-scaling-stroke"
+                        className={cn(
+                            'stroke-border transition-colors group-focus-visible/pad:stroke-ring group-focus-visible/pad:stroke-[5]',
+                            !isLocked && 'group-hover/pad:stroke-primary',
+                        )}
+                    />
+                </svg>
+                <Icon className={phoneLayout ? 'size-4' : 'size-3.5'} />
+            </button>
+        </Hint>
+    )
+}
+
 /** Moves around the map without dragging. Buttons lock once there's no more map that way */
-export function PanPad({ viewport, hasMap }: ViewControlsProps) {
+export function PanPad({
+    viewport,
+    hasMap,
+    phoneLayout = false,
+}: ViewControlsProps & { phoneLayout?: boolean }) {
     const { view, map, visible } = useViewport(viewport, (state) => state)
     const inView = sidesInView(view, map, visible)
 
@@ -126,24 +238,31 @@ export function PanPad({ viewport, hasMap }: ViewControlsProps) {
         <div
             role="group"
             aria-label="Move the map"
-            className="grid w-fit grid-cols-5 grid-rows-5"
+            className={cn(
+                'grid w-fit grid-cols-5 grid-rows-5',
+                phoneLayout ? 'gap-1' : 'gap-0.5 short-desktop:gap-px',
+            )}
         >
-            {PAD_BUTTONS.map(({ label, icon, place, side, onClick }) => (
-                <div key={label} className={place}>
-                    <IconButton
-                        label={label}
-                        icon={icon}
-                        variant="ghost"
-                        lockedReason={lockedReason(side)}
-                        onClick={() => onClick(viewport)}
-                    />
-                </div>
-            ))}
+            {PAD_BUTTONS.map(
+                ({ label, icon, place, side, pointsOut, onClick }) => (
+                    <div key={label} className={place}>
+                        <PadShape
+                            label={label}
+                            icon={icon}
+                            points={pointsOut ? ARROWS[side] : SQUARE}
+                            phoneLayout={phoneLayout}
+                            lockedReason={lockedReason(side)}
+                            onClick={() => onClick(viewport)}
+                        />
+                    </div>
+                ),
+            )}
             <div className="col-start-3 row-start-3">
-                <IconButton
+                <PadShape
                     label="Fit the whole map"
                     icon={IconFocusCentered}
-                    variant="ghost"
+                    points={SQUARE}
+                    phoneLayout={phoneLayout}
                     lockedReason={hasMap ? undefined : LOCK_REASONS.noMap}
                     onClick={() => viewport.fit()}
                 />
@@ -156,7 +275,8 @@ function ZoomStepButton({
     direction,
     viewport,
     hasMap,
-}: ViewControlsProps & { direction: 'in' | 'out' }) {
+    className,
+}: ViewControlsProps & { direction: 'in' | 'out'; className?: string }) {
     const zoomIn = direction === 'in'
     const atLimit = useViewport(viewport, ({ view, map, visible }) =>
         zoomIn
@@ -175,6 +295,7 @@ function ZoomStepButton({
             label={zoomIn ? 'Zoom in' : 'Zoom out'}
             icon={zoomIn ? IconPlus : IconMinus}
             lockedReason={hasMap ? reachedReason : LOCK_REASONS.noMap}
+            className={className}
             onClick={() => viewport.step(direction)}
         />
     )
@@ -189,6 +310,7 @@ export function ZoomControls({ viewport, hasMap }: ViewControlsProps) {
                 direction="out"
                 viewport={viewport}
                 hasMap={hasMap}
+                className="size-7.5"
             />
             {hasMap ? (
                 <ActionMenu
@@ -200,17 +322,18 @@ export function ZoomControls({ viewport, hasMap }: ViewControlsProps) {
                         })),
                     ]}
                 >
-                    <ZoomReadout zoom={zoom} />
+                    <ZoomReadout zoom={zoom} className="h-7.5" />
                 </ActionMenu>
             ) : (
                 <Hint label={LOCK_REASONS.noMap}>
-                    <ZoomReadout zoom="100%" locked />
+                    <ZoomReadout zoom="100%" locked className="h-7.5" />
                 </Hint>
             )}
             <ZoomStepButton
                 direction="in"
                 viewport={viewport}
                 hasMap={hasMap}
+                className="size-7.5"
             />
         </div>
     )
@@ -291,7 +414,7 @@ export function ZoomPopover({ viewport, hasMap }: ViewControlsProps) {
                         </Button>
                     ))}
                 </div>
-                <PanPad viewport={viewport} hasMap />
+                <PanPad viewport={viewport} hasMap phoneLayout />
                 <div className="flex gap-1">
                     <ZoomStepButton
                         direction="out"
