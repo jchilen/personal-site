@@ -191,7 +191,11 @@ function editZone(
     )
 }
 
-function resize(map: MapContent, change: ResizeChange): MapContent {
+/** The map after a resize, or the same map if the change isn't allowed */
+export function resizeContent(
+    map: MapContent,
+    change: ResizeChange,
+): MapContent {
     const { kind, cols, rows } = map.grid
     const size: GridSize = {
         kind,
@@ -262,7 +266,7 @@ function changeContent(map: MapContent, action: ContentAction): MapContent {
         case 'editZone':
             return editZone(map, action.zone, action.cells, action.changes)
         case 'resize':
-            return resize(map, action.change)
+            return resizeContent(map, action.change)
     }
 }
 

@@ -33,6 +33,7 @@ export type MapToolbarProps = HistoryControls & {
     size: GridSize | null
     editor: MapEditor
     onNewMap: () => void
+    onResize: () => void
     onLoad: () => void
     onSave: () => void
     onOpenSettings: () => void
@@ -47,6 +48,7 @@ type MapActions = Record<
 function mapActions({
     size,
     onNewMap,
+    onResize,
     onLoad,
     onSave,
     onOpenSettings,
@@ -57,8 +59,8 @@ function mapActions({
         resize: {
             label: 'Resize',
             icon: IconDimensions,
-            lockedReason: noMap ?? LOCK_REASONS.notReady,
-            onSelect: () => {},
+            lockedReason: noMap,
+            onSelect: onResize,
         },
         load: { label: 'Load', icon: IconUpload, onSelect: onLoad },
         save: {

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type Dispatch } from 'react'
 import { cellsInBox } from '@/lib/grid/box'
-import type { CellId, Grid, LatticePoint } from '@/lib/grid/types'
+import type { CellId, Grid, LatticePoint, ResizeChange } from '@/lib/grid/types'
 import {
     keepAreas,
     keepObjects,
@@ -11,18 +11,13 @@ import {
 } from './derive'
 import { guideLabel } from './guide'
 import { editHeight, type HeightEdit } from './legend'
-import type { MapAction, MapState } from './map-reducer'
-import {
-    gridFor,
-    type GridKind,
-    type GridSize,
-    type MapDoc,
-    type TileFill,
-} from './map-state'
+import { resizeContent, type MapAction, type MapState } from './map-reducer'
+import { gridFor, type GridKind, type MapDoc, type TileFill } from './map-state'
 import {
     footprintLabel,
     heightRangeLabel,
     historyMessage,
+    mapSizeLabel,
     selectionInText,
     tileCount,
     titleInText,
@@ -152,6 +147,8 @@ export type MapEditor = BrushControls & {
     release: () => void
     isMidStroke: () => boolean
 
+    resize: (change: ResizeChange) => void
+
     undo: () => void
     redo: () => void
     /** Drops the selection box, or stops placing a guide, or clears the selection. False if there was none */
@@ -205,10 +202,7 @@ export function useMapEditor(
 ): MapEditor {
     const [tool, setTool] = useState<Tool>('stamp')
     const [eraserSize, setEraserSize] = useState<EraserSize>(1)
-    const [placedGuide, setPlacedGuide] = useState<{
-        point: LatticePoint
-        size: GridSize
-    } | null>(null)
+    const [guide, setGuide] = useState<LatticePoint | null>(null)
     const [placing, setPlacing] = useState<MapEditor['placing']>(null)
     // The ID is new each time something else is selected, but not when what's selected is edited
     const [selection, setSelection] = useState<{
@@ -230,9 +224,6 @@ export function useMapEditor(
     const { brush } = brushControls
     const selected = doc ? findSelected(things, selection.parts, doc.tiles) : []
     const isAdding = hasAddToggle && selection.isAdding && selected.length > 0
-    // A resize changes the size, which leaves the guide behind
-    const guide =
-        placedGuide && placedGuide.size === doc?.grid ? placedGuide.point : null
 
     function announce(text: string): void {
         // Screen readers only speak up when the text changes, so a repeat gets an extra space
@@ -361,7 +352,7 @@ export function useMapEditor(
         const grid = gridFor(doc.grid)
         if (placing) {
             const spot = grid.snapPoint(point)
-            setPlacedGuide({ point: spot, size: doc.grid })
+            setGuide(spot)
             setPlacing(null)
             return announce(`Placed guide at ${guideLabel(grid, spot)}`)
         }
@@ -496,16 +487,35 @@ export function useMapEditor(
         setSelection((last) => ({ ...last, parts: toSelection(parts) }))
     }
 
+    /** A resize can move every tile, so nothing may still point at one */
+    function forgetPlaces(): void {
+        setGuide(null)
+        setPlacing(null)
+        setSelected([])
+    }
+
+    function resize(change: ResizeChange): void {
+        if (!doc) return
+        const { grid } = resizeContent(doc, change)
+        if (grid === doc.grid) return
+        dispatch({ type: 'resize', change })
+        forgetPlaces()
+        announce(`Resized to ${mapSizeLabel(grid)}`)
+    }
+
     function travel(direction: 'undo' | 'redo'): void {
         const records = direction === 'undo' ? history.past : history.future
         const record = records.at(-1)
         // The reducer does nothing in the middle of a stroke
         if (!record || step) return
         dispatch({ type: direction })
-        setSelection((last) => ({
-            ...last,
-            parts: followStep(last.parts, record, direction),
-        }))
+        if (record.kind === 'resize') forgetPlaces()
+        else {
+            setSelection((last) => ({
+                ...last,
+                parts: followStep(last.parts, record, direction),
+            }))
+        }
         announce(
             historyMessage(
                 direction === 'undo' ? 'Undid' : 'Redid',
@@ -550,7 +560,7 @@ export function useMapEditor(
         placing,
         toggleGuide: () => {
             if (guide) {
-                setPlacedGuide(null)
+                setGuide(null)
                 announce('Removed guide')
             } else setPlacing(placing ? null : { spot: null })
         },
@@ -607,6 +617,7 @@ export function useMapEditor(
         release,
         isMidStroke: () => stroke.current !== null,
 
+        resize,
         undo: () => travel('undo'),
         redo: () => travel('redo'),
         cancel: () => {
@@ -620,9 +631,7 @@ export function useMapEditor(
         },
         reset: () => {
             setTool('stamp')
-            setPlacing(null)
-            setPlacedGuide(null)
-            setSelected([])
+            forgetPlaces()
             setAnnouncement('')
         },
 

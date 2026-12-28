@@ -8,6 +8,7 @@ import type {
     LatticePoint,
     ResizeChange,
     ResizedGrid,
+    UnshiftedResize,
 } from './types'
 
 // Pointy-top hexes in horizontal rows, matching Foundry's "Hexagonal Rows - Even": row 0 starts
@@ -265,10 +266,34 @@ export function hexRowsEvenGrid(cols: number, rows: number): Grid {
         const dq = left + (halfStep - top) / 2
         return {
             grid,
+            offset: { x: 2 * left + halfStep, y: 3 * top },
             move: (cell) => {
                 const { q, r } = toAxial(cell)
                 const moved = fromAxial({ q: q + dq, r: r + top })
                 return grid.has(moved) ? moved : null
+            },
+        }
+    }
+
+    function unshifted({
+        top,
+        right,
+        bottom,
+        left,
+    }: ResizeChange): UnshiftedResize {
+        const width = 2 * (cols + left + right) + 1
+        return {
+            offset: { x: 2 * left, y: 3 * top },
+            keeps: (cell) => {
+                const row = cell.row + top
+                const x = centerOf(cell).x + 2 * left
+                // A half hex's center is right on the edge
+                return (
+                    row >= 0 &&
+                    row < rows + top + bottom &&
+                    x >= 0 &&
+                    x <= width
+                )
             },
         }
     }
@@ -294,6 +319,7 @@ export function hexRowsEvenGrid(cols: number, rows: number): Grid {
         squaredDistance,
         needsShift: isOdd,
         resize,
+        unshifted,
         toPixels: ({ x, y }, tileSize) => ({
             x: (x * tileSize) / 2,
             y: (y * tileSize) / 2 / SQRT3,

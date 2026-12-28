@@ -84,10 +84,12 @@ export function recordChanges(
         }
     }
 
-    const resized =
-        before.grid.cols !== after.grid.cols ||
-        before.grid.rows !== after.grid.rows
-    if (!resized && tiles.size === 0 && zones.size === 0) return null
+    // Even at the same size, since adding a row on top and removing one below moves everything
+    const resized = before.grid !== after.grid
+    const sameSize =
+        before.grid.cols === after.grid.cols &&
+        before.grid.rows === after.grid.rows
+    if (sameSize && tiles.size === 0 && zones.size === 0) return null
     return {
         kind,
         ...(resized && { grid: { before: before.grid, after: after.grid } }),

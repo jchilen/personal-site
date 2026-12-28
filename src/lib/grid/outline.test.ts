@@ -6,6 +6,7 @@ import {
     edgesPath,
     gridEdges,
     gridLinesPath,
+    insetTilesPath,
     outlineEdges,
     outlinePath,
 } from './outline'
@@ -118,6 +119,24 @@ describe('SVG paths', () => {
 
     test('is empty for no tiles', () => {
         expect(outlinePath(squareGrid(5, 5), new Set(), 100)).toBe('')
+    })
+})
+
+describe('tiles on their own', () => {
+    test('each shrinks toward its own middle', () => {
+        const grid = squareGrid(2, 1)
+        expect(
+            insetTilesPath(grid, new Set<CellId>(['0,0', '1,0']), 100, 0.8),
+        ).toBe('M90 10L90 90L10 90L10 10ZM190 10L190 90L110 90L110 10Z')
+    })
+
+    test('a half hex keeps a gap on its cut side too', () => {
+        const grid = hexRowsEvenGrid(2, 1)
+        const path = insetTilesPath(grid, new Set<CellId>(['2,0']), 100, 0.8)
+        const xs = [...path.matchAll(/[ML]([\d.]+)/g)].map(([, x]) => Number(x))
+        expect(xs).toHaveLength(4)
+        expect(Math.min(...xs)).toBeGreaterThan(200)
+        expect(Math.max(...xs)).toBeLessThan(250)
     })
 })
 

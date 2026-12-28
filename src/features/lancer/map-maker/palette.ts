@@ -78,5 +78,8 @@ export function numberColor(fill: string): '#000000' | '#ffffff' {
 }
 
 /** The map's own colors, the same in light and dark mode */
+/** Whatever is about to be erased, deleted, or cut off by a resize */
+export const REMOVAL_COLOR = '#ff4d4d'
+
 export const MAP_BACKGROUND = '#000000'
 export const GRID_LINE_COLOR = '#5b5f66'

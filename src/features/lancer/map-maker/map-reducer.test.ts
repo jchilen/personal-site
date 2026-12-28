@@ -820,6 +820,20 @@ describe('resizing', () => {
         expect(objectSizes(cut)).toEqual([2, 2])
     })
 
+    test('undo gives back the same size object, even if the size never changed', () => {
+        // The page clears the ruler and refits the map whenever this changes
+        const before = docOf(hexes)
+        const resized = after(hexes, {
+            type: 'resize',
+            change: { ...none, top: 2, bottom: -2 },
+        })
+        expect(docOf(resized).grid).toEqual(before.grid)
+        expect(docOf(resized).grid).not.toBe(before.grid)
+        const undone = after(resized, { type: 'undo' })
+        expect(docOf(undone).grid).toBe(before.grid)
+        expect(docOf(undone).tiles).toEqual(before.tiles)
+    })
+
     test('a zone with no tiles left is gone', () => {
         const state = after(start(), zone('EZ', '5,5'), {
             type: 'resize',

@@ -1,10 +1,4 @@
-import {
-    useId,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useSyncExternalStore,
-} from 'react'
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { outlinePath } from '@/lib/grid/outline'
 import type {
     CellId,
@@ -20,6 +14,8 @@ import type { MapPointer } from './map-pointer'
 import type { MapDoc } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { measureLabel } from './measure-label'
+import { REMOVAL_COLOR } from './palette'
+import { RemovalHatch } from './removal-hatch'
 import {
     footprintAt,
     footprintShape,
@@ -35,8 +31,6 @@ import { zoneDrawings } from './zone-outlines'
 
 const LANDING_COLOR = '#ffffff'
 const REPLACE_COLOR = '#ffb020'
-const ERASER_COLOR = '#ff4d4d'
-const HATCH_GAP = 14
 const GHOST_OPACITY = 0.4
 
 type PlacementPreviewProps = {
@@ -80,7 +74,7 @@ export function PlacementPreview({
                 keyboardSpot={keyboardSpot}
             >
                 {tool === 'erase' ? (
-                    <EraserHatch {...shape} />
+                    <RemovalHatch {...shape} />
                 ) : (
                     <BrushGhost
                         shape={shape}
@@ -190,35 +184,10 @@ export function DeletePreview({ grid, cells }: TilesProps) {
     return (
         <g data-testid="delete-preview">
             <g opacity={GHOST_OPACITY}>
-                <EraserHatch grid={grid} cells={cells} />
+                <RemovalHatch grid={grid} cells={cells} />
             </g>
-            <DashedOutline grid={grid} cells={cells} color={ERASER_COLOR} />
+            <DashedOutline grid={grid} cells={cells} color={REMOVAL_COLOR} />
         </g>
-    )
-}
-
-function EraserHatch({ grid, cells }: TilesProps) {
-    const hatch = useId()
-    return (
-        <>
-            <pattern
-                id={hatch}
-                width={HATCH_GAP}
-                height={HATCH_GAP}
-                patternUnits="userSpaceOnUse"
-                patternTransform="rotate(45)"
-            >
-                <rect
-                    width={HATCH_GAP / 2}
-                    height={HATCH_GAP}
-                    fill={ERASER_COLOR}
-                />
-            </pattern>
-            <path
-                d={outlinePath(grid, cells, EXPORT_TILE_SIZE)}
-                fill={`url(#${hatch})`}
-            />
-        </>
     )
 }
 
@@ -259,7 +228,7 @@ function LandingOutline({
             <DashedOutline
                 grid={grid}
                 cells={new Set(cells)}
-                color={brush ? placeColor : ERASER_COLOR}
+                color={brush ? placeColor : REMOVAL_COLOR}
             />
         </g>
     )

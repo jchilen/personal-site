@@ -42,7 +42,10 @@ export function brush(page: Page, name: string): Locator {
         .getByRole('radio', { name })
 }
 
-export async function expectSays(page: Page, text: string): Promise<void> {
+export async function expectSays(
+    page: Page,
+    text: string | RegExp,
+): Promise<void> {
     await expect(page.getByRole('status')).toHaveText(text)
 }
 

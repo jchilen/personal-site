@@ -76,6 +76,13 @@ export function MapView({
 
     const [columns, setColumns] = useState<number[]>([])
     const [rows, setRows] = useState<number[]>([])
+    // Resizing can move every tile, so the numbers no longer point at the same ones
+    const [litSize, setLitSize] = useState(size)
+    if (litSize !== size) {
+        setLitSize(size)
+        setColumns([])
+        setRows([])
+    }
     const drawingRef = useRef<SVGGElement>(null)
     const spaceHeld = useSpaceHeld(mapRef)
 
@@ -309,7 +316,8 @@ export function MapView({
                     onReturnFocus={() => mapRef.current?.focus()}
                 />
             </div>
-            <p role="status" className="sr-only">
+            {/* aria-live too, since that's what keeps a closing dialog from hiding it */}
+            <p role="status" aria-live="polite" className="sr-only">
                 {editor.announcement}
             </p>
         </div>

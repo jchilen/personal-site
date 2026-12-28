@@ -7,6 +7,7 @@ import type {
     LatticePoint,
     ResizeChange,
     ResizedGrid,
+    UnshiftedResize,
 } from './types'
 
 // Lattice units: half a square both ways, so centers and corners are whole numbers.
@@ -161,11 +162,18 @@ export function squareGrid(cols: number, rows: number): Grid {
         const grid = squareGrid(cols + left + right, rows + top + bottom)
         return {
             grid,
+            offset: { x: 2 * left, y: 2 * top },
             move: (cell) => {
                 const moved = step(cell, { col: left, row: top })
                 return grid.has(moved) ? moved : null
             },
         }
+    }
+
+    // Squares never shift
+    function unshifted(change: ResizeChange): UnshiftedResize {
+        const { offset, move } = resize(change)
+        return { offset, keeps: (cell) => move(cell) !== null }
     }
 
     return {
@@ -189,6 +197,7 @@ export function squareGrid(cols: number, rows: number): Grid {
         squaredDistance,
         needsShift: () => false,
         resize,
+        unshifted,
         toPixels: ({ x, y }, tileSize) => ({
             x: (x * tileSize) / 2,
             y: (y * tileSize) / 2,

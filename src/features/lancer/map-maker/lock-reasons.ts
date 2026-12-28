@@ -1,4 +1,6 @@
-import { MAX_HEIGHT } from './map-state'
+import { MAX_HEIGHT, MAX_MAP_SIZE, MIN_MAP_SIZE } from './map-state'
+import { counted } from './map-text'
+import type { ResizeSide } from './resize-preview'
 import type { MapSide } from './viewport'
 
 /** Why a control can't be used right now, shown as its tooltip while it's locked */
@@ -11,10 +13,25 @@ export const LOCK_REASONS = {
     alreadyInfinite: 'Already ∞',
     onlyTriangleFlips: 'Only the 3-hex triangle flips',
     defaultLegend: 'Already the default legend',
+    nothingToResize: 'Adjust a value to resize',
+    noShift: 'Pick a shift direction before resizing',
     alreadyInZones: 'Already in zones',
     // TODO(phase 9): temporary, for controls that a later phase builds. None should be left by then
     notReady: 'Not ready yet',
 } as const
+
+/** Why a side can't add any more rows or columns */
+export function mapFullReason(side: ResizeSide): string {
+    return side === 'left' || side === 'right'
+        ? `The map can't be wider than ${counted(MAX_MAP_SIZE, 'column')}`
+        : `The map can't be taller than ${counted(MAX_MAP_SIZE, 'row')}`
+}
+
+/** Why a side can't remove any more rows or columns */
+export function mapSmallestReason(side: ResizeSide): string {
+    const line = side === 'left' || side === 'right' ? 'column' : 'row'
+    return `The map needs at least ${counted(MIN_MAP_SIZE, line)}`
+}
 
 /** Why the pan pad can't go any further that way */
 export function atSideReason(side: MapSide): string {

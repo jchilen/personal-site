@@ -1,4 +1,11 @@
-import { useRef, useState, type ChangeEvent, type RefObject } from 'react'
+import {
+    lazy,
+    Suspense,
+    useRef,
+    useState,
+    type ChangeEvent,
+    type RefObject,
+} from 'react'
 import { IconUpload } from '@tabler/icons-react'
 import { flatCardClass } from '@/components/card-styles'
 import { CategoryBar } from '@/components/category-bar'
@@ -46,10 +53,15 @@ import { usePageKeys } from './use-page-keys'
 import { ZoomPopover } from './view-controls'
 import { Viewport } from './viewport-store'
 
+// Its number boxes are a big download, so it waits until it's opened
+const ResizeDialog = lazy(async () => ({
+    default: (await import('./resize-dialog')).ResizeDialog,
+}))
+
 const ERASER_STRIP_HEIGHT = 56
 
 type OpenDialog =
-    'newMap' | 'discard' | 'loadError' | 'settings' | 'resetLegend'
+    'newMap' | 'discard' | 'loadError' | 'settings' | 'resetLegend' | 'resize'
 
 export function MapMakerPage() {
     const { state, dispatch } = useMapState()
@@ -67,6 +79,8 @@ export function MapMakerPage() {
     const [mapNumber, setMapNumber] = useState(0)
 
     const [dialog, setDialog] = useState<OpenDialog | null>(null)
+    // Kept once it's been opened, so it can fade out
+    const [resizeWasOpened, setResizeWasOpened] = useState(false)
     // A loaded map waiting for the discard warning. Without one, the warning leads to a new map
     const [loadedMap, setLoadedMap] = useState<MapDoc | null>(null)
 
@@ -222,6 +236,10 @@ export function MapMakerPage() {
         onRedo: editor.redo,
         editor,
         onNewMap: startNewMap,
+        onResize: () => {
+            setResizeWasOpened(true)
+            openDialog('resize')
+        },
         onLoad: pickFile,
         onSave: () => doc && downloadMap(doc),
         onOpenSettings: () => openDialog('settings'),
@@ -394,6 +412,21 @@ export function MapMakerPage() {
                 open={dialog === 'newMap'}
                 onCreate={createMap}
             />
+            {doc && resizeWasOpened && (
+                <Suspense>
+                    <ResizeDialog
+                        {...dialogProps}
+                        open={dialog === 'resize'}
+                        doc={doc}
+                        objects={editor.objects}
+                        areas={editor.areas}
+                        onResize={(change) => {
+                            editor.resize(change)
+                            setDialog(null)
+                        }}
+                    />
+                </Suspense>
+            )}
             <DiscardDialog
                 {...dialogProps}
                 open={dialog === 'discard'}

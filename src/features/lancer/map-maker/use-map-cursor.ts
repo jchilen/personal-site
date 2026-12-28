@@ -66,6 +66,16 @@ function stepFrom(grid: Grid, from: Cell, cols: number, rows: number): Cell {
     return next ?? from
 }
 
+/** The same tile, or the nearest one if a resize took it away */
+function stillOn(grid: Grid, cell: Cell): Cell {
+    if (grid.has(cell)) return cell
+    const { col, row } = cell
+    return {
+        col: Math.min(Math.max(col, 0), grid.cols - 1),
+        row: Math.min(row, grid.rows - 1),
+    }
+}
+
 /** The arrow keys' tile on the map, and the map's zoom keys */
 export function useMapCursor({
     grid,
@@ -77,7 +87,8 @@ export function useMapCursor({
     onMenu,
 }: MapCursorOptions): MapCursor {
     // Kept while hidden, so coming back to the keyboard carries on from the same tile
-    const [cell, setCell] = useState<Cell | null>(null)
+    const [lastCell, setCell] = useState<Cell | null>(null)
+    const cell = lastCell && stillOn(grid, lastCell)
     const [visible, setVisible] = useState(false)
     const [isInUse, setIsInUse] = useState(false)
     const settling = useRef<ReturnType<typeof setTimeout>>(undefined)

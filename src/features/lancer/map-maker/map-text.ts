@@ -121,14 +121,13 @@ export function tileCount(count: number): string {
     return `${count} ${count === 1 ? 'tile' : 'tiles'}`
 }
 
-function counted(count: number, one: string): string {
+/** "1 zone" or "3 zones" */
+export function counted(count: number, one: string): string {
     return `${count} ${count === 1 ? one : `${one}s`}`
 }
 
 /** "3 objects", or "2 objects and 1 zone" */
-function countThings(selected: readonly Selected[]): string {
-    const zones = selected.filter(({ thing }) => thing.layer === 'zone').length
-    const objects = selected.length - zones
+function countThings(objects: number, zones: number): string {
     return [
         ...(objects > 0 ? [counted(objects, 'object')] : []),
         ...(zones > 0 ? [counted(zones, 'zone')] : []),
@@ -137,8 +136,9 @@ function countThings(selected: readonly Selected[]): string {
 
 /** What a selection of several things is called: "3 objects", or "5 tiles" if only parts of some are */
 export function severalInText(selected: readonly Selected[]): string {
+    const zones = selected.filter(({ thing }) => thing.layer === 'zone').length
     return selected.every(({ isWhole }) => isWhole)
-        ? countThings(selected)
+        ? countThings(selected.length - zones, zones)
         : tileCount(selected.reduce((sum, { cells }) => sum + cells.size, 0))
 }
 
@@ -159,6 +159,11 @@ export function selectionTitle(selected: readonly Selected[]): string {
     return thing.layer === 'object'
         ? titleOf(thing.object)
         : zoneLook(thing.zone).name
+}
+
+/** "2 objects and 1 zone will lose tiles." */
+export function losingTiles(objects: number, zones: number): string {
+    return `${countThings(objects, zones)} will lose tiles.`
 }
 
 /** "Undid stamp" */

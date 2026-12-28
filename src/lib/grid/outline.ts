@@ -110,6 +110,32 @@ export function outlinePath(
     return edgesPath(grid, outlineEdges(grid, cells), tileSize)
 }
 
+/** An SVG path with each tile on its own, shrunk toward the middle of its visible part */
+export function insetTilesPath(
+    grid: Grid,
+    cells: ReadonlySet<CellId>,
+    tileSize: number,
+    scale: number,
+): string {
+    return [...cells]
+        .map((id) => {
+            const cell = parseCellId(id)
+            const middle = grid.labelPoint(cell)
+            const points = grid.corners(cell).map(({ x, y }) =>
+                pathPoint(
+                    grid,
+                    {
+                        x: middle.x + (x - middle.x) * scale,
+                        y: middle.y + (y - middle.y) * scale,
+                    },
+                    tileSize,
+                ),
+            )
+            return `M${points.join('L')}Z`
+        })
+        .join('')
+}
+
 /** Every edge on the map once, even where two tiles share it */
 export function gridEdges(grid: Grid): Edge[] {
     const edges = grid.cells.flatMap(grid.edges)

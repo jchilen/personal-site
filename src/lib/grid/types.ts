@@ -47,8 +47,18 @@ export type ResizeChange = {
     shift?: ShiftDirection
 }
 
+/** Where the old map sits on a resized one, before any half-tile shift */
+export type UnshiftedResize = {
+    /** How far the contents move, in lattice units */
+    offset: LatticePoint
+    /** True if a tile stays on the map. Without a shift, that's every tile `move` keeps */
+    keeps: (cell: Cell) => boolean
+}
+
 export type ResizedGrid = {
     grid: Grid
+    /** How far the contents move, in lattice units */
+    offset: LatticePoint
     /** Where a tile's contents end up, or null if they fall off the new map */
     move: (cell: Cell) => Cell | null
 }
@@ -102,6 +112,8 @@ export type Grid = {
     /** True if adding this many rows at the top (or removing them) moves the map half a tile */
     needsShift: (top: number) => boolean
     resize: (change: ResizeChange) => ResizedGrid
+    /** The same without its half-tile shift, for before a direction is picked */
+    unshifted: (change: ResizeChange) => UnshiftedResize
 
     /** `tileSize` is a hex's width, flat side to flat side, or a square's side */
     toPixels: (point: LatticePoint, tileSize: number) => PixelPoint
