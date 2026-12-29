@@ -294,6 +294,7 @@ test.describe('in the desktop layout', () => {
         const area = await openMap(page, MAP)
         await brush(page, 'Hab block').click()
         await tool(page, 'Draw').click()
+        await footprint(page, '1 square').click()
         await page.mouse.click(...(await spot(area, 5, 8)))
         await expectTiles(page, 'Hab block', ['3,1', '4,1', '5,8', '8,6'])
     })

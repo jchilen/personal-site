@@ -45,12 +45,12 @@ import {
     type Thing,
 } from './selection'
 import {
+    brushFootprint,
     erasable,
     ERASER_SIZES,
-    eraserCells,
     footprintAt,
-    stampFootprint,
     strokeCells,
+    sweptCells,
     type Brush,
     type EraserSize,
     type Tool,
@@ -290,7 +290,7 @@ export function useMapEditor(
         target: Brush,
         point: LatticePoint,
     ): void {
-        const { size, options } = stampFootprint(map, target)
+        const { size, options } = brushFootprint(map, target)
         const cells = footprintAt(grid, point, size, options)
         if (cells.length === 0) return
         paint(cells, target, true)
@@ -397,9 +397,10 @@ export function useMapEditor(
             return setSelected(addBox(before, thingsOn(cells), cells))
         }
         const isErasing = current.tool === 'erase'
-        const reached = isErasing
-            ? eraserCells(grid, last, point, eraserSize)
-            : strokeCells(grid, last, point)
+        const { size, options } = isErasing
+            ? { size: eraserSize }
+            : brushFootprint(doc, brush)
+        const reached = sweptCells(grid, last, point, size, options)
         // Erased tiles are counted, so ones that were already empty are left out
         const cells = (
             isErasing ? erasable(doc, brush, reached) : reached

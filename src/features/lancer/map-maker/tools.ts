@@ -59,7 +59,8 @@ export function findBrush(
         : { layer: 'zone', zone: BUILT_IN_ZONE_IDS[0] }
 }
 
-export function stampFootprint(
+/** The footprint picked in the Selected panel, for Stamp and Draw */
+export function brushFootprint(
     { zoneStampSizes, customZoneTypes }: MapDoc,
     brush: Brush,
 ): { size: FootprintSize; options: FootprintOptions } {
@@ -169,23 +170,25 @@ export function strokeCells(
 }
 
 // In lattice units, where a tile is 2 wide
-const ERASER_SAMPLE_GAP = 0.5
+const SAMPLE_GAP = 0.5
 
-/** Like strokeCells, for an eraser of any size */
-export function eraserCells(
+/** Like strokeCells, for Draw and Erase with any footprint, which lands where a stamp would */
+export function sweptCells(
     grid: Grid,
     from: LatticePoint,
     to: LatticePoint,
-    size: EraserSize,
+    size: FootprintSize,
+    options?: FootprintOptions,
 ): CellId[] {
     if (size === 1) return strokeCells(grid, from, to)
     const distance = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y))
-    const samples = Math.ceil(distance / ERASER_SAMPLE_GAP)
+    const samples = Math.ceil(distance / SAMPLE_GAP)
     const cells = Array.from({ length: samples + 1 }, (_, i) =>
         footprintAt(
             grid,
             between(from, to, samples === 0 ? 0 : i / samples),
             size,
+            options,
         ),
     )
     return [...new Set(cells.flat())]

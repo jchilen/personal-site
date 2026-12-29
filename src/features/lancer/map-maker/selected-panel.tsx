@@ -19,7 +19,7 @@ import { autoName, titleOf, severalInText, tileCount } from './map-text'
 import type { Selected } from './selection'
 import { SidePanel } from './side-panel'
 import { ObjectSwatch, ThingSwatch, ZoneSwatch } from './swatches'
-import { stampFootprint } from './tools'
+import { brushFootprint } from './tools'
 import { ColorField, FootprintField, NameField } from './type-fields'
 import type { MapEditor } from './use-map-editor'
 import { PanPad, ZoomControls } from './view-controls'
@@ -238,7 +238,7 @@ function ZoneTypeDetails({
     deleteTypeRef,
     onDelete,
 }: TypeDetailsProps & { zone: ZoneKey; custom?: CustomZoneType }) {
-    const { size } = stampFootprint(doc, { layer: 'zone', zone })
+    const { size } = brushFootprint(doc, { layer: 'zone', zone })
     return (
         <Details>
             <Heading

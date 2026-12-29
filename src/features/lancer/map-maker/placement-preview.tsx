@@ -17,9 +17,9 @@ import { measureLabel } from './measure-label'
 import { REMOVAL_COLOR } from './palette'
 import { RemovalHatch } from './removal-hatch'
 import {
+    brushFootprint,
     footprintAt,
     footprintShape,
-    stampFootprint,
     wouldReplace,
     type Brush,
     type EraserSize,
@@ -57,10 +57,9 @@ export function PlacementPreview({
     viewport,
 }: PlacementPreviewProps) {
     const { kind } = doc.grid
-    const stamp = stampFootprint(doc, brush)
-    const flipped = tool === 'stamp' && stamp.options.flipped
-    const drawnSize = tool === 'erase' ? eraserSize : 1
-    const size: FootprintSize = tool === 'stamp' ? stamp.size : drawnSize
+    const footprint = brushFootprint(doc, brush)
+    const flipped = tool !== 'erase' && footprint.options.flipped
+    const size = tool === 'erase' ? eraserSize : footprint.size
     const shape = useMemo(
         () => footprintShape(kind, size, { flipped }),
         [kind, size, flipped],

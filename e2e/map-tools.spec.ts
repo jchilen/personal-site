@@ -33,6 +33,41 @@ const MAP = {
     zoneStampSizes: {},
 }
 
+const HEX_MAP = {
+    ...MAP,
+    grid: { ...MAP.grid, kind: 'hex' },
+    tiles: [],
+    zones: [],
+}
+/** What seven hexes cover going from 3,4 to 6,4 */
+const SEVEN_HEX_STROKE = [
+    ...[2, 3, 4, 5, 6].flatMap((col) => [`${col},3`, `${col},5`]),
+    ...[2, 3, 4, 5, 6, 7].map((col) => `${col},4`),
+]
+
+/** Like spot, for the middle of a hex */
+async function hexSpot(
+    area: Locator,
+    col: number,
+    row: number,
+): Promise<[number, number]> {
+    const box = await area.boundingBox()
+    if (!box) throw new Error('Not on the page')
+    // In half hex widths across, and thirds of a row down
+    const across = 2 * COLS + 1
+    const down = 3 * ROWS + 1
+    const unit = Math.min(
+        box.width / across,
+        (box.height / down) * Math.sqrt(3),
+    )
+    const x = 2 * col + 1 + (row % 2) - across / 2
+    const y = 3 * row + 2 - down / 2
+    return [
+        box.x + box.width / 2 + x * unit,
+        box.y + box.height / 2 + (y * unit) / Math.sqrt(3),
+    ]
+}
+
 const HAB_TILES = MAP.tiles.map(([id]) => String(id))
 
 const openMap = (page: Page, map: unknown = MAP): Promise<Locator> =>
@@ -101,6 +136,55 @@ test.describe('with a mouse', () => {
         await expect(
             page.getByRole('button', { name: 'Undo' }),
         ).toHaveAttribute('aria-disabled', 'true')
+    })
+
+    test('Draw paints the whole footprint, in one piece and one undo step', async ({
+        page,
+    }) => {
+        const area = await openMap(page, HEX_MAP)
+        await tool(page, 'Draw').click()
+        const ghost = page.getByTestId('ghost')
+        const from = await hexSpot(area, 3, 4)
+        const to = await hexSpot(area, 6, 4)
+        await page.mouse.move(...from)
+        const oneHex = await ghost.boundingBox()
+        const sevenHexes = page
+            .getByRole('radiogroup', { name: 'Footprint' })
+            .getByRole('radio', { name: '7 hexes', exact: true })
+        await sevenHexes.click()
+        await page.mouse.move(...from)
+        await expect
+            .poll(async () => (await ghost.boundingBox())?.width)
+            .toBeGreaterThan((oneHex?.width ?? 0) * 2.5)
+        await page.mouse.down()
+        // One jump, as a fast mouse reports it
+        await page.mouse.move(...to)
+        await page.mouse.up()
+        await expectSays(page, 'Drew 16 tiles')
+        await expectTiles(page, 'Crates', SEVEN_HEX_STROKE)
+
+        // All one piece
+        await tool(page, 'Select').click()
+        await page.mouse.click(...from)
+        await expectSays(page, 'Selected Crates')
+        await page.keyboard.press('Delete')
+        await expectTiles(page, 'Crates', [])
+        await page.keyboard.press('Control+z')
+        await expectTiles(page, 'Crates', SEVEN_HEX_STROKE)
+        await page.keyboard.press('Control+z')
+        await expectSays(page, 'Undid draw')
+        await expectTiles(page, 'Crates', [])
+
+        // A zone has its own
+        await brush(page, 'EZ, Extraction Zone').click()
+        await sevenHexes.click()
+        await tool(page, 'Draw').click()
+        await page.mouse.move(...from)
+        await page.mouse.down()
+        await page.mouse.move(...to)
+        await page.mouse.up()
+        await expectSays(page, 'Drew 16 tiles')
+        await expectZone(page, 'EZ', SEVEN_HEX_STROKE)
     })
 
     test('with a zone as the brush, erasing leaves everything else', async ({
@@ -652,8 +736,15 @@ test.describe('with only the keyboard', () => {
         await area.focus()
         await pressTimes(page, 'ArrowRight', 5)
         await page.keyboard.press('Enter')
-        await expectSays(page, 'Drew 1 tile')
-        await expectTiles(page, 'Hab block', [...HAB_TILES, ...stamped, '6,7'])
+        await expectSays(page, 'Drew 9 tiles')
+        const drawn = ['5', '6', '7'].flatMap((col) =>
+            ['6', '7', '8'].map((row) => `${col},${row}`),
+        )
+        await expectTiles(page, 'Hab block', [
+            ...HAB_TILES,
+            ...stamped,
+            ...drawn,
+        ])
 
         await tool(page, 'Erase').focus()
         await page.keyboard.press('Enter')
@@ -661,11 +752,15 @@ test.describe('with only the keyboard', () => {
         await page.keyboard.press(']')
         await area.focus()
         await page.keyboard.press('Enter')
-        await expectSays(page, 'Erased 1 tile')
+        await expectSays(page, 'Erased 9 tiles')
         await expectTiles(page, 'Hab block', [...HAB_TILES, ...stamped])
         // Each was its own undo step
         await page.keyboard.press('Control+z')
-        await expectTiles(page, 'Hab block', [...HAB_TILES, ...stamped, '6,7'])
+        await expectTiles(page, 'Hab block', [
+            ...HAB_TILES,
+            ...stamped,
+            ...drawn,
+        ])
         await page.keyboard.press('Control+z')
         await expectTiles(page, 'Hab block', [...HAB_TILES, ...stamped])
     })
@@ -758,6 +853,21 @@ test.describe('with fingers', () => {
         await page.touchscreen.tap(...(await spot(area, 7, 7)))
         await expectSays(page, 'Drew 1 tile')
         await expectTiles(page, 'Crates', ['7,7'])
+    })
+
+    test('a finger draws with the whole footprint', async ({ page }) => {
+        const [crates] = HEX_MAP.legend
+        const area = await openMap(page, {
+            ...HEX_MAP,
+            legend: [{ ...crates, footprint: 3 }],
+        })
+        await tool(page, 'Draw').click()
+        const touch = await fingers(page)
+        await touch('touchStart', [await hexSpot(area, 3, 4)])
+        await touch('touchMove', [await hexSpot(area, 6, 4)])
+        await touch('touchEnd', [])
+        await expectSays(page, 'Drew 16 tiles')
+        await expectTiles(page, 'Crates', SEVEN_HEX_STROKE)
     })
 
     test('a second finger within a tenth of a second paints nothing', async ({

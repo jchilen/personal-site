@@ -1,16 +1,17 @@
 import { describe, expect, test } from 'vitest'
 import { cellId, parseCellId } from '@/lib/grid/cells'
+import { connectedGroups } from '@/lib/grid/groups'
 import { hexRowsEvenGrid } from '@/lib/grid/hex-rows-even'
 import { squareGrid } from '@/lib/grid/square'
-import type { CellId } from '@/lib/grid/types'
+import { FOOTPRINT_SIZES, type CellId } from '@/lib/grid/types'
 import { newMapDoc, type LegendType, type MapDoc } from './map-state'
 import {
     erasable,
-    eraserCells,
+    sweptCells,
     findBrush,
     footprintAt,
     footprintShape,
-    stampFootprint,
+    brushFootprint,
     strokeCells,
     wouldReplace,
 } from './tools'
@@ -56,9 +57,9 @@ describe('the brush', () => {
         expect(findBrush({ ...doc, legend: [] }, null).layer).toBe('zone')
     })
 
-    test('has its own stamp size', () => {
+    test('has its own footprint', () => {
         const size = (choice: Parameters<typeof findBrush>[1]) =>
-            stampFootprint(doc, findBrush(doc, choice)).size
+            brushFootprint(doc, findBrush(doc, choice)).size
         expect(size({ layer: 'object', id: 'crates' })).toBe(3)
         expect(size({ layer: 'zone', zone: 'EZ' })).toBe(5)
         expect(size({ layer: 'zone', zone: 'CZ' })).toBe(1)
@@ -105,7 +106,7 @@ describe('strokes', () => {
             const from = grid.center({ col: 2, row: 2 })
             const to = grid.center({ col: 9, row: 8 })
             for (const size of [2, 3] as const) {
-                const erased = new Set(eraserCells(grid, from, to, size))
+                const erased = new Set(sweptCells(grid, from, to, size))
                 for (const end of [from, to]) {
                     for (const id of footprintAt(grid, end, size)) {
                         expect(erased).toContain(id)
@@ -121,11 +122,81 @@ describe('strokes', () => {
         }
     })
 
+    test('no footprint leaves gaps on a fast diagonal', () => {
+        // Room for the largest one all around
+        for (const grid of [hexRowsEvenGrid(24, 24), squareGrid(24, 24)]) {
+            const from = grid.center({ col: 5, row: 5 })
+            const to = grid.center({ col: 17, row: 14 })
+            for (const size of FOOTPRINT_SIZES) {
+                const cells = sweptCells(grid, from, to, size)
+                const drawn = new Set(cells)
+                expect(cells).toHaveLength(drawn.size)
+                for (const end of [from, to]) {
+                    for (const id of footprintAt(grid, end, size)) {
+                        expect(drawn).toContain(id)
+                    }
+                }
+                // One piece, with everything around it in one piece too, so there are no holes
+                const others = grid.cells
+                    .map(cellId)
+                    .filter((id) => !drawn.has(id))
+                expect(connectedGroups(grid, drawn)).toHaveLength(1)
+                expect(connectedGroups(grid, new Set(others))).toHaveLength(1)
+            }
+        }
+    })
+
+    test('a flipped triangle points down all along a stroke', () => {
+        const grid = hexRowsEvenGrid(12, 12)
+        // The point where a flipped triangle's three hexes meet, and the same one three hexes over
+        const from = { x: 7, y: 12 }
+        const to = { x: 13, y: 12 }
+        expect(grid.center({ col: 3, row: 4 })).toEqual({ x: 7, y: 14 })
+        const flipped = sweptCells(grid, from, to, 2, { flipped: true })
+        // Two on top and one below, so the top row is the longer one
+        expect(flipped.sort()).toEqual(
+            [
+                '2,3',
+                '3,3',
+                '4,3',
+                '5,3',
+                '6,3',
+                '3,4',
+                '4,4',
+                '5,4',
+                '6,4',
+            ].sort(),
+        )
+    })
+
+    test('along the edge of the map, only tiles on it are painted', () => {
+        const row = (y: number, from: number, to: number): string[] =>
+            Array.from({ length: to - from + 1 }, (_, i) => `${from + i},${y}`)
+        const square = squareGrid(12, 12)
+        const start = square.center({ col: 0, row: 0 })
+        const end = square.center({ col: 11, row: 0 })
+        expect(new Set(sweptCells(square, start, end, 3))).toEqual(
+            new Set([...row(0, 0, 11), ...row(1, 0, 11)]),
+        )
+        // Down the left side, where every other row starts with half a hex
+        const hex = hexRowsEvenGrid(12, 12)
+        const cells = sweptCells(
+            hex,
+            { x: 0.5, y: 2 },
+            { x: 0.5, y: hex.size.height - 2 },
+            3,
+        )
+        expect(cells.every((id) => hex.has(parseCellId(id)))).toBe(true)
+        const side = hex.cells.filter((cell) => hex.center(cell).x <= 1)
+        expect(side.some(hex.isHalf)).toBe(true)
+        for (const cell of side) expect(cells).toContain(cellId(cell))
+    })
+
     test('an eraser held still covers its footprint once', () => {
         const grid = hexRowsEvenGrid(12, 12)
         const point = grid.center({ col: 5, row: 5 })
-        expect(eraserCells(grid, point, point, 3)).toHaveLength(7)
-        expect(eraserCells(grid, point, point, 2)).toHaveLength(3)
+        expect(sweptCells(grid, point, point, 3)).toHaveLength(7)
+        expect(sweptCells(grid, point, point, 2)).toHaveLength(3)
     })
 })
 

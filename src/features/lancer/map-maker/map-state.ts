@@ -71,7 +71,7 @@ export type MapContent = {
 export type MapTemplates = {
     legend: readonly LegendType[]
     customZoneTypes: readonly CustomZoneType[]
-    /** Built-in zones' stamp sizes. A zone that isn't listed uses size 1. */
+    /** Built-in zones' footprints, for Stamp and Draw. A zone that isn't listed uses size 1. */
     zoneStampSizes: Partial<Record<BuiltInZoneId, FootprintSize>>
 }
 
