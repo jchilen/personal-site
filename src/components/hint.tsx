@@ -1,7 +1,7 @@
 import {
+    useRef,
     useState,
     type ComponentProps,
-    type FocusEvent,
     type PointerEvent,
     type ReactElement,
 } from 'react'
@@ -19,21 +19,27 @@ type PassThroughProps = ComponentProps<typeof Slot.Root> & {
 
 // Hands the tooltip trigger's props on to the control, except data-state. Radix toggles and
 // collapsible triggers style themselves by their own data-state (on, open), and the tooltip's
-// (closed, delayed-open) would replace it
-function WithoutTooltipState(props: PassThroughProps) {
+// (closed, delayed-open) would replace it.
+//
+// The tooltip also only hears about focus from the keyboard. Radix opens it whenever its control gets
+// focus, unless a press on that same control caused it. But focus also arrives from code: a popover
+// handing it back after a mouse click inside, or focus moving to the next card after one is removed.
+// A tooltip popping up then, with the mouse somewhere else, looks like a glitch. :focus-visible is the
+// browser's own call on whether focus came from the keyboard. Calling preventDefault instead would
+// also stop a toggle group around the control from noticing the focus
+function WithoutTooltipState({ onFocus, ...props }: PassThroughProps) {
     const rest = { ...props }
     delete rest['data-state']
-    return <Slot.Root {...rest} />
-}
-
-// Radix opens a tooltip whenever its control gets focus, unless a press on that same control caused
-// it. But focus also arrives from code: a popover handing it back after a mouse click inside, or
-// focus moving to the next card after one is removed. A tooltip popping up then, with the mouse
-// somewhere else, looks like a glitch. :focus-visible is the browser's own call on whether focus came
-// from the keyboard, so only then does focus open the tooltip. Radix runs this before its own focus
-// handler and skips that one when preventDefault is called. It doesn't affect focus itself
-function openOnlyForKeyboardFocus(event: FocusEvent<HTMLElement>): void {
-    if (!event.currentTarget.matches(':focus-visible')) event.preventDefault()
+    return (
+        <Slot.Root
+            {...rest}
+            onFocus={(event) => {
+                if (event.currentTarget.matches(':focus-visible')) {
+                    onFocus?.(event)
+                }
+            }}
+        />
+    )
 }
 
 // Closes the tooltip that's open now, if there is one
@@ -61,8 +67,19 @@ export function Hint({ label, reason, side = 'top', children }: HintProps) {
     // Controlled, so a label coming and going never changes the elements rendered. A different
     // tree would remount the control, and a focused control would lose focus
     const [open, setOpen] = useState(false)
+    const controlRef = useRef<HTMLButtonElement>(null)
 
     function changeOpen(next: boolean): void {
+        // Radix closes a tooltip when its control scrolls. But moving focus to a control can be what
+        // scrolls it into view, so a focused one keeps its tooltip. Radix doesn't say why it's closing,
+        // and window.event is the only way to tell
+        const isScrolling = window.event?.type === 'scroll'
+        if (
+            !next &&
+            isScrolling &&
+            controlRef.current?.matches(':focus-visible')
+        )
+            return
         setOpen(next)
         if (next) openHint.setOpen = setOpen
         else if (openHint.setOpen === setOpen) openHint.setOpen = null
@@ -82,11 +99,7 @@ export function Hint({ label, reason, side = 'top', children }: HintProps) {
 
     return (
         <Tooltip open={open && label !== null} onOpenChange={changeOpen}>
-            <TooltipTrigger
-                asChild
-                onFocus={openOnlyForKeyboardFocus}
-                onPointerEnter={takeOver}
-            >
+            <TooltipTrigger ref={controlRef} asChild onPointerEnter={takeOver}>
                 <WithoutTooltipState>{children}</WithoutTooltipState>
             </TooltipTrigger>
             {label !== null && (
@@ -94,6 +107,8 @@ export function Hint({ label, reason, side = 'top', children }: HintProps) {
                     side={side}
                     sideOffset={6}
                     collisionPadding={hintCollisionPadding}
+                    // Scrolled out of sight, the control takes its tooltip along
+                    hideWhenDetached
                     className={hintClass}
                 >
                     {/* One wrapper, since the tooltip is a flex row and would put the reason beside
