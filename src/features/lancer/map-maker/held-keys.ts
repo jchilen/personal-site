@@ -1,5 +1,5 @@
 /**
- * Keeps track of whether a real Ctrl key is down, which is how a trackpad pinch is told apart from
+ * Keeps track of whether a real Ctrl key is down, which helps tell a trackpad pinch apart from
  * Ctrl + wheel. Letting go of a key while another window has focus is never reported here, so
  * leaving the window counts as letting go
  */

@@ -28,13 +28,9 @@ const DELTA_PER_NOTCH = 100
 const WHEEL_DELTA_PER_NOTCH = 120
 
 const PINCH_ZOOM_SPEED = 0.01
-// Keeps one stray large event from jumping straight to a limit
-const LARGEST_PINCH = 0.5
-
-function pinchFactor(delta: number): number {
-    const step = -delta * PINCH_ZOOM_SPEED
-    return Math.exp(Math.min(LARGEST_PINCH, Math.max(-LARGEST_PINCH, step)))
-}
+// Between the two kinds of turn: even a fast pinch sends less than this at a time, and a mouse sends
+// more for each notch, unless it's set to scroll only a line or the browser is zoomed far in
+const MOUSE_DELTA = 50
 
 /**
  * How far the wheel turned. The size of a notch depends on the system's scroll settings, so anything
@@ -50,14 +46,17 @@ function notchesTurned({ deltaY, deltaMode, wheelDeltaY }: WheelInput): number {
 }
 
 /**
- * Browsers report a trackpad pinch as a wheel turn with Ctrl, even though nobody is holding it. So
- * Ctrl without a real Ctrl key down is a pinch
+ * Browsers report a trackpad pinch as small wheel turns with Ctrl, even though nobody is holding it.
+ * Seeing the real key go down rules a pinch out. Not seeing it doesn't prove anything, since a key
+ * pressed while another window has focus never reaches the page, so the size has to fit too.
+ * wheelDeltaY can't help: Chrome makes it a whole notch for every part of a pinch
  */
 export function isTrackpadPinch(
-    { ctrlKey }: Pick<WheelInput, 'ctrlKey'>,
+    { ctrlKey, deltaY, deltaMode }: WheelInput,
     ctrlKeyHeld: boolean,
 ): boolean {
-    return ctrlKey && !ctrlKeyHeld
+    const isSmall = deltaMode === 0 && Math.abs(deltaY) < MOUSE_DELTA
+    return ctrlKey && !ctrlKeyHeld && isSmall
 }
 
 export function wheelAction(
@@ -69,7 +68,7 @@ export function wheelAction(
     const deltaY = input.deltaY * scale
 
     if (isTrackpadPinch(input, ctrlKeyHeld)) {
-        return { type: 'pinch', factor: pinchFactor(deltaY) }
+        return { type: 'pinch', factor: Math.exp(-deltaY * PINCH_ZOOM_SPEED) }
     }
     // macOS already turns Shift + wheel sideways, and other systems leave that to the page
     if (input.shiftKey) return { type: 'pan', dx: -(deltaX || deltaY), dy: 0 }
@@ -77,8 +76,8 @@ export function wheelAction(
     if (Math.abs(deltaX) > Math.abs(deltaY)) {
         return { type: 'pan', dx: -deltaX, dy: 0 }
     }
-    const modified = input.ctrlKey || input.metaKey || input.altKey
-    if (modified === swapZoom) {
+    // Ctrl always zooms, and Cmd does the same on a Mac. Alt does what the plain wheel doesn't
+    if (input.ctrlKey || input.metaKey || input.altKey === swapZoom) {
         return {
             type: 'zoom',
             notches: notchesTurned(input),

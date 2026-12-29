@@ -384,8 +384,6 @@ test.describe('with a mouse', () => {
     })
 
     for (const [keys, moved] of [
-        ['Control', [0, -100]],
-        ['Meta', [0, -100]],
         ['Alt', [0, -100]],
         ['Shift', [-100, 0]],
     ] as const) {
@@ -401,6 +399,37 @@ test.describe('with a mouse', () => {
             await expect(zoomReadout(page)).toHaveText('100%')
         })
     }
+
+    for (const key of ['Control', 'Meta']) {
+        test(`${key} and the wheel zoom one step per notch`, async ({
+            page,
+        }) => {
+            const map = await openMap(page)
+            await pickZoom(page, '50%')
+            await map.hover()
+            await page.keyboard.down(key)
+            for (const level of ['40%', '30%', '25%']) {
+                await page.mouse.wheel(0, 100)
+                await expect(zoomReadout(page)).toHaveText(level)
+            }
+            await page.keyboard.up(key)
+        })
+    }
+
+    test('Ctrl and the wheel zoom one step even if the page never saw the key', async ({
+        page,
+    }) => {
+        const map = await openMap(page)
+        await pickZoom(page, '50%')
+        // As when Ctrl was pressed while another window had focus
+        await map.dispatchEvent('wheel', {
+            deltaY: 100,
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+        })
+        await expect(zoomReadout(page)).toHaveText('40%')
+    })
 
     test('the setting swaps what the wheel does, but not a trackpad pinch', async ({
         page,
