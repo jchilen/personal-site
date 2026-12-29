@@ -1,0 +1,10 @@
+# Cloudflare adds these to every page and file, but not to /api/*, which the Worker answers.
+#
+# The policy is report-only: browsers list what it would block in the console, and block nothing.
+# To enforce it, rename the header to Content-Security-Policy.
+#
+# Inline scripts are allowed because Cloudflare's Bot Fight Mode adds one to each page that's different
+# every time. Don't add the theme script's hash: browsers ignore 'unsafe-inline' next to a hash. The
+# plain script-src is for browsers without the -elem and -attr ones.
+/*
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline'; script-src-elem 'self' 'unsafe-inline'; script-src-attr 'none'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https://i.ytimg.com; font-src 'self' data:; connect-src 'self'; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
