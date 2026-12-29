@@ -1,22 +1,25 @@
 import { cellId } from '@/lib/grid/cells'
 import { FOOTPRINT_SIZES, type CellId } from '@/lib/grid/types'
-import { isOneOf, oneOf } from '@/lib/one-of'
+import { isOneOf } from '@/lib/one-of'
+import { MAX_NAME_LENGTH } from './legend'
 import {
-    DEFAULT_LEGEND,
     GRID_KINDS,
     gridFor,
     isHeight,
     isMapLength,
+    MAX_CUSTOM_ZONE_TYPES,
+    MAX_LEGEND_TYPES,
     MAX_MAP_NAME_LENGTH,
+    MAX_PLACED_ZONES,
     type CustomZoneType,
     type GridSize,
     type LegendType,
     type MapDoc,
     type MapTemplates,
-    type NumberedHeight,
     type TileFill,
 } from './map-state'
 import { autoName, heightTitle } from './map-text'
+import { hasHiddenCharacters } from './names'
 import { isHexColor } from './palette'
 import {
     BUILT_IN_ZONE_IDS,
@@ -57,191 +60,325 @@ export function toSaved(doc: MapDoc): SavedMap {
     }
 }
 
-type Fields = Record<string, unknown>
+// Loading a map. A file can come from anyone, and may be made to break the page, so nothing in it is
+// trusted: one thing wrong rejects all of it, and what's right is copied out field by field
+
+/** The largest file worth reading. The largest map the page can make is smaller (see the tests) */
+export const MAX_FILE_BYTES = 2 * 1024 * 1024
+
+export type LoadProblem = 'notAMap' | 'tooLarge' | 'newerVersion'
+export type LoadedMap =
+    | { doc: MapDoc; problem?: undefined }
+    | { doc?: undefined; problem: LoadProblem }
+
+/** Stops reading the map. It never leaves this file */
+class NotAMap extends Error {}
+
+function check(isRight: boolean): asserts isRight {
+    if (!isRight) throw new NotAMap()
+}
+
+/** An object from the file. Only `field` reads from it, and it's never copied whole */
+type Fields = Readonly<Record<string, unknown>>
 
 function isFields(value: unknown): value is Fields {
-    return typeof value === 'object' && value !== null
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function list(value: unknown): unknown[] {
-    return Array.isArray(value) ? value : []
+/** A value the object holds itself, never one that every object has, like `constructor` */
+function field(fields: Fields, key: string): unknown {
+    return Object.hasOwn(fields, key) ? fields[key] : undefined
 }
 
-/** Version 1 to 2, for one tile or legend type */
-function fillFromVersion1(fill: unknown): unknown {
-    if (!isFields(fill)) return fill
-    const { name, ...rest } = fill
-    const size = FOOTPRINT_SIZES.find(
-        (footprint) =>
-            isHeight(fill.height) &&
-            name === autoName({ height: fill.height, footprint }) &&
-            name !== heightTitle(fill.height),
+const UNSAFE_KEYS: readonly string[] = ['__proto__', 'constructor', 'prototype']
+
+// A map is 4 levels deep. The rest is room for a newer version, which gets its own message
+const MAX_DEPTH = 10
+
+/** Looks for keys no map has, all the way down, and for nesting that only an attack would have */
+function checkKeys(value: unknown): void {
+    // A list of what's left to look at, since calling itself on deep nesting would crash
+    const left = [{ value, depth: 1 }]
+    for (let next = left.pop(); next; next = left.pop()) {
+        const { value: inside, depth } = next
+        if (typeof inside !== 'object' || inside === null) continue
+        check(depth <= MAX_DEPTH)
+        if (!Array.isArray(inside)) {
+            check(!UNSAFE_KEYS.some((key) => Object.hasOwn(inside, key)))
+        }
+        for (const child of Object.values(inside)) {
+            left.push({ value: child, depth: depth + 1 })
+        }
+    }
+}
+
+// Migrations only move fields to where the next version has them. Whatever is wrong stays wrong, for
+// the checks below to find
+
+function changeEach(
+    value: unknown,
+    change: (item: unknown) => unknown,
+): unknown {
+    return Array.isArray(value) ? value.map(change) : value
+}
+
+/** What a tile and a legend type had in version 1, and the number to go back to from ∞ */
+function fillFromVersion1(fill: Fields): Fields {
+    const height = field(fill, 'height')
+    return {
+        color: field(fill, 'color'),
+        height,
+        lastNumber: height === 'infinite' ? 1 : height,
+        name: field(fill, 'name'),
+    }
+}
+
+function tileFromVersion1(entry: unknown): unknown {
+    if (!Array.isArray(entry) || entry.length !== 2) return entry
+    const [id, saved]: unknown[] = entry
+    if (!isFields(saved)) return entry
+    const fill = fillFromVersion1(saved)
+    const { name, height } = fill
+    const footprint = FOOTPRINT_SIZES.find(
+        (size) =>
+            isHeight(height) &&
+            name === autoName({ height, footprint: size }) &&
+            name !== heightTitle(height),
     )
-    // A legend type has its own footprint, and its automatic name was never saved
-    return size && !('footprint' in fill)
-        ? { ...rest, lastNumber: 1, footprint: size }
-        : { ...fill, lastNumber: 1 }
+    return [id, footprint ? { ...fill, name: undefined, footprint } : fill]
+}
+
+function legendTypeFromVersion1(type: unknown): unknown {
+    if (!isFields(type)) return type
+    return {
+        ...fillFromVersion1(type),
+        id: field(type, 'id'),
+        footprint: field(type, 'footprint'),
+        flipped: field(type, 'flipped'),
+    }
+}
+
+/** Everything a save has had since version 1 */
+function commonFields(save: Fields): Fields {
+    return {
+        grid: field(save, 'grid'),
+        tiles: field(save, 'tiles'),
+        zones: field(save, 'zones'),
+        legend: field(save, 'legend'),
+        customZoneTypes: field(save, 'customZoneTypes'),
+        zoneStampSizes: field(save, 'zoneStampSizes'),
+    }
 }
 
 function fromVersion1(save: Fields): Fields {
     return {
-        ...save,
+        ...commonFields(save),
         version: 2,
-        tiles: list(save.tiles).map((entry) => {
-            const [id, fill] = list(entry)
-            return [id, fillFromVersion1(fill)]
-        }),
-        // A missing legend stays missing, since it gets the default one
-        ...(Array.isArray(save.legend) && {
-            legend: save.legend.map(fillFromVersion1),
-        }),
+        tiles: changeEach(field(save, 'tiles'), tileFromVersion1),
+        legend: changeEach(field(save, 'legend'), legendTypeFromVersion1),
     }
 }
 
 // Older maps have no name
 function fromVersion2(save: Fields): Fields {
-    return { ...save, version: 3, name: '' }
+    return { ...commonFields(save), version: 3, name: '' }
 }
 
 /** Each step only knows the next version, so an old save goes through them all */
 function toCurrentVersion(save: Fields): Fields {
     let current = save
-    if (current.version === 1) current = fromVersion1(current)
-    if (current.version === 2) current = fromVersion2(current)
+    if (field(current, 'version') === 1) current = fromVersion1(current)
+    if (field(current, 'version') === 2) current = fromVersion2(current)
     return current
 }
 
-function restoreGrid(value: unknown): GridSize | null {
-    if (!isFields(value)) return null
-    const { kind, cols, rows } = value
-    if (!isOneOf(kind, GRID_KINDS)) return null
-    if (!isMapLength(cols) || !isMapLength(rows)) return null
+function readFields(value: unknown): Fields {
+    check(isFields(value))
+    return value
+}
+
+function readList(value: unknown, maxLength: number): readonly unknown[] {
+    check(Array.isArray(value) && value.length <= maxLength)
+    return value
+}
+
+function readName(value: unknown, maxLength: number): string {
+    check(typeof value === 'string')
+    // Checked before trimming, which would take some of these off the ends
+    check(!hasHiddenCharacters(value))
+    const name = value.trim().normalize('NFC')
+    check(name.length <= maxLength)
+    return name
+}
+
+function readColor(value: unknown): string {
+    check(isHexColor(value))
+    // Colors are compared as text
+    return value.toLowerCase()
+}
+
+function readFootprint(value: unknown): LegendType['footprint'] {
+    check(isOneOf(value, FOOTPRINT_SIZES))
+    return value
+}
+
+/** An ID nothing before it in the list has. Two the same would mix up which type you clicked */
+function readId(value: unknown, used: Set<string>): string {
+    check(typeof value === 'string' && /^[\w-]{1,64}$/.test(value))
+    check(!used.has(value))
+    used.add(value)
+    return value
+}
+
+function readGrid(value: unknown): GridSize {
+    const grid = readFields(value)
+    const kind = field(grid, 'kind')
+    const cols = field(grid, 'cols')
+    const rows = field(grid, 'rows')
+    check(isOneOf(kind, GRID_KINDS) && isMapLength(cols) && isMapLength(rows))
     return { kind, cols, rows }
 }
 
-function restoreLastNumber(value: unknown): NumberedHeight {
-    return isHeight(value) && value !== 'infinite' ? value : 1
-}
-
-function restoreFill(value: unknown): TileFill | null {
-    if (!isFields(value)) return null
-    const { color, height, lastNumber, name, footprint } = value
-    if (!isHexColor(color) || !isHeight(height)) return null
+function readFill(fill: Fields): TileFill {
+    const height = field(fill, 'height')
+    const lastNumber = field(fill, 'lastNumber')
+    const savedName = field(fill, 'name')
+    const footprint = field(fill, 'footprint')
+    check(isHeight(height) && isHeight(lastNumber) && lastNumber !== 'infinite')
+    check(height === 'infinite' || lastNumber === height)
+    // The page saves a name that was cleared as an empty one
+    const name =
+        savedName === undefined ? '' : readName(savedName, MAX_NAME_LENGTH)
     return {
-        color: color.toLowerCase(),
+        color: readColor(field(fill, 'color')),
         height,
-        lastNumber:
-            height === 'infinite' ? restoreLastNumber(lastNumber) : height,
-        ...(typeof name === 'string' && name !== '' && { name }),
-        ...(isOneOf(footprint, FOOTPRINT_SIZES) && { footprint }),
+        lastNumber,
+        ...(name !== '' && { name }),
+        ...(footprint !== undefined && {
+            footprint: readFootprint(footprint),
+        }),
     }
 }
 
-function restoreZoneKey(value: unknown): ZoneKey | null {
-    if (typeof value !== 'string') return null
-    if (isBuiltInZone(value)) return value
-    const custom = parseCustomZoneKey(value)
-    return custom && customZoneKey(custom)
-}
+// Every ID a map this size has. Looking one up both checks it and gives back a properly typed one
+type KnownCells = ReadonlyMap<unknown, CellId>
 
-// Two types sharing an ID would confuse the page about which one you clicked, so a later one with
-// a used or missing ID gets a new one
-function restoreId(value: unknown, used: Set<string>): string {
-    const id =
-        typeof value === 'string' && value !== '' && !used.has(value)
-            ? value
-            : crypto.randomUUID()
-    used.add(id)
+function readCell(value: unknown, known: KnownCells): CellId {
+    const id = known.get(value)
+    check(id !== undefined)
     return id
 }
 
-function restoreLegend(value: unknown): readonly LegendType[] {
-    // An empty legend is fine if you deleted every type, but a missing one gets the defaults
-    if (!Array.isArray(value)) return DEFAULT_LEGEND
+function readTiles(value: unknown, known: KnownCells): MapDoc['tiles'] {
+    const tiles = new Map<CellId, TileFill>()
+    for (const entry of readList(value, known.size)) {
+        const [savedId, savedFill] = readList(entry, 2)
+        const id = readCell(savedId, known)
+        check(!tiles.has(id))
+        tiles.set(id, readFill(readFields(savedFill)))
+    }
+    return tiles
+}
+
+function readCustomZone(name: unknown, color: unknown) {
+    const zone = {
+        name: readName(name, MAX_NAME_LENGTH),
+        color: readColor(color),
+    }
+    // It's all a zone has to go by, so the page never lets it be empty
+    check(zone.name !== '')
+    return zone
+}
+
+function readZoneKey(value: unknown): ZoneKey {
+    check(typeof value === 'string')
+    if (isBuiltInZone(value)) return value
+    const custom = parseCustomZoneKey(value)
+    check(custom !== null)
+    return customZoneKey(readCustomZone(custom.name, custom.color))
+}
+
+function readZones(value: unknown, known: KnownCells): MapDoc['zones'] {
+    const zones = new Map<ZoneKey, ReadonlySet<CellId>>()
+    for (const entry of readList(value, MAX_PLACED_ZONES)) {
+        const [savedKey, savedCells] = readList(entry, 2)
+        const key = readZoneKey(savedKey)
+        const ids = readList(savedCells, known.size)
+        const cells = new Set(ids.map((id) => readCell(id, known)))
+        check(!zones.has(key) && cells.size > 0 && cells.size === ids.length)
+        zones.set(key, cells)
+    }
+    return zones
+}
+
+function readLegend(value: unknown): readonly LegendType[] {
     const used = new Set<string>()
-    return value.flatMap((item: unknown) => {
-        const fill = restoreFill(item)
-        if (!fill || !isFields(item)) return []
+    return readList(value, MAX_LEGEND_TYPES).map((item) => {
+        const type = readFields(item)
+        const flipped = field(type, 'flipped')
+        check(typeof flipped === 'boolean')
         return {
-            id: restoreId(item.id, used),
-            ...fill,
-            footprint: oneOf(item.footprint, FOOTPRINT_SIZES, 1),
-            flipped: item.flipped === true,
+            id: readId(field(type, 'id'), used),
+            ...readFill(type),
+            footprint: readFootprint(field(type, 'footprint')),
+            flipped,
         }
     })
 }
 
-function restoreCustomZoneTypes(value: unknown): CustomZoneType[] {
+function readCustomZoneTypes(value: unknown): readonly CustomZoneType[] {
     const used = new Set<string>()
-    return list(value).flatMap((item) => {
-        if (!isFields(item)) return []
-        const { id, name, color, stampSize } = item
-        if (typeof name !== 'string' || !isHexColor(color)) return []
+    return readList(value, MAX_CUSTOM_ZONE_TYPES).map((item) => {
+        const type = readFields(item)
         return {
-            id: restoreId(id, used),
-            name,
-            color: color.toLowerCase(),
-            stampSize: oneOf(stampSize, FOOTPRINT_SIZES, 1),
+            id: readId(field(type, 'id'), used),
+            ...readCustomZone(field(type, 'name'), field(type, 'color')),
+            stampSize: readFootprint(field(type, 'stampSize')),
         }
     })
 }
 
-function restoreZoneStampSizes(value: unknown): MapDoc['zoneStampSizes'] {
+function readZoneStampSizes(value: unknown): MapDoc['zoneStampSizes'] {
+    const saved = readFields(value)
     const sizes: MapDoc['zoneStampSizes'] = {}
-    if (!isFields(value)) return sizes
     for (const id of BUILT_IN_ZONE_IDS) {
-        const size = value[id]
-        if (isOneOf(size, FOOTPRINT_SIZES)) sizes[id] = size
+        const size = field(saved, id)
+        if (size !== undefined) sizes[id] = readFootprint(size)
     }
     return sizes
 }
 
-/**
- * Rebuilds a map from whatever was saved, or gives null if it isn't a map from this page: no
- * usable version or grid. Past that, each broken tile, zone, or type is skipped on its own, and
- * the rest still loads.
- */
-export function restoreMap(value: unknown): MapDoc | null {
-    if (!isFields(value)) return null
-    const saved = toCurrentVersion(value)
-    // A newer version could mean anything, so don't guess
-    if (saved.version !== SAVE_VERSION) return null
-    const grid = restoreGrid(saved.grid)
-    if (!grid) return null
-
-    // Looking IDs up here both checks them and gives back a properly typed one
-    const cells = new Map<unknown, CellId>(
+function readMap(save: Fields): MapDoc {
+    const grid = readGrid(field(save, 'grid'))
+    const known: KnownCells = new Map(
         gridFor(grid).cells.map((cell) => [cellId(cell), cellId(cell)]),
     )
-
-    const tiles = new Map<CellId, TileFill>()
-    for (const entry of list(saved.tiles)) {
-        const [savedId, savedFill] = list(entry)
-        const id = cells.get(savedId)
-        const fill = restoreFill(savedFill)
-        if (id && fill) tiles.set(id, fill)
-    }
-
-    const zones = new Map<ZoneKey, ReadonlySet<CellId>>()
-    for (const entry of list(saved.zones)) {
-        const [savedKey, savedCells] = list(entry)
-        const key = restoreZoneKey(savedKey)
-        const ids = list(savedCells).flatMap((id) => cells.get(id) ?? [])
-        if (key && ids.length > 0) {
-            zones.set(key, new Set([...(zones.get(key) ?? []), ...ids]))
-        }
-    }
-
     return {
-        name:
-            typeof saved.name === 'string'
-                ? saved.name.slice(0, MAX_MAP_NAME_LENGTH)
-                : '',
+        name: readName(field(save, 'name'), MAX_MAP_NAME_LENGTH),
         grid,
-        tiles,
-        zones,
-        legend: restoreLegend(saved.legend),
-        customZoneTypes: restoreCustomZoneTypes(saved.customZoneTypes),
-        zoneStampSizes: restoreZoneStampSizes(saved.zoneStampSizes),
+        tiles: readTiles(field(save, 'tiles'), known),
+        zones: readZones(field(save, 'zones'), known),
+        legend: readLegend(field(save, 'legend')),
+        customZoneTypes: readCustomZoneTypes(field(save, 'customZoneTypes')),
+        zoneStampSizes: readZoneStampSizes(field(save, 'zoneStampSizes')),
+    }
+}
+
+/**
+ * The map in a file's text, or in this browser's autosave. It's either all valid or it's rejected, and
+ * this never throws
+ */
+export function parseMap(text: string): LoadedMap {
+    try {
+        const save: unknown = JSON.parse(text)
+        checkKeys(save)
+        check(isFields(save))
+        const version = field(save, 'version')
+        check(Number.isSafeInteger(version) && Number(version) >= 1)
+        if (Number(version) > SAVE_VERSION) return { problem: 'newerVersion' }
+        return { doc: readMap(toCurrentVersion(save)) }
+    } catch {
+        // Nothing about the error is shown or logged, since it can quote the file
+        return { problem: 'notAMap' }
     }
 }

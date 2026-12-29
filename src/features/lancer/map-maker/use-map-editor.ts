@@ -12,7 +12,14 @@ import {
 import { guideLabel } from './guide'
 import { editHeight, type HeightEdit } from './legend'
 import { resizeContent, type MapAction, type MapState } from './map-reducer'
-import { gridFor, type GridKind, type MapDoc, type TileFill } from './map-state'
+import { LOCK_REASONS } from './lock-reasons'
+import {
+    canPlaceZone,
+    gridFor,
+    type GridKind,
+    type MapDoc,
+    type TileFill,
+} from './map-state'
 import {
     footprintLabel,
     heightRangeLabel,
@@ -356,8 +363,15 @@ export function useMapEditor(
             setPlacing(null)
             return announce(`Placed guide at ${guideLabel(grid, spot)}`)
         }
-        if (tool === 'stamp') return stamp(doc, grid, brush, point)
         if (tool === 'select') return pressSelect(grid, point, options)
+        if (
+            tool !== 'erase' &&
+            brush.layer === 'zone' &&
+            !canPlaceZone(doc, brush.zone)
+        ) {
+            return announce(LOCK_REASONS.mapZonesFull)
+        }
+        if (tool === 'stamp') return stamp(doc, grid, brush, point)
         stroke.current = {
             type: 'paint',
             tool,

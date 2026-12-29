@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openMap } from './map-helpers'
-import { seedMap } from './seed-map'
+import { DEFAULT_LEGEND, seedMap } from './seed-map'
 
 const MAP = {
     version: 1,
     grid: { kind: 'hex', cols: 12, rows: 10 },
     tiles: [['3,3', { color: '#e66e6a', height: 2 }]],
     zones: [],
+    legend: DEFAULT_LEGEND,
     customZoneTypes: [],
     zoneStampSizes: {},
 }

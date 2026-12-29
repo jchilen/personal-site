@@ -10,6 +10,7 @@ import {
     type TileFill,
 } from './map-state'
 import type { ImageFormat } from './page-settings'
+import type { LoadProblem } from './saved-map'
 import type { Selected, Thing } from './selection'
 import { footprintShape } from './tools'
 import { zoneLook, type ZoneKey } from './zones'
@@ -34,6 +35,13 @@ export function exportSizeLabel(
     tileSize = EXPORT_TILE_SIZE,
 ): string {
     return pixelSizeLabel(gridFor(size).pixelSize(tileSize))
+}
+
+/** Why a file wasn't loaded */
+export const LOAD_PROBLEMS: Record<LoadProblem, string> = {
+    notAMap: "That file isn't a map from this page.",
+    tooLarge: 'That file is too large to be a map.',
+    newerVersion: 'That map was saved by a newer version of this page.',
 }
 
 export const IMAGE_FORMAT_NAMES: Record<ImageFormat, string> = {

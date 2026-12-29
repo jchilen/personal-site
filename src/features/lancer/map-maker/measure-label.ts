@@ -1,4 +1,5 @@
 import type { MeasureLabel } from './map-labels'
+import { wholeCharacters } from './names'
 
 /** Oxanium has no ∞, so that comes from the second one */
 export const MAP_FONT = "'Oxanium Variable', 'Site Infinity'"
@@ -44,6 +45,6 @@ export const measureLabel: MeasureLabel = ({ kind, text, size }) => {
             size
         )
     }
-    const spacing = text.length * ZONE_LETTER_SPACING
+    const spacing = wholeCharacters(text).length * ZONE_LETTER_SPACING
     return (measured.width / SAMPLE_SIZE + spacing) * size
 }

@@ -11,6 +11,7 @@ import {
     spot,
     tool,
 } from './map-helpers'
+import { DEFAULT_LEGEND } from './seed-map'
 
 const HAB = { color: '#e66e6a', height: 2, name: 'Hab block' }
 const CRATES = { color: '#137ece', height: 1, name: 'Crates' }
@@ -46,11 +47,10 @@ const MAP = {
     zoneStampSizes: {},
 }
 
-// With no legend of its own, a map gets the default one
 const DEFAULT_MAP = {
     ...MAP,
     grid: { ...MAP.grid, kind: 'hex' },
-    legend: undefined,
+    legend: DEFAULT_LEGEND,
 }
 
 const button = (page: Page, name: string): Locator =>

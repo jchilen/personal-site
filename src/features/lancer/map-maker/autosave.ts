@@ -1,18 +1,42 @@
 import type { MapDoc } from './map-state'
-import { restoreMap, toSaved } from './saved-map'
+import { parseMap, toSaved } from './saved-map'
 
 const STORAGE_KEY = 'map-maker-map'
+/** Where an autosave that didn't load is kept, until another one replaces it */
+const BACKUP_KEY = 'map-maker-map-backup'
 
 /** How long to wait after the last change, so a fast drag saves once and not on every tile */
 export const AUTOSAVE_DELAY_MS = 500
 
-/** The map from the last visit, or null. Storage can be blocked or hold anything, so this never throws. */
-export function loadAutosave(): MapDoc | null {
+export type LastVisit = {
+    /** Null on a first visit, or if the autosave didn't load */
+    doc: MapDoc | null
+    /** An autosave that didn't load, exactly as it was stored */
+    rejected: string | null
+}
+
+/**
+ * The map from the last visit. Storage can be blocked or hold anything, so this never throws. It gets the
+ * same checks as a file
+ */
+export function loadAutosave(): LastVisit {
     try {
         const saved = localStorage.getItem(STORAGE_KEY)
-        return saved === null ? null : restoreMap(JSON.parse(saved))
+        if (saved === null) return { doc: null, rejected: null }
+        const { doc } = parseMap(saved)
+        return doc ? { doc, rejected: null } : { doc: null, rejected: saved }
     } catch {
-        return null
+        return { doc: null, rejected: null }
+    }
+}
+
+/** Moves an autosave that didn't load out of the way, so it's only reported once */
+export function setAside(rejected: string): void {
+    try {
+        localStorage.setItem(BACKUP_KEY, rejected)
+        localStorage.removeItem(STORAGE_KEY)
+    } catch {
+        // Storage is full, so it stays where it is until there's a new map to save
     }
 }
 

@@ -344,7 +344,16 @@ test('password managers leave the text fields alone', async ({
     page,
     isMobile,
 }) => {
-    const legend = [{ id: 'a', color: BLUE, height: 2, footprint: 1 }]
+    const legend = [
+        {
+            id: 'a',
+            color: BLUE,
+            height: 2,
+            lastNumber: 2,
+            footprint: 1,
+            flipped: false,
+        },
+    ]
     await openMap(page, { ...Object(mapOf('hex')), legend })
     async function expectIgnored(field: Locator): Promise<void> {
         for (const [name, value] of [

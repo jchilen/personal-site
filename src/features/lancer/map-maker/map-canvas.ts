@@ -2,6 +2,7 @@ import type { Grid, Size } from '@/lib/grid/types'
 import type { PathShape, Shape, TextShape } from './map-drawing'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { MAP_FONT, MAP_FONT_WEIGHT } from './measure-label'
+import { wholeCharacters } from './names'
 import { MAP_BACKGROUND } from './palette'
 
 // Every browser the site supports can make one this big, so smaller maps skip the check
@@ -102,8 +103,8 @@ function drawText(context: CanvasRenderingContext2D, shape: TextShape): void {
     context.font = `${MAP_FONT_WEIGHT} ${size}px ${MAP_FONT}, sans-serif`
     const widthOf = (part: string): number => context.measureText(part).width
     // Letter by letter when they're spaced out, since Safari's canvas has no letter spacing
-    const pieces = spacing === 0 ? [text] : [...text]
-    const left = x - (widthOf(text) + spacing * text.length) / 2
+    const pieces = spacing === 0 ? [text] : wholeCharacters(text)
+    const left = x - (widthOf(text) + spacing * pieces.length) / 2
     const placed = pieces.map((piece, i) => {
         // Measured together, since some pairs of letters sit closer than others
         const before = widthOf(pieces.slice(0, i + 1).join('')) - widthOf(piece)

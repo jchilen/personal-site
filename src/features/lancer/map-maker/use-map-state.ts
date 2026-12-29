@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState, type Dispatch } from 'react'
-import { createAutosave, loadAutosave } from './autosave'
+import { createAutosave, loadAutosave, setAside } from './autosave'
 import {
     EMPTY_STATE,
     mapReducer,
@@ -7,18 +7,25 @@ import {
     type MapState,
 } from './map-reducer'
 
-function loadState(): MapState {
-    return { ...EMPTY_STATE, doc: loadAutosave() }
-}
-
 /** The map, its undo history, and the legend, saved in this browser shortly after each change */
 export function useMapState(): {
     state: MapState
     dispatch: Dispatch<MapAction>
+    /** The last visit's map, as it was stored, if it didn't load */
+    rejected: string | null
 } {
-    const [state, dispatch] = useReducer(mapReducer, null, loadState)
+    const [last] = useState(loadAutosave)
+    const [state, dispatch] = useReducer(mapReducer, {
+        ...EMPTY_STATE,
+        doc: last.doc,
+    })
     const { doc } = state
     const [autosave] = useState(() => createAutosave(doc))
+
+    const { rejected } = last
+    useEffect(() => {
+        if (rejected !== null) setAside(rejected)
+    }, [rejected])
 
     useEffect(() => {
         if (doc) autosave.schedule(doc)
@@ -39,5 +46,5 @@ export function useMapState(): {
         }
     }, [autosave])
 
-    return { state, dispatch }
+    return { state, dispatch, rejected }
 }

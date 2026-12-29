@@ -23,6 +23,7 @@ import {
     IMAGE_FORMAT_NAMES,
     smallerImageNote,
 } from './map-text'
+import { cleanName } from './names'
 import { notALogin } from './not-a-login'
 import {
     IMAGE_FORMATS,
@@ -117,7 +118,11 @@ function ExportForm({ open, onClose, doc, onRename }: ExportFormProps) {
                     maxLength={MAX_MAP_NAME_LENGTH}
                     {...notALogin}
                     readOnly={isBusy}
-                    onChange={(event) => onRename(event.target.value)}
+                    onChange={(event) =>
+                        onRename(
+                            cleanName(event.target.value, MAX_MAP_NAME_LENGTH),
+                        )
+                    }
                     className={cn(underlineInputClass, isBusy && lockedClass)}
                 />
             </div>

@@ -1,4 +1,11 @@
-import { MAX_HEIGHT, MAX_MAP_SIZE, MIN_MAP_SIZE } from './map-state'
+import {
+    MAX_CUSTOM_ZONE_TYPES,
+    MAX_HEIGHT,
+    MAX_LEGEND_TYPES,
+    MAX_MAP_SIZE,
+    MAX_PLACED_ZONES,
+    MIN_MAP_SIZE,
+} from './map-state'
 import { counted } from './map-text'
 import type { ResizeSide } from './resize-preview'
 import type { MapSide } from './viewport'
@@ -16,6 +23,9 @@ export const LOCK_REASONS = {
     nothingToResize: 'Adjust a value to resize',
     noShift: 'Pick a shift direction before resizing',
     alreadyInZones: 'Already in zones',
+    legendFull: `The legend can't have more than ${MAX_LEGEND_TYPES} types`,
+    mapZonesFull: `The map can't have more than ${MAX_PLACED_ZONES} different zones`,
+    zonesFull: `There can't be more than ${MAX_CUSTOM_ZONE_TYPES} custom zones`,
     exporting: 'Exporting…',
 } as const
 

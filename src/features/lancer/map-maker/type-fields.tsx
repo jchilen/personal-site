@@ -25,6 +25,7 @@ import { MAX_NAME_LENGTH, sharedValue } from './legend'
 import { LOCK_REASONS } from './lock-reasons'
 import type { GridKind } from './map-state'
 import { footprintLabel } from './map-text'
+import { cleanName } from './names'
 import { notALogin } from './not-a-login'
 import { loadRecentColors, storeRecentColor } from './page-settings-storage'
 import { pictureClass } from './panel-styles'
@@ -243,7 +244,7 @@ export function NameField({
                 onChange={(event) => {
                     const text = event.target.value
                     setDraft(text)
-                    const typed = text.trim()
+                    const typed = cleanName(text, MAX_NAME_LENGTH).trim()
                     const fallback = autoName === undefined ? nameBefore : ''
                     onChange(typed === '' ? fallback : typed)
                 }}

@@ -1,0 +1,363 @@
+// Map files made to break the page, for the unit tests and the browser tests. Every one has to be
+// rejected whole. Only test files import this
+
+const TILE = { color: '#137ece', height: 2, lastNumber: 2 }
+const LEGEND_TYPE = { id: 'a', ...TILE, footprint: 2, flipped: false }
+const ZONE_TYPE = { id: 'z', name: 'Fire', color: '#ff8800', stampSize: 3 }
+
+/** A save with some of everything, which loads */
+export const VALID_SAVE = {
+    version: 3,
+    name: 'Frontiers',
+    grid: { kind: 'hex', cols: 6, rows: 5 },
+    tiles: [
+        ['0,0', { ...TILE, name: 'Crate', footprint: 1 }],
+        ['-1,1', { color: '#00ff00', height: 'infinite', lastNumber: 'half' }],
+    ],
+    zones: [
+        ['EZ', ['0,0', '1,0']],
+        ['custom:#ff8800:Fire', ['2,2']],
+    ],
+    legend: [{ ...LEGEND_TYPE, name: 'Hab' }],
+    customZoneTypes: [ZONE_TYPE],
+    zoneStampSizes: { EZ: 4 },
+}
+
+type Changes = Record<string, unknown>
+
+/** The valid save with some fields replaced, as a file's text */
+export function saveWith(changes: Changes): string {
+    return JSON.stringify({ ...VALID_SAVE, ...changes })
+}
+const withGrid = (changes: Changes): string =>
+    saveWith({ grid: { ...VALID_SAVE.grid, ...changes }, tiles: [], zones: [] })
+const withTile = (changes: Changes): string =>
+    saveWith({ tiles: [['0,0', { ...TILE, ...changes }]] })
+const withTileAt = (id: unknown): string => saveWith({ tiles: [[id, TILE]] })
+const withType = (changes: Changes): string =>
+    saveWith({ legend: [{ ...LEGEND_TYPE, ...changes }] })
+const withZoneType = (changes: Changes): string =>
+    saveWith({ customZoneTypes: [{ ...ZONE_TYPE, ...changes }] })
+const withZone = (key: unknown, cells: unknown): string =>
+    saveWith({ zones: [[key, cells]] })
+
+/** Puts text into a file as it is, for what JSON.stringify can't write */
+function raw(text: string, from: string, to: string): string {
+    if (!text.includes(from)) throw new Error(`Nothing to replace: ${from}`)
+    return text.replace(from, to)
+}
+
+const valid = JSON.stringify(VALID_SAVE)
+const URL_COLOR = 'red;background:url(https://example.com/x)'
+
+/** What each file tries, and its text */
+export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
+    // Not maps at all
+    ['an empty file', ''],
+    ['only spaces', '  \n '],
+    ['half a file', valid.slice(0, valid.length / 2)],
+    ['two maps in a row', valid + valid],
+    ['a script', 'alert(1)'],
+    ['null', 'null'],
+    ['a list', '[]'],
+    ['text', '"map"'],
+    ['a number', '3'],
+    ['an empty object', '{}'],
+
+    // Keys that could change how every object behaves
+    ...['__proto__', 'constructor', 'prototype'].flatMap((key) =>
+        (
+            [
+                ['the map', '{"version"', `{"${key}":{"a":1},"version"`],
+                ['the grid', '{"kind"', `{"${key}":{"a":1},"kind"`],
+                ['a tile', '{"color"', `{"${key}":{"a":1},"color"`],
+                ['the stamp sizes', '{"EZ"', `{"${key}":4,"EZ"`],
+                [
+                    'an unknown field',
+                    '{"version"',
+                    `{"extra":[{"deep":{"${key}":1}}],"version"`,
+                ],
+            ] as const
+        ).map(
+            ([where, from, to]) =>
+                [`${key} in ${where}`, raw(valid, from, to)] as const,
+        ),
+    ),
+
+    // Versions
+    ...['3', 0, -1, 2.5, null, undefined, [3]].map(
+        (version) =>
+            [
+                `version ${JSON.stringify(version)}`,
+                saveWith({ version }),
+            ] as const,
+    ),
+
+    // Every field missing, or something else. Text is a fine name, and 7 is a newer version
+    ...Object.keys(VALID_SAVE).flatMap((key) =>
+        [undefined, null, 7, true, 'text', [[]]].flatMap((value) =>
+            (key === 'name' && value === 'text') ||
+            (key === 'version' && value === 7)
+                ? []
+                : [
+                      [
+                          `${key} is ${JSON.stringify(value)}`,
+                          saveWith({ [key]: value }),
+                      ] as const,
+                  ],
+        ),
+    ),
+
+    // The grid
+    ['a 51 × 51 map', withGrid({ cols: 51, rows: 51 })],
+    ['a map with no rows', withGrid({ rows: 0 })],
+    ['a negative width', withGrid({ cols: -5 })],
+    ['a huge width', withGrid({ cols: 1e308 })],
+    [
+        'a width too big for a number',
+        raw(withGrid({}), '"cols":6', '"cols":1e999'),
+    ],
+    ['half a column', withGrid({ cols: 4.5 })],
+    ['a width as text', withGrid({ cols: '6' })],
+    ['an unknown grid', withGrid({ kind: 'triangle' })],
+    ['a grid named after a built-in', withGrid({ kind: 'toString' })],
+
+    // Where tiles are
+    ...[
+        '6,5',
+        '99999,0',
+        '1.5,0',
+        '01,0',
+        '0, 0',
+        '-1,0',
+        '0',
+        '',
+        'NaN,0',
+        '__proto__',
+        '1e0,0',
+    ].map((id) => [`a tile at "${id}"`, withTileAt(id)] as const),
+    ['a tile at a number', withTileAt(0)],
+    ['a tile at a list', withTileAt([0, 0])],
+    [
+        'a tile twice',
+        saveWith({
+            tiles: [
+                ['0,0', TILE],
+                ['0,0', TILE],
+            ],
+        }),
+    ],
+    ['a tile with a third part', saveWith({ tiles: [['0,0', TILE, 1]] })],
+    ['a tile that’s null', saveWith({ tiles: [null] })],
+    ['a tile that holds a list', saveWith({ tiles: [['0,0', []]] })],
+    [
+        '30,000 tiles',
+        saveWith({
+            tiles: Array.from({ length: 30_000 }, () => ['0,0', TILE]),
+        }),
+    ],
+    [
+        '100,000 tiles',
+        saveWith({
+            tiles: Array.from({ length: 100_000 }, () => ['0,0', TILE]),
+        }),
+    ],
+
+    // What tiles hold
+    ...[0, 100, -1, 2.5, 1e308, '2', 'NaN', 'Infinity', null, true, [2]].map(
+        (height) =>
+            [
+                `height ${JSON.stringify(height)}`,
+                withTile({ height, lastNumber: height }),
+            ] as const,
+    ),
+    ['no height', withTile({ height: undefined })],
+    ...[0, 100, 'infinite', '7', null, undefined].map(
+        (lastNumber) =>
+            [
+                `going back from ∞ to ${JSON.stringify(lastNumber)}`,
+                withTile({ height: 'infinite', lastNumber }),
+            ] as const,
+    ),
+    ['a height with another number to go back to', withTile({ lastNumber: 9 })],
+    ...[
+        URL_COLOR,
+        'red',
+        '#fff',
+        '#137ecg',
+        '#137ece;',
+        '#137ece\n',
+        ' #137ece',
+        '#137ece80',
+        'url(#a)',
+        7,
+        null,
+    ].map(
+        (color) =>
+            [`color ${JSON.stringify(color)}`, withTile({ color })] as const,
+    ),
+    ...[0, 6, 1.5, '1', null].map(
+        (footprint) =>
+            [
+                `footprint ${JSON.stringify(footprint)}`,
+                withTile({ footprint }),
+            ] as const,
+    ),
+
+    // Names
+    ['a 5,000-character name', withType({ name: 'a'.repeat(5000) })],
+    ['a 31-character type name', withType({ name: 'a'.repeat(31) })],
+    ['a 41-character map name', saveWith({ name: 'a'.repeat(41) })],
+    ['a 31-character zone name', withZoneType({ name: 'a'.repeat(31) })],
+    ['a zone without a name', withZoneType({ name: ' ' })],
+    ['a name that’s a number', withType({ name: 7 })],
+    ['a name that’s null', withTile({ name: null })],
+    ...(
+        [
+            ['a null character', '\0'],
+            ['a line break', '\n'],
+            ['a right-to-left override', '\u202e'],
+            ['a left-to-right embedding', '\u202a'],
+            ['a direction isolate', '\u2066'],
+            ['the end of an isolate', '\u2069'],
+            ['a zero-width space', '\u200b'],
+            ['a zero-width joiner', '\u200d'],
+            ['an emoji’s color mark', '\ufe0f'],
+            ['a byte order mark', '\ufeff'],
+            ['half an emoji', '\ud83d'],
+        ] as const
+    ).flatMap(
+        ([what, character]) =>
+            [
+                [
+                    `${what} in the map’s name`,
+                    saveWith({ name: `a${character}b` }),
+                ],
+                [
+                    `${what} at the end of a type’s name`,
+                    withType({ name: `ab${character}` }),
+                ],
+                [
+                    `${what} in a tile’s name`,
+                    withTile({ name: `a${character}b` }),
+                ],
+                [
+                    `${what} in a placed zone`,
+                    withZone(`custom:#ff8800:a${character}b`, ['0,0']),
+                ],
+            ] as const,
+    ),
+
+    // Zones
+    ...[
+        'XZ',
+        'toString',
+        '__proto__',
+        '',
+        'custom:',
+        'custom:red:Fire',
+        'custom:#ff8800:',
+        `custom:${URL_COLOR}:Fire`,
+        `custom:#ff8800:${'a'.repeat(31)}`,
+        5,
+        null,
+    ].map(
+        (key) =>
+            [`zone ${JSON.stringify(key)}`, withZone(key, ['0,0'])] as const,
+    ),
+    ['a zone off the map', withZone('EZ', ['0,0', '9,9'])],
+    ['a zone with a tile twice', withZone('EZ', ['0,0', '0,0'])],
+    ['a zone with no tiles', withZone('EZ', [])],
+    ['a zone whose tiles are text', withZone('EZ', '0,0')],
+    [
+        'a zone twice',
+        saveWith({
+            zones: [
+                ['EZ', ['0,0']],
+                ['EZ', ['1,0']],
+            ],
+        }),
+    ],
+    [
+        'a custom zone twice, one with its accent apart',
+        saveWith({
+            zones: [
+                ['custom:#ff8800:é', ['0,0']],
+                ['custom:#ff8800:e\u0301', ['1,0']],
+            ],
+        }),
+    ],
+    [
+        'more zones than a map can have',
+        saveWith({
+            zones: Array.from({ length: 33 }, (_, i) => [
+                `custom:#ff8800:${i}`,
+                ['0,0'],
+            ]),
+        }),
+    ],
+
+    // The legend and zone types
+    [
+        'two legend types with one ID',
+        saveWith({ legend: [LEGEND_TYPE, LEGEND_TYPE] }),
+    ],
+    [
+        'two zone types with one ID',
+        saveWith({ customZoneTypes: [ZONE_TYPE, ZONE_TYPE] }),
+    ],
+    ...['', 7, null, undefined, 'a b', '"><script>', 'a'.repeat(65)].map(
+        (id) => [`ID ${JSON.stringify(id)}`, withType({ id })] as const,
+    ),
+    ['a legend type without a footprint', withType({ footprint: undefined })],
+    ['flipped as text', withType({ flipped: 'yes' })],
+    [
+        '101 legend types',
+        saveWith({
+            legend: Array.from({ length: 101 }, (_, i) => ({
+                ...LEGEND_TYPE,
+                id: `${i}`,
+            })),
+        }),
+    ],
+    [
+        '25 zone types',
+        saveWith({
+            customZoneTypes: Array.from({ length: 25 }, (_, i) => ({
+                ...ZONE_TYPE,
+                id: `${i}`,
+            })),
+        }),
+    ],
+    [
+        'a zone type with a color that loads a picture',
+        withZoneType({ color: URL_COLOR }),
+    ],
+    ['stamp size 12', saveWith({ zoneStampSizes: { EZ: 12 } })],
+    ['a stamp size as text', saveWith({ zoneStampSizes: { EZ: '4' } })],
+
+    // Too much of it
+    ['lists 100,000 deep', '['.repeat(100_000) + ']'.repeat(100_000)],
+    [
+        'objects 100,000 deep',
+        '{"a":'.repeat(100_000) + '1' + '}'.repeat(100_000),
+    ],
+    [
+        'an unknown field 5,000 deep',
+        raw(
+            valid,
+            '{"version"',
+            `{"extra":${'['.repeat(5000)}${']'.repeat(5000)},"version"`,
+        ),
+    ],
+]
+
+/** Names that would run as code if the page put them anywhere but in text. These load, as plain text */
+export const SCRIPT_NAMES = [
+    '<img src=x onerror=alert(1)>',
+    '<script>alert(1)</script>',
+    'javascript:alert(1)',
+    '</text><script>alert(1)//',
+    '"onload="alert(1)" x=\'',
+    ']]>&lt;<!--${alert(1)}',
+] as const

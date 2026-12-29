@@ -1,9 +1,19 @@
 import { describe, expect, test } from 'vitest'
+import { cellId } from '@/lib/grid/cells'
 import type { CellId } from '@/lib/grid/types'
-import { DEFAULT_LEGEND, newMapDoc, type MapDoc } from './map-state'
-import { editHeight } from './legend'
-import { restoreMap, SAVE_VERSION, toSaved } from './saved-map'
-import { customZoneKey } from './zones'
+import {
+    gridFor,
+    MAX_CUSTOM_ZONE_TYPES,
+    MAX_LEGEND_TYPES,
+    MAX_MAP_NAME_LENGTH,
+    MAX_PLACED_ZONES,
+    newMapDoc,
+    type MapDoc,
+    type TileFill,
+} from './map-state'
+import { editHeight, MAX_NAME_LENGTH } from './legend'
+import { MAX_FILE_BYTES, parseMap, SAVE_VERSION, toSaved } from './saved-map'
+import { BUILT_IN_ZONE_IDS, customZoneKey } from './zones'
 
 const FIRE_KEY = customZoneKey({ name: 'Fire', color: '#ff8800' })
 const EMPTY_HEX = newMapDoc({ kind: 'hex', cols: 4, rows: 3 })
@@ -61,128 +71,60 @@ const FULL: MapDoc = {
     zoneStampSizes: { EZ: 4 },
 }
 
-// A save the way it arrives: through JSON, as a file or browser storage holds it
-function saved(changes: Record<string, unknown> = {}): unknown {
-    return JSON.parse(JSON.stringify({ ...toSaved(EMPTY_HEX), ...changes }))
+/** A map saved and loaded again, the way a file or browser storage holds it */
+function reload(doc: MapDoc): MapDoc | undefined {
+    return parseMap(JSON.stringify(toSaved(doc))).doc
 }
 
-describe('restoreMap', () => {
+function parsed(changes: Record<string, unknown>) {
+    return parseMap(JSON.stringify({ ...toSaved(EMPTY_HEX), ...changes }))
+}
+
+describe('parseMap', () => {
     test('a map comes back exactly as it was', () => {
-        expect(restoreMap(JSON.parse(JSON.stringify(toSaved(FULL))))).toEqual(
-            FULL,
-        )
+        expect(reload(FULL)).toEqual(FULL)
+        expect(reload(EMPTY_HEX)).toEqual(EMPTY_HEX)
     })
 
-    test.each([
-        ['null', null],
-        ['text', 'hello'],
-        ['a number', 42],
-        ['a list', [1, 2]],
-        ['someone else’s JSON', { name: 'scene', width: 100 }],
-        ['no version', saved({ version: undefined })],
-        ['a newer version', saved({ version: SAVE_VERSION + 1 })],
-        ['no grid', saved({ grid: null })],
-        [
-            'an unknown grid',
-            saved({ grid: { kind: 'triangle', cols: 4, rows: 3 } }),
-        ],
-        [
-            'a map that’s too big',
-            saved({ grid: { kind: 'hex', cols: 51, rows: 3 } }),
-        ],
-        [
-            'a map with no rows',
-            saved({ grid: { kind: 'hex', cols: 4, rows: 0 } }),
-        ],
-        ['half a column', saved({ grid: { kind: 'hex', cols: 4.5, rows: 3 } })],
-    ])('%s is not a map', (_, value) => {
-        expect(restoreMap(value)).toBeNull()
+    test('a map with every type deleted keeps its empty legend', () => {
+        expect(reload({ ...FULL, legend: [] })?.legend).toEqual([])
     })
 
-    test('broken tiles are skipped, and the rest load', () => {
-        const good = { color: '#FF0000', height: 2 }
-        const restored = restoreMap(
-            saved({
-                tiles: [
-                    ['0,0', good],
-                    ['9,9', good], // off the map
-                    ['-1,0', good], // even rows have no half hex on the left
-                    ['01,0', good],
-                    [7, good],
-                    ['1,0', { ...good, color: 'red' }],
-                    ['2,0', { ...good, height: 100 }],
-                    ['3,0', null],
-                    'nonsense',
-                    null,
+    test('a newer version gets its own message, whatever else is in it', () => {
+        for (const version of [SAVE_VERSION + 1, 999])
+            expect(parsed({ version, grid: 'new' })).toEqual({
+                problem: 'newerVersion',
+            })
+    })
+
+    test('fields it doesn’t know are left behind', () => {
+        const { doc } = parsed({
+            extra: 'x',
+            grid: { ...EMPTY_HEX.grid, extra: 'x' },
+            tiles: [
+                [
+                    '0,0',
+                    { color: '#ff0000', height: 2, lastNumber: 2, extra: 'x' },
                 ],
-            }),
-        )
-        expect(restored?.tiles).toEqual(
-            new Map([['0,0', { color: '#ff0000', height: 2, lastNumber: 2 }]]),
-        )
+            ],
+            zoneStampSizes: { EZ: 3, XZ: 2 },
+        })
+        expect(doc).toBeDefined()
+        expect(doc?.zoneStampSizes).toEqual({ EZ: 3 })
+        expect(JSON.stringify(doc && toSaved(doc))).not.toContain('extra')
     })
 
-    test('broken zones are skipped, and the rest load', () => {
-        const restored = restoreMap(
-            saved({
-                zones: [
-                    ['EZ', ['0,0', '9,9', 5]],
-                    ['XZ', ['0,0']],
-                    ['toString', ['0,0']],
-                    ['custom:red:Fire', ['0,0']],
-                    ['DZ', ['9,9']],
-                    ['OZ', 'nonsense'],
-                    null,
-                ],
-            }),
-        )
-        expect(restored?.zones).toEqual(new Map([['EZ', new Set(['0,0'])]]))
-    })
-
-    test('lists that aren’t lists count as empty', () => {
-        const restored = restoreMap(
-            saved({
-                tiles: 'x',
-                zones: 4,
-                customZoneTypes: null,
-                zoneStampSizes: 'x',
-            }),
-        )
-        expect(restored).toEqual(EMPTY_HEX)
-    })
-
-    test('an empty legend stays empty, but a missing one gets the defaults', () => {
-        expect(restoreMap(saved({ legend: [] }))?.legend).toEqual([])
-        expect(restoreMap(saved({ legend: undefined }))?.legend).toEqual(
-            DEFAULT_LEGEND,
-        )
-    })
-
-    test('legend types: broken ones are skipped, and broken details get defaults', () => {
-        const type = {
-            id: 'a',
-            color: '#ff0000',
-            height: 2,
-            lastNumber: 2,
-            footprint: 3,
-            flipped: true,
-        }
-        const restored = restoreMap(
-            saved({
-                legend: [
-                    { ...type, footprint: 9, flipped: 'yes', name: 7 },
-                    { ...type, height: 'tall' },
-                    null,
-                ],
-            }),
-        )
-        expect(restored?.legend).toEqual([
-            { ...type, footprint: 1, flipped: false },
-        ])
+    test('names are trimmed and their accents joined, and colors are lowercase', () => {
+        const { doc } = parsed({
+            name: '  Cafe\u0301 ',
+            tiles: [['0,0', { color: '#FF00AA', height: 2, lastNumber: 2 }]],
+        })
+        expect(doc?.name).toBe('Café')
+        expect(doc?.tiles.get('0,0')?.color).toBe('#ff00aa')
     })
 
     test('∞ still goes back to its number after a reload', () => {
-        const restored = restoreMap(JSON.parse(JSON.stringify(toSaved(FULL))))
+        const restored = reload(FULL)
         const piece = restored?.tiles.get('-1,1')
         const type = restored?.legend[1]
         if (!piece || !type) throw new Error('Expected both')
@@ -191,52 +133,84 @@ describe('restoreMap', () => {
         expect(editHeight(type, { by: -1 }).height).toBe('half')
     })
 
-    test('a broken number to go back to becomes 1, or the height itself', () => {
-        const numbers = [0, 100, 'infinite', undefined]
-        const legend = [
-            ...numbers.map((lastNumber) => ({
-                height: 'infinite',
-                lastNumber,
-            })),
-            { height: 4, lastNumber: 9 },
-        ].map((type) => ({ color: '#ff0000', ...type }))
-        expect(
-            restoreMap(saved({ legend }))?.legend.map(
-                ({ lastNumber }) => lastNumber,
+    test('the largest map the page can make fits in a file, with room to spare', () => {
+        // Characters that take the most space in a file
+        const name = (i: number): string =>
+            `${'火'.repeat(MAX_NAME_LENGTH - 4)}${1000 + i}`
+        const color = (i: number): string =>
+            `#${i.toString(16).padStart(6, '0')}`
+        const id = (i: number): string =>
+            crypto.randomUUID().slice(0, -4) + (1000 + i)
+        const grid = { kind: 'hex', cols: 50, rows: 50 } as const
+        const cells = new Set<CellId>(gridFor(grid).cells.map(cellId))
+        const fill = (i: number): TileFill => ({
+            color: color(i),
+            height: 'infinite',
+            lastNumber: 'half',
+            name: name(i),
+            footprint: 5,
+        })
+        const customs = Array.from(
+            { length: MAX_PLACED_ZONES - BUILT_IN_ZONE_IDS.length },
+            (_, i) => customZoneKey({ name: name(i), color: color(i) }),
+        )
+        const largest: MapDoc = {
+            name: '火'.repeat(MAX_MAP_NAME_LENGTH),
+            grid,
+            tiles: new Map([...cells].map((cell, i) => [cell, fill(i)])),
+            zones: new Map(
+                [...BUILT_IN_ZONE_IDS, ...customs].map((zone) => [zone, cells]),
             ),
-        ).toEqual([1, 1, 1, 1, 4])
+            legend: Array.from({ length: MAX_LEGEND_TYPES }, (_, i) => ({
+                ...fill(i),
+                id: id(i),
+                footprint: 5,
+                flipped: false,
+            })),
+            customZoneTypes: Array.from(
+                { length: MAX_CUSTOM_ZONE_TYPES },
+                (_, i) => ({
+                    id: id(i),
+                    name: name(i),
+                    color: color(i),
+                    stampSize: 5,
+                }),
+            ),
+            zoneStampSizes: Object.fromEntries(
+                BUILT_IN_ZONE_IDS.map((zone) => [zone, 5]),
+            ),
+        }
+        expect(reload(largest)).toEqual(largest)
+        const { size } = new Blob([JSON.stringify(toSaved(largest))])
+        expect(size).toBeGreaterThan(1_000_000)
+        expect(size).toBeLessThan(MAX_FILE_BYTES * 0.6)
     })
 
     describe('from version 1', () => {
-        const old = (changes: Record<string, unknown>): unknown => ({
-            version: 1,
-            grid: { kind: 'hex', cols: 4, rows: 3 },
-            tiles: [],
-            zones: [],
-            customZoneTypes: [],
-            zoneStampSizes: {},
-            ...changes,
-        })
+        const old = (changes: Record<string, unknown>) =>
+            parseMap(
+                JSON.stringify({
+                    version: 1,
+                    grid: { kind: 'hex', cols: 4, rows: 3 },
+                    tiles: [],
+                    zones: [],
+                    legend: [],
+                    customZoneTypes: [],
+                    zoneStampSizes: {},
+                    ...changes,
+                }),
+            ).doc
         const RED = { color: '#ff0000' }
 
         test('∞ goes back to 1, and other heights to themselves', () => {
-            const restored = restoreMap(
-                old({
-                    tiles: [
-                        ['0,0', { ...RED, height: 'infinite' }],
-                        ['1,0', { ...RED, height: 6, name: 'Wall' }],
-                    ],
-                    legend: [
-                        {
-                            id: 'a',
-                            ...RED,
-                            height: 'infinite',
-                            footprint: 2,
-                            flipped: true,
-                        },
-                    ],
-                }),
-            )
+            const type = { id: 'a', ...RED, footprint: 2, flipped: true }
+            const restored = old({
+                tiles: [
+                    ['0,0', { ...RED, height: 'infinite' }],
+                    ['1,0', { ...RED, height: 6, name: 'Wall' }],
+                ],
+                legend: [{ ...type, height: 'infinite' }],
+            })
             expect(restored?.tiles).toEqual(
                 new Map([
                     ['0,0', { ...RED, height: 'infinite', lastNumber: 1 }],
@@ -244,27 +218,19 @@ describe('restoreMap', () => {
                 ]),
             )
             expect(restored?.legend).toEqual([
-                {
-                    id: 'a',
-                    ...RED,
-                    height: 'infinite',
-                    lastNumber: 1,
-                    footprint: 2,
-                    flipped: true,
-                },
+                { ...type, height: 'infinite', lastNumber: 1 },
             ])
+            expect(restored?.name).toBe('')
         })
 
         test('a piece saved as "Size 2" gets that footprint instead of the name', () => {
-            const restored = restoreMap(
-                old({
-                    tiles: [
-                        ['0,0', { ...RED, height: 2, name: 'Size 2' }],
-                        ['1,0', { ...RED, height: 'half', name: 'Size ½' }],
-                        ['2,0', { ...RED, height: 3, name: 'Height 3' }],
-                    ],
-                }),
-            )
+            const restored = old({
+                tiles: [
+                    ['0,0', { ...RED, height: 2, name: 'Size 2' }],
+                    ['1,0', { ...RED, height: 'half', name: 'Size ½' }],
+                    ['2,0', { ...RED, height: 3, name: 'Height 3' }],
+                ],
+            })
             expect(restored?.tiles.get('0,0')).toEqual({
                 ...RED,
                 height: 2,
@@ -275,79 +241,17 @@ describe('restoreMap', () => {
             expect(restored?.tiles.get('2,0')?.name).toBe('Height 3')
         })
 
-        test('a missing legend still gets the default one', () => {
-            expect(restoreMap(old({}))?.legend).toEqual(DEFAULT_LEGEND)
-        })
-
-        test('broken lists are skipped like any others', () => {
-            const restored = restoreMap(old({ tiles: ['x', null, [1]] }))
-            expect(restored?.tiles.size).toBe(0)
+        test('anything broken still rejects the whole map', () => {
+            for (const tiles of [['x'], [null], [[1]], [['0,0', null]], 'x'])
+                expect(old({ tiles })).toBeUndefined()
+            expect(old({ legend: undefined })).toBeUndefined()
         })
     })
 
-    describe('the name', () => {
-        const older = (version: number): unknown =>
-            saved({ version, name: undefined })
-
-        test.each([1, 2])('a map from version %i has none', (version) => {
-            expect(restoreMap(older(version))?.name).toBe('')
-        })
-
-        test('version 2 keeps everything else', () => {
-            const { name, ...rest } = toSaved(FULL)
-            const restored = restoreMap(
-                JSON.parse(JSON.stringify({ ...rest, version: 2 })),
-            )
-            expect(name).not.toBe('')
-            expect(restored).toEqual({ ...FULL, name: '' })
-        })
-
-        test('one that isn’t text is dropped, and a long one is cut', () => {
-            expect(restoreMap(saved({ name: 7 }))?.name).toBe('')
-            expect(restoreMap(saved({ name: 'a'.repeat(99) }))?.name).toBe(
-                'a'.repeat(40),
-            )
-        })
-    })
-
-    test('½ can have any footprint', () => {
-        const type = { id: 'a', color: '#ff0000', height: 'half', footprint: 3 }
-        const [restored] = restoreMap(saved({ legend: [type] }))?.legend ?? []
-        expect(restored).toMatchObject({ height: 'half', footprint: 3 })
-    })
-
-    test('heights go up to 99, in whole numbers', () => {
-        const heights = [1, 99, 0, 100, 2.5, -1, '2', null]
-        const legend = heights.map((height, i) => ({
-            id: `${i}`,
-            color: '#ff0000',
-            height,
-        }))
-        expect(
-            restoreMap(saved({ legend }))?.legend.map(({ height }) => height),
-        ).toEqual([1, 99])
-    })
-
-    test('types that share an ID get different ones', () => {
-        const type = { id: 'a', color: '#ff0000', height: 2 }
-        const zoneType = { id: 'z', name: 'Fire', color: '#ff0000' }
-        const restored = restoreMap(
-            saved({
-                legend: [type, type, { ...type, id: undefined }],
-                customZoneTypes: [zoneType, zoneType],
-            }),
+    test('version 2 keeps everything, and has no name', () => {
+        const { doc } = parseMap(
+            JSON.stringify({ ...toSaved(FULL), version: 2, name: undefined }),
         )
-        expect(new Set(restored?.legend.map(({ id }) => id)).size).toBe(3)
-        expect(restored?.legend[0].id).toBe('a')
-        expect(
-            new Set(restored?.customZoneTypes.map(({ id }) => id)).size,
-        ).toBe(2)
-    })
-
-    test('stamp sizes that make no sense are dropped', () => {
-        const restored = restoreMap(
-            saved({ zoneStampSizes: { EZ: 3, OZ: 12, XZ: 2 } }),
-        )
-        expect(restored?.zoneStampSizes).toEqual({ EZ: 3 })
+        expect(doc).toEqual({ ...FULL, name: '' })
     })
 })

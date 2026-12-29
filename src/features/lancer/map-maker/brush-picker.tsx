@@ -4,6 +4,8 @@ import { ToggleGroup } from 'radix-ui'
 import { cn } from 'cn'
 import {
     choiceItemClass,
+    lockedButtonClass,
+    lockedClass,
     plainChoiceItemClass,
 } from '@/components/field-styles'
 import { Hint } from '@/components/hint'
@@ -16,7 +18,11 @@ import { neighborAfterRemoval } from '@/lib/focus'
 import { isDeleteKey } from './input-mapping'
 import { LOCK_REASONS } from './lock-reasons'
 import {
+    canPlaceZone,
     isDefaultLegend,
+    MAX_CUSTOM_ZONE_TYPES,
+    MAX_LEGEND_TYPES,
+    MAX_PLACED_ZONES,
     type CustomZoneType,
     type LegendType,
     type MapDoc,
@@ -73,6 +79,14 @@ export function BrushPicker({
         customZoneTypes.map((type) => [customZoneKey(type), type]),
     )
     const zones: ZoneKey[] = [...BUILT_IN_ZONE_IDS, ...customZones.keys()]
+    const legendIsFull = legend.length >= MAX_LEGEND_TYPES
+    // A new zone couldn't be placed on a map that already has the most
+    const addZoneLockedReason =
+        doc.zones.size >= MAX_PLACED_ZONES
+            ? LOCK_REASONS.mapZonesFull
+            : customZoneTypes.length >= MAX_CUSTOM_ZONE_TYPES
+              ? LOCK_REASONS.zonesFull
+              : null
     const options = [
         ...legend.map(({ id }) => objectOption(id)),
         ...zones.map(zoneOption),
@@ -142,8 +156,11 @@ export function BrushPicker({
             value={current.value}
             onValueChange={(value) => {
                 // Clicking the current brush again sends '', which still brings it up in the panel
-                const picked = options.find((option) => option.value === value)
-                editor.pickBrush((picked ?? current).choice)
+                const { choice } =
+                    options.find((option) => option.value === value) ?? current
+                const isLocked =
+                    choice.layer === 'zone' && !canPlaceZone(doc, choice.zone)
+                if (!isLocked) editor.pickBrush(choice)
             }}
             className="flex flex-col gap-(--card-spacing)"
         >
@@ -199,20 +216,31 @@ export function BrushPicker({
                         ref={flip.ref('add type')}
                         className="mt-1 flex gap-1.5"
                     >
-                        <Button
-                            ref={addTypeRef}
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="flex-1"
-                            onClick={() => {
-                                flip.measure()
-                                editor.addLegendType()
-                            }}
+                        <Hint
+                            label={
+                                legendIsFull ? LOCK_REASONS.legendFull : null
+                            }
                         >
-                            <IconPlus data-icon="inline-start" />
-                            Add type
-                        </Button>
+                            <Button
+                                ref={addTypeRef}
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                aria-disabled={legendIsFull}
+                                className={cn(
+                                    'flex-1',
+                                    legendIsFull && lockedButtonClass,
+                                )}
+                                onClick={() => {
+                                    if (legendIsFull) return
+                                    flip.measure()
+                                    editor.addLegendType()
+                                }}
+                            >
+                                <IconPlus data-icon="inline-start" />
+                                Add type
+                            </Button>
+                        </Hint>
                         {part && resetButton('outline')}
                     </div>
                 </div>
@@ -235,12 +263,21 @@ export function BrushPicker({
                             const { value } = zoneOption(zone)
                             const { label, name, color } = zoneLook(zone)
                             const custom = customZones.get(zone)
+                            const isLocked = !canPlaceZone(doc, zone)
+                            const hint = label === name ? null : name
                             const chip = (
-                                <Hint label={label === name ? null : name}>
+                                <Hint
+                                    label={
+                                        isLocked
+                                            ? LOCK_REASONS.mapZonesFull
+                                            : hint
+                                    }
+                                >
                                     <ToggleGroup.Item
                                         ref={rowRef(value)}
                                         value={value}
                                         aria-label={zoneTitle(zone)}
+                                        aria-disabled={isLocked}
                                         aria-keyshortcuts={
                                             custom ? 'Delete' : undefined
                                         }
@@ -249,6 +286,7 @@ export function BrushPicker({
                                             focusClass,
                                             'relative h-9 max-w-full truncate pr-3 pl-4 font-heading text-xs tracking-widest uppercase',
                                             custom && 'pr-8',
+                                            isLocked && lockedClass,
                                         )}
                                     >
                                         <span
@@ -276,18 +314,25 @@ export function BrushPicker({
                             )
                         })}
                     </div>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                            flip.measure()
-                            onAddZone()
-                        }}
-                    >
-                        <IconPlus data-icon="inline-start" />
-                        Add custom zone
-                    </Button>
+                    <Hint label={addZoneLockedReason}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            aria-disabled={addZoneLockedReason !== null}
+                            className={cn(
+                                addZoneLockedReason && lockedButtonClass,
+                            )}
+                            onClick={() => {
+                                if (addZoneLockedReason) return
+                                flip.measure()
+                                onAddZone()
+                            }}
+                        >
+                            <IconPlus data-icon="inline-start" />
+                            Add custom zone
+                        </Button>
+                    </Hint>
                 </div>
             )}
         </ToggleGroup.Root>

@@ -44,6 +44,8 @@ import { MapView } from './map-view'
 import { NewMapForm } from './new-map-form'
 import type { MapSettings } from './page-settings'
 import { loadMapSettings, storeMapSettings } from './page-settings-storage'
+import { RejectedMapNotice } from './rejected-map-notice'
+import type { LoadProblem } from './saved-map'
 import { DESKTOP_QUERY, SIDEWAYS_QUERY } from './screen-sizes'
 import { PhoneDrawer } from './phone-drawer'
 import { SelectedDetails, SelectedPanel } from './selected-panel'
@@ -71,7 +73,8 @@ type OpenDialog =
     | 'export'
 
 export function MapMakerPage() {
-    const { state, dispatch } = useMapState()
+    const { state, dispatch, rejected } = useMapState()
+    const [noticeIsOpen, setNoticeIsOpen] = useState(rejected !== null)
     const { doc, history } = state
     const isDesktop = useMediaQuery(DESKTOP_QUERY)
     const isShort = useMediaQuery(SIDEWAYS_QUERY)
@@ -90,6 +93,9 @@ export function MapMakerPage() {
     const [resizeWasOpened, setResizeWasOpened] = useState(false)
     // A loaded map waiting for the discard warning. Without one, the warning leads to a new map
     const [loadedMap, setLoadedMap] = useState<MapDoc | null>(null)
+
+    // Kept while the message fades out
+    const [loadProblem, setLoadProblem] = useState<LoadProblem>('notAMap')
 
     const [drawer, setDrawer] = useState<{
         isOpen: boolean
@@ -163,10 +169,13 @@ export function MapMakerPage() {
         const input = event.currentTarget
         const file = input.files?.[0]
         if (!file) return
-        const next = await readMapFile(file)
+        const { doc: next, problem } = await readMapFile(file)
         // Cleared, so picking the same file again still counts as a change
         input.value = ''
-        if (!next) return openDialog('loadError')
+        if (!next) {
+            setLoadProblem(problem)
+            return openDialog('loadError')
+        }
         if (!doc || !hasContent(doc)) return loadMap(next)
         setLoadedMap(next)
         openDialog('discard')
@@ -283,6 +292,17 @@ export function MapMakerPage() {
                     <PhoneToolbar
                         {...toolbar}
                         tools={isSideways && phoneTools}
+                    />
+                )}
+                {noticeIsOpen && rejected !== null && (
+                    <RejectedMapNotice
+                        saved={rejected}
+                        onDismiss={() => {
+                            setNoticeIsOpen(false)
+                            focusAfterRender(
+                                () => mapRef.current ?? formTitleRef.current,
+                            )
+                        }}
                     />
                 )}
             </div>
@@ -457,7 +477,11 @@ export function MapMakerPage() {
                 open={dialog === 'resetLegend'}
                 onReset={editor.resetLegend}
             />
-            <LoadErrorDialog {...dialogProps} open={dialog === 'loadError'} />
+            <LoadErrorDialog
+                {...dialogProps}
+                open={dialog === 'loadError'}
+                problem={loadProblem}
+            />
             <SettingsDialog
                 {...dialogProps}
                 open={dialog === 'settings'}

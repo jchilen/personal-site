@@ -75,6 +75,14 @@ export type MapTemplates = {
     zoneStampSizes: Partial<Record<BuiltInZoneId, FootprintSize>>
 }
 
+// The most of each that a map can have. Far more than anyone needs, and few enough that a map always
+// loads quickly and fits in a file the page will open
+
+export const MAX_LEGEND_TYPES = 100
+export const MAX_CUSTOM_ZONE_TYPES = 24
+/** Zones on the map with a different type, name or color. All the built-in ones fit on top of the custom ones */
+export const MAX_PLACED_ZONES = 32
+
 /** The longest name a map can have, and the longest start of a file name */
 export const MAX_MAP_NAME_LENGTH = 40
 
@@ -128,6 +136,14 @@ export function newMapDoc(
         customZoneTypes,
         zoneStampSizes,
     }
+}
+
+/** False if the map already has the most zones and this would be one more */
+export function canPlaceZone(
+    { zones }: Pick<MapContent, 'zones'>,
+    zone: ZoneKey,
+): boolean {
+    return zones.has(zone) || zones.size < MAX_PLACED_ZONES
 }
 
 /** True if starting over would lose something: any painted tile or zone */

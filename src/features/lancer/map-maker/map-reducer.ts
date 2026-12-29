@@ -11,9 +11,12 @@ import {
 } from './history'
 import type { Heights } from './legend'
 import {
+    canPlaceZone,
     DEFAULT_LEGEND,
     gridFor,
     isMapLength,
+    MAX_CUSTOM_ZONE_TYPES,
+    MAX_LEGEND_TYPES,
     newMapDoc,
     type CustomZoneType,
     type GridSize,
@@ -75,7 +78,7 @@ export type TemplateAction =
           changes: Partial<Omit<LegendType, 'id'>>
       }
     | { type: 'removeLegendType'; id: string }
-    // Does nothing if a type with this name and color already exists
+    // Does nothing if a type with this name and color already exists, or at the most there can be
     | { type: 'addCustomZoneType'; zoneType: CustomZoneType }
     | {
           type: 'editCustomZoneType'
@@ -185,11 +188,10 @@ function editZone(
     const current = map.zones.get(zone)
     if (!custom || !current) return map
     const edited = [...cells].filter((id) => current.has(id))
-    return addToZone(
-        removeFromZone(map, zone, edited),
-        customZoneKey({ ...custom, ...changes }),
-        edited,
-    )
+    const rest = removeFromZone(map, zone, edited)
+    const key = customZoneKey({ ...custom, ...changes })
+    // Editing only part of a zone splits it into two
+    return canPlaceZone(rest, key) ? addToZone(rest, key, edited) : map
 }
 
 /** The map after a resize, or the same map if the change isn't allowed */
@@ -260,7 +262,9 @@ function changeContent(map: MapContent, action: ContentAction): MapContent {
             return { ...map, tiles }
         }
         case 'paintZone':
-            return addToZone(map, action.zone, action.cells)
+            return canPlaceZone(map, action.zone)
+                ? addToZone(map, action.zone, action.cells)
+                : map
         case 'eraseZone':
         case 'deleteZone':
             return removeFromZone(map, action.zone, action.cells)
@@ -274,6 +278,7 @@ function changeContent(map: MapContent, action: ContentAction): MapContent {
 function changeTemplates(doc: MapDoc, action: TemplateAction): MapDoc {
     switch (action.type) {
         case 'addLegendType':
+            if (doc.legend.length >= MAX_LEGEND_TYPES) return doc
             return { ...doc, legend: [...doc.legend, action.legendType] }
         case 'editLegendType':
             return {
@@ -292,6 +297,7 @@ function changeTemplates(doc: MapDoc, action: TemplateAction): MapDoc {
         case 'addCustomZoneType': {
             const key = customZoneKey(action.zoneType)
             if (
+                doc.customZoneTypes.length >= MAX_CUSTOM_ZONE_TYPES ||
                 doc.customZoneTypes.some((type) => customZoneKey(type) === key)
             ) {
                 return doc

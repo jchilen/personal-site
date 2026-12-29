@@ -9,7 +9,12 @@ import { PanelHeader } from '@/components/panel-header'
 import { Button } from '@/components/ui/button'
 import { HeightField } from './height-field'
 import { LOCK_REASONS } from './lock-reasons'
-import type { CustomZoneType, LegendType, MapDoc } from './map-state'
+import {
+    MAX_CUSTOM_ZONE_TYPES,
+    type CustomZoneType,
+    type LegendType,
+    type MapDoc,
+} from './map-state'
 import { autoName, titleOf, severalInText, tileCount } from './map-text'
 import type { Selected } from './selection'
 import { SidePanel } from './side-panel'
@@ -428,8 +433,9 @@ function WholeDetails(props: SelectionDetailsProps) {
                         onChange={(name) => editor.editSelected({ name })}
                     />
                     <AddToZonesButton
-                        isThere={doc.customZoneTypes.some(
-                            (type) => customZoneKey(type) === zone,
+                        lockedReason={addToZonesLockedReason(
+                            doc.customZoneTypes,
+                            zone,
                         )}
                         onClick={() => editor.addToZones(zone)}
                     />
@@ -440,23 +446,33 @@ function WholeDetails(props: SelectionDetailsProps) {
     )
 }
 
+function addToZonesLockedReason(
+    types: readonly CustomZoneType[],
+    zone: ZoneKey,
+): string | null {
+    if (types.some((type) => customZoneKey(type) === zone))
+        return LOCK_REASONS.alreadyInZones
+    return types.length >= MAX_CUSTOM_ZONE_TYPES ? LOCK_REASONS.zonesFull : null
+}
+
 function AddToZonesButton({
-    isThere,
+    lockedReason,
     onClick,
 }: {
-    isThere: boolean
+    lockedReason: string | null
     onClick: () => void
 }) {
+    const isLocked = lockedReason !== null
     return (
-        <Hint label={isThere ? LOCK_REASONS.alreadyInZones : null}>
+        <Hint label={lockedReason}>
             <Button
                 type="button"
                 variant="outline"
-                aria-disabled={isThere}
+                aria-disabled={isLocked}
                 onClick={() => {
-                    if (!isThere) onClick()
+                    if (!isLocked) onClick()
                 }}
-                className={cn('h-8', isThere && lockedButtonClass)}
+                className={cn('h-8', isLocked && lockedButtonClass)}
             >
                 <IconPlus data-icon="inline-start" />
                 Add to zones
