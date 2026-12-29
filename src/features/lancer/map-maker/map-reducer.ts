@@ -93,6 +93,7 @@ export type MapAction =
     // Starts empty, but keeps the current legend and zone types
     | { type: 'newMap'; grid: GridSize }
     | { type: 'loadMap'; doc: MapDoc }
+    | { type: 'renameMap'; name: string }
     // Everything between these is one undo step, like a brush stroke
     | { type: 'beginStep'; kind: StepKind }
     | { type: 'endStep' }
@@ -373,6 +374,8 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
     if (!doc) return state
 
     switch (action.type) {
+        case 'renameMap':
+            return { ...state, doc: { ...doc, name: action.name } }
         case 'beginStep':
             // If an earlier step never ended, it ends here
             return {

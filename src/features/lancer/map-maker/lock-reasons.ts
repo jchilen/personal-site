@@ -16,8 +16,7 @@ export const LOCK_REASONS = {
     nothingToResize: 'Adjust a value to resize',
     noShift: 'Pick a shift direction before resizing',
     alreadyInZones: 'Already in zones',
-    // TODO(phase 9): temporary, for controls that a later phase builds. None should be left by then
-    notReady: 'Not ready yet',
+    exporting: 'Exporting…',
 } as const
 
 /** Why a side can't add any more rows or columns */

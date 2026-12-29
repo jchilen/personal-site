@@ -2,6 +2,16 @@ import { memo, useId, useMemo, type CSSProperties } from 'react'
 import { gridLinesPath, outlinePath } from '@/lib/grid/outline'
 import type { Grid } from '@/lib/grid/types'
 import { placeText, type MapObject, type ZoneArea } from './derive'
+import {
+    ZONE_DASH,
+    ZONE_EDGE,
+    ZONE_EDGE_OPACITY,
+    ZONE_GLOW,
+    ZONE_GLOW_OPACITY,
+    ZONE_LINE,
+    ZONE_TEXT_OUTLINE,
+    ZONE_TINT_OPACITY,
+} from './layer-styles'
 import { mapLabels, type MapLabel } from './map-labels'
 import type { MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
@@ -19,13 +29,7 @@ import { zoneDrawings, type ZoneDash, type ZoneDrawing } from './zone-outlines'
 // Smaller than this on screen, text is only specks
 const SMALLEST_READABLE = 7
 
-// A zone's sizes at 100% zoom, in map pixels. Lines and glows are clipped to the zone, so only the
-// inner half of each shows. --zone-scale enlarges them all when zoomed out, so they stay visible
-const ZONE_LINE = 5.5
-const ZONE_GLOW = 12
-const ZONE_EDGE = 1.4
-const ZONE_DASH = 7
-
+// --zone-scale enlarges a zone's lines and glow when zoomed out, so they stay visible
 function zoneSize(size: number): string {
     return `calc(${size}px * var(--zone-scale))`
 }
@@ -94,7 +98,7 @@ export const MapLayers = memo(function MapLayers({
                     d={outline}
                     fill="none"
                     stroke="#000000"
-                    strokeOpacity={0.8}
+                    strokeOpacity={ZONE_EDGE_OPACITY}
                     style={{ strokeWidth: zoneSize(ZONE_EDGE) }}
                 />
             ))}
@@ -161,13 +165,13 @@ export function Zone({
             <path
                 d={outline}
                 fill={color}
-                fillOpacity={0.1}
+                fillOpacity={ZONE_TINT_OPACITY}
                 fillRule="evenodd"
                 stroke="none"
             />
             <path
                 d={outline}
-                strokeOpacity={0.3}
+                strokeOpacity={ZONE_GLOW_OPACITY}
                 style={{ strokeWidth: zoneSize(ZONE_GLOW) }}
             />
             {lines.map(({ path, dash }, i) => (
@@ -206,7 +210,7 @@ export function Labels({
                         {...(kind === 'zone' && {
                             letterSpacing: size * ZONE_LETTER_SPACING,
                             stroke: '#000000',
-                            strokeWidth: size * 0.25,
+                            strokeWidth: size * ZONE_TEXT_OUTLINE,
                             strokeLinejoin: 'round',
                             paintOrder: 'stroke',
                         })}

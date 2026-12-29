@@ -36,6 +36,7 @@ export type MapToolbarProps = HistoryControls & {
     onResize: () => void
     onLoad: () => void
     onSave: () => void
+    onExport: () => void
     onOpenSettings: () => void
 }
 
@@ -51,6 +52,7 @@ function mapActions({
     onResize,
     onLoad,
     onSave,
+    onExport,
     onOpenSettings,
 }: MapToolbarProps): MapActions {
     const noMap = size ? undefined : LOCK_REASONS.noMap
@@ -72,8 +74,8 @@ function mapActions({
         export: {
             label: 'Export',
             icon: IconDownload,
-            lockedReason: noMap ?? LOCK_REASONS.notReady,
-            onSelect: () => {},
+            lockedReason: noMap,
+            onSelect: onExport,
         },
         settings: {
             label: 'Settings',
@@ -121,6 +123,9 @@ export function DesktopToolbar(props: MapToolbarProps) {
                         // Locked, it's outlined, since the stripes don't show on solid gold
                         variant={exportLocked ? 'outline' : 'default'}
                         aria-disabled={exportLocked !== undefined}
+                        onClick={() => {
+                            if (!exportLocked) props.onExport()
+                        }}
                         className={cn(exportLocked && lockedButtonClass)}
                     >
                         <IconDownload data-icon="inline-start" />

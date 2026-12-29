@@ -1,4 +1,4 @@
-import { isOneOf } from '@/lib/one-of'
+import { isOneOf, oneOf } from '@/lib/one-of'
 import { GRID_KINDS, isMapLength, type GridKind } from './map-state'
 
 // Small things remembered in this browser, apart from the map itself
@@ -15,6 +15,19 @@ export type MapSettings = {
     rulers: boolean | null
     swapZoom: boolean
 }
+
+export const IMAGE_FORMATS = ['png', 'webp', 'svg'] as const
+export type ImageFormat = (typeof IMAGE_FORMATS)[number]
+
+/** The parts of the map that can be left out of an image */
+export type ExportLayers = {
+    gridLines: boolean
+    zones: boolean
+    labels: boolean
+}
+
+/** What the Export dialog starts with: the last choices made in it */
+export type ExportSettings = ExportLayers & { format: ImageFormat }
 
 const DEFAULT_LENGTH = 30
 
@@ -39,5 +52,15 @@ export function restoreMapSettings(saved: unknown): MapSettings {
     return {
         rulers: typeof rulers === 'boolean' ? rulers : null,
         swapZoom: field(saved, 'swapZoom') === true,
+    }
+}
+
+export function restoreExportSettings(saved: unknown): ExportSettings {
+    return {
+        format: oneOf(field(saved, 'format'), IMAGE_FORMATS, 'png'),
+        // On unless turned off, except for labels
+        gridLines: field(saved, 'gridLines') !== false,
+        zones: field(saved, 'zones') !== false,
+        labels: field(saved, 'labels') === true,
     }
 }

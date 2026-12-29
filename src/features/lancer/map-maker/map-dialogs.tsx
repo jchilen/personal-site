@@ -1,4 +1,3 @@
-import { useId } from 'react'
 import { reducedMotionClass } from '@/components/motion-styles'
 import {
     AlertDialog,
@@ -18,9 +17,9 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog'
-import { Switch } from '@/components/ui/switch'
 import type { GridSize } from './map-state'
 import { NewMapForm } from './new-map-form'
+import { SettingRow } from './setting-row'
 
 type MapDialogProps = {
     open: boolean
@@ -191,21 +190,5 @@ export function SettingsDialog({
                 </div>
             </DialogContent>
         </Dialog>
-    )
-}
-
-type SettingRowProps = {
-    label: string
-    checked: boolean
-    onChange: (checked: boolean) => void
-}
-
-function SettingRow({ label, checked, onChange }: SettingRowProps) {
-    const id = useId()
-    return (
-        <div className="flex items-center justify-between gap-4">
-            <label htmlFor={id}>{label}</label>
-            <Switch id={id} checked={checked} onCheckedChange={onChange} />
-        </div>
     )
 }

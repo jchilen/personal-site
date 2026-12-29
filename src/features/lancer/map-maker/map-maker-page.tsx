@@ -21,6 +21,7 @@ import { cn } from 'cn'
 import { BrushBar } from './brush-bar'
 import { BrushPicker } from './brush-picker'
 import { PEEK, TALL, type DrawerTab } from './drawer'
+import { ExportDialog } from './export-dialog'
 import { LOCK_REASONS } from './lock-reasons'
 import {
     DiscardDialog,
@@ -61,7 +62,13 @@ const ResizeDialog = lazy(async () => ({
 const ERASER_STRIP_HEIGHT = 56
 
 type OpenDialog =
-    'newMap' | 'discard' | 'loadError' | 'settings' | 'resetLegend' | 'resize'
+    | 'newMap'
+    | 'discard'
+    | 'loadError'
+    | 'settings'
+    | 'resetLegend'
+    | 'resize'
+    | 'export'
 
 export function MapMakerPage() {
     const { state, dispatch } = useMapState()
@@ -242,6 +249,7 @@ export function MapMakerPage() {
         },
         onLoad: pickFile,
         onSave: () => doc && downloadMap(doc),
+        onExport: () => openDialog('export'),
         onOpenSettings: () => openDialog('settings'),
     }
     const phoneTools = (
@@ -426,6 +434,14 @@ export function MapMakerPage() {
                         }}
                     />
                 </Suspense>
+            )}
+            {doc && (
+                <ExportDialog
+                    {...dialogProps}
+                    open={dialog === 'export'}
+                    doc={doc}
+                    onRename={(name) => dispatch({ type: 'renameMap', name })}
+                />
             )}
             <DiscardDialog
                 {...dialogProps}

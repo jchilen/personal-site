@@ -75,7 +75,14 @@ export type MapTemplates = {
     zoneStampSizes: Partial<Record<BuiltInZoneId, FootprintSize>>
 }
 
-export type MapDoc = MapContent & MapTemplates
+/** The longest name a map can have, and the longest start of a file name */
+export const MAX_MAP_NAME_LENGTH = 40
+
+export type MapDoc = MapContent &
+    MapTemplates & {
+        /** What its files are called. Empty until it's given one, and undo doesn't cover it */
+        name: string
+    }
 
 const DEFAULT_SIZES: readonly {
     height: NumberedHeight
@@ -103,7 +110,7 @@ export const DEFAULT_TEMPLATES: MapTemplates = {
     zoneStampSizes: {},
 }
 
-/** An empty map. Without templates, it gets the default legend and no custom zones. */
+/** An empty map with no name. Without templates, it gets the default legend and no custom zones. */
 export function newMapDoc(
     grid: GridSize,
     {
@@ -113,6 +120,7 @@ export function newMapDoc(
     }: MapTemplates = DEFAULT_TEMPLATES,
 ): MapDoc {
     return {
+        name: '',
         grid,
         tiles: new Map(),
         zones: new Map(),

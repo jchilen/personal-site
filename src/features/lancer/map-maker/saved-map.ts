@@ -7,6 +7,7 @@ import {
     gridFor,
     isHeight,
     isMapLength,
+    MAX_MAP_NAME_LENGTH,
     type CustomZoneType,
     type GridSize,
     type LegendType,
@@ -30,11 +31,13 @@ import {
  * version has a migration below that turns it into the next one:
  * - 1: a stamped piece had its size as its name
  * - 2: every height has the number it goes back to from ∞, and stamped pieces have a footprint
+ * - 3: the map has a name, for its files
  */
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 
 export type SavedMap = MapTemplates & {
     version: number
+    name: string
     grid: GridSize
     tiles: [CellId, TileFill][]
     zones: [ZoneKey, CellId[]][]
@@ -44,6 +47,7 @@ export type SavedMap = MapTemplates & {
 export function toSaved(doc: MapDoc): SavedMap {
     return {
         version: SAVE_VERSION,
+        name: doc.name,
         grid: doc.grid,
         tiles: [...doc.tiles],
         zones: [...doc.zones].map(([zone, cells]) => [zone, [...cells]]),
@@ -92,6 +96,19 @@ function fromVersion1(save: Fields): Fields {
             legend: save.legend.map(fillFromVersion1),
         }),
     }
+}
+
+// Older maps have no name
+function fromVersion2(save: Fields): Fields {
+    return { ...save, version: 3, name: '' }
+}
+
+/** Each step only knows the next version, so an old save goes through them all */
+function toCurrentVersion(save: Fields): Fields {
+    let current = save
+    if (current.version === 1) current = fromVersion1(current)
+    if (current.version === 2) current = fromVersion2(current)
+    return current
 }
 
 function restoreGrid(value: unknown): GridSize | null {
@@ -186,7 +203,7 @@ function restoreZoneStampSizes(value: unknown): MapDoc['zoneStampSizes'] {
  */
 export function restoreMap(value: unknown): MapDoc | null {
     if (!isFields(value)) return null
-    const saved = value.version === 1 ? fromVersion1(value) : value
+    const saved = toCurrentVersion(value)
     // A newer version could mean anything, so don't guess
     if (saved.version !== SAVE_VERSION) return null
     const grid = restoreGrid(saved.grid)
@@ -216,6 +233,10 @@ export function restoreMap(value: unknown): MapDoc | null {
     }
 
     return {
+        name:
+            typeof saved.name === 'string'
+                ? saved.name.slice(0, MAX_MAP_NAME_LENGTH)
+                : '',
         grid,
         tiles,
         zones,

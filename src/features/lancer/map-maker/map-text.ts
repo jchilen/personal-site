@@ -9,6 +9,7 @@ import {
     type Height,
     type TileFill,
 } from './map-state'
+import type { ImageFormat } from './page-settings'
 import type { Selected, Thing } from './selection'
 import { footprintShape } from './tools'
 import { zoneLook, type ZoneKey } from './zones'
@@ -28,8 +29,22 @@ export function pixelSizeLabel({ width, height }: Size): string {
 }
 
 /** The size of the image a map exports as */
-export function exportSizeLabel(size: GridSize): string {
-    return pixelSizeLabel(gridFor(size).pixelSize(EXPORT_TILE_SIZE))
+export function exportSizeLabel(
+    size: GridSize,
+    tileSize = EXPORT_TILE_SIZE,
+): string {
+    return pixelSizeLabel(gridFor(size).pixelSize(tileSize))
+}
+
+export const IMAGE_FORMAT_NAMES: Record<ImageFormat, string> = {
+    png: 'PNG',
+    webp: 'WebP',
+    svg: 'SVG',
+}
+
+/** What to do about an image that had to be smaller than usual */
+export function smallerImageNote(kind: GridKind, tileSize: number): string {
+    return `This browser can't make an image this large. This one is ${tileSize} px per ${kind}, so set the Foundry grid size to ${tileSize}, or export SVG for full size.`
 }
 
 /** A height as it's written on the map: "½", "2", or "∞" */

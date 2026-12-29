@@ -1,0 +1,473 @@
+import { readFile } from 'node:fs/promises'
+import {
+    expect,
+    test,
+    type Download,
+    type Locator,
+    type Page,
+} from '@playwright/test'
+import { expectNoAxeViolations, openMap, savedMap } from './map-helpers'
+
+const BLUE = '#137ece'
+
+function mapOf(kind: 'hex' | 'square', cols = 6, rows = 5): unknown {
+    return {
+        version: 2,
+        grid: { kind, cols, rows },
+        tiles: [['1,1', { color: BLUE, height: 'infinite', lastNumber: 1 }]],
+        zones: [['EZ', ['3,3', '4,3']]],
+        legend: [],
+        customZoneTypes: [],
+        zoneStampSizes: {},
+    }
+}
+
+const dialog = (page: Page): Locator =>
+    page.getByRole('dialog', { name: 'Export' })
+const format = (page: Page, name: string): Locator =>
+    dialog(page).getByRole('radio', { name })
+const layer = (page: Page, name: string): Locator =>
+    dialog(page).getByRole('switch', { name })
+const exportButton = (page: Page): Locator =>
+    dialog(page).getByRole('button', { name: /^Export (PNG|WebP|SVG)$/ })
+
+async function openExport(page: Page, isMobile: boolean): Promise<void> {
+    if (isMobile) await page.getByRole('button', { name: 'More' }).click()
+    await page
+        .getByRole(isMobile ? 'menuitem' : 'button', {
+            name: 'Export',
+            exact: true,
+        })
+        .click()
+    await expect(dialog(page)).toBeVisible()
+}
+
+async function save(page: Page, isMobile: boolean): Promise<Download> {
+    const file = page.waitForEvent('download')
+    await page
+        .getByRole('button', { name: isMobile ? 'More' : 'Map', exact: true })
+        .click()
+    await page.getByRole('menuitem', { name: 'Save' }).click()
+    return file
+}
+
+async function download(page: Page): Promise<{ name: string; bytes: Buffer }> {
+    const file = page.waitForEvent('download')
+    await exportButton(page).click()
+    const done = await file
+    await expect(dialog(page)).toHaveCount(0)
+    return {
+        name: done.suggestedFilename(),
+        bytes: await readFile(await done.path()),
+    }
+}
+
+function pngSize(bytes: Buffer): { width: number; height: number } {
+    expect(bytes.subarray(1, 4).toString()).toBe('PNG')
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
+}
+
+/** The colors of some pixels, like "19,126,206" */
+async function pixels(
+    page: Page,
+    bytes: Buffer,
+    type: string,
+    points: [number, number][],
+): Promise<string[]> {
+    return page.evaluate(
+        async ({ url, spots }) => {
+            const image = new Image()
+            image.src = url
+            await image.decode()
+            const canvas = document.createElement('canvas')
+            canvas.width = image.naturalWidth
+            canvas.height = image.naturalHeight
+            const context = canvas.getContext('2d')
+            context?.drawImage(image, 0, 0)
+            return spots.map(([x, y]) =>
+                context?.getImageData(x, y, 1, 1).data.slice(0, 3).join(),
+            )
+        },
+        {
+            url: `data:${type};base64,${bytes.toString('base64')}`,
+            spots: points,
+        },
+    ) as Promise<string[]>
+}
+
+/** Makes a large canvas stay blank, like Safari's does past its limit */
+async function limitCanvas(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        const read = CanvasRenderingContext2D.prototype.getImageData
+        CanvasRenderingContext2D.prototype.getImageData = function (
+            x: number,
+            y: number,
+            width: number,
+            height: number,
+        ) {
+            return this.canvas.width * this.canvas.height > 16_777_216
+                ? new ImageData(width, height)
+                : read.call(this, x, y, width, height)
+        }
+    })
+}
+
+for (const [kind, size, tile] of [
+    // Row 1 is shifted half a hex, so tile (1, 1) is centered 200px in
+    ['hex', { width: 650, height: 462 }, [200, 144]],
+    ['square', { width: 600, height: 500 }, [150, 150]],
+] as const) {
+    test(`a ${kind} map exports as a PNG at 100px per tile`, async ({
+        page,
+        isMobile,
+    }) => {
+        await openMap(page, mapOf(kind))
+        await openExport(page, isMobile)
+        await expect(dialog(page)).toContainText(
+            `Export size: ${size.width} × ${size.height} px`,
+        )
+        const { name, bytes } = await download(page)
+        expect(name).toBe(`map-${kind}-6x5.png`)
+        expect(pngSize(bytes)).toEqual(size)
+        const [x, y] = tile
+        expect(
+            await pixels(page, bytes, 'image/png', [
+                [x, y],
+                [x + 45, y],
+                // The empty tile beside it, then the last pixel
+                [x + 80, y],
+                [size.width - 1, size.height - 1],
+            ]),
+        ).toEqual(
+            // The square map's last pixel is on its border line
+            ['19,126,206', '19,126,206', '0,0,0', expect.any(String)],
+        )
+        await expect(
+            page.getByRole('button', {
+                name: isMobile ? 'More' : 'Export',
+                exact: true,
+            }),
+        ).toBeFocused()
+    })
+}
+
+test('WebP comes out as WebP, at the same size', async ({ page, isMobile }) => {
+    await openMap(page, mapOf('square'))
+    await openExport(page, isMobile)
+    await format(page, 'WebP').click()
+    const { name, bytes } = await download(page)
+    expect(name).toBe('map-square-6x5.webp')
+    expect(bytes.subarray(8, 12).toString()).toBe('WEBP')
+    // Smaller files, at the cost of colors being a shade off
+    const [color] = await pixels(page, bytes, 'image/webp', [[150, 150]])
+    const wanted = [19, 126, 206]
+    for (const [i, channel] of color.split(',').entries())
+        expect(Math.abs(Number(channel) - wanted[i])).toBeLessThanOrEqual(4)
+})
+
+test("WebP isn't offered where the browser would make a PNG instead", async ({
+    page,
+    isMobile,
+}) => {
+    await page.addInitScript(() => {
+        localStorage.setItem(
+            'map-maker-export',
+            JSON.stringify({ format: 'webp' }),
+        )
+        HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,'
+    })
+    await openMap(page, mapOf('hex'))
+    await openExport(page, isMobile)
+    await expect(dialog(page).getByRole('radio')).toHaveText(['PNG', 'SVG'])
+    await expect(format(page, 'PNG')).toBeChecked()
+})
+
+test('an SVG has the layers that are on, and its own fonts', async ({
+    page,
+    isMobile,
+}) => {
+    await openMap(page, mapOf('hex'))
+    async function exportSvg(changes: string[]): Promise<string> {
+        await openExport(page, isMobile)
+        await format(page, 'SVG').click()
+        for (const name of changes) await layer(page, name).click()
+        const { name, bytes } = await download(page)
+        expect(name).toBe('map-hex-6x5.svg')
+        return bytes.toString()
+    }
+    const plain = await exportSvg([])
+    expect(plain).toContain('width="650" height="462"')
+    expect(plain).toContain('stroke="#5b5f66"')
+    expect(plain).toContain('<clipPath')
+    expect(plain).not.toContain('<text')
+    expect(plain).not.toContain('@font-face')
+
+    const labeled = await exportSvg(['Labels'])
+    expect(labeled).toContain('>∞</text>')
+    expect(labeled).toContain('>EZ</text>')
+    expect(labeled.match(/url\(data:[^)]{500,}\)/g)).toHaveLength(2)
+    expect(labeled).toContain("font-family:'Site Infinity'")
+
+    // The choices so far are remembered
+    const fewer = await exportSvg(['Zones', 'Grid lines'])
+    expect(fewer).toContain('>∞</text>')
+    expect(fewer).not.toContain('>EZ</text>')
+    expect(fewer).not.toContain('<clipPath')
+    expect(fewer).not.toContain('stroke="#5b5f66"')
+
+    await page.reload()
+    await openExport(page, isMobile)
+    await expect(format(page, 'SVG')).toBeChecked()
+    await expect(layer(page, 'Labels')).toBeChecked()
+    await expect(layer(page, 'Zones')).not.toBeChecked()
+    await expect(layer(page, 'Grid lines')).not.toBeChecked()
+})
+
+test('the name goes in every file name, and stays with the map', async ({
+    page,
+    isMobile,
+}) => {
+    await openMap(page, mapOf('hex'))
+    await openExport(page, isMobile)
+    const name = dialog(page).getByRole('textbox', { name: 'Name' })
+    await expect(name).toHaveValue('')
+    await expect(name).toHaveAttribute('placeholder', 'map')
+    await name.fill('Frontiers: Ep. 3')
+    expect((await download(page)).name).toBe('frontiers-ep-3-hex-6x5.png')
+
+    const file = await save(page, isMobile)
+    expect(file.suggestedFilename()).toBe('frontiers-ep-3-hex-6x5.json')
+    const path = await file.path()
+
+    await page.reload()
+    await openExport(page, isMobile)
+    await expect(name).toHaveValue('Frontiers: Ep. 3')
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
+
+    // A new map has none
+    await page
+        .getByRole('button', {
+            name: isMobile ? 'New map' : 'Map',
+            exact: true,
+        })
+        .click()
+    if (!isMobile) await page.getByRole('menuitem', { name: 'New map' }).click()
+    await page.getByRole('button', { name: 'Discard' }).click()
+    await page.getByRole('radio', { name: 'Square' }).click()
+    await page.getByRole('button', { name: 'Create map' }).click()
+    await expect(
+        page.getByRole('application', { name: '30 × 30 square map' }),
+    ).toBeVisible()
+    await openExport(page, isMobile)
+    await expect(name).toHaveValue('')
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
+
+    // Loading the file brings it back
+    const picker = page.waitForEvent('filechooser')
+    await page
+        .getByRole('button', { name: isMobile ? 'More' : 'Map', exact: true })
+        .click()
+    await page.getByRole('menuitem', { name: 'Load' }).click()
+    await (await picker).setFiles(path)
+    await expect(
+        page.getByRole('application', { name: '6 × 5 hex map' }),
+    ).toBeVisible()
+    await openExport(page, isMobile)
+    await expect(name).toHaveValue('Frontiers: Ep. 3')
+})
+
+for (const [kind, px, size, edge] of [
+    // Just inside the left side of tile (1, 1), which would be empty at 100px per tile
+    ['hex', 87, { width: 4394, height: 3793 }, [137, 125]],
+    ['square', 81, { width: 4050, height: 4050 }, [88, 121]],
+] as const) {
+    test(`a ${kind} map too large for the browser comes out smaller, and says so`, async ({
+        page,
+        isMobile,
+    }) => {
+        await limitCanvas(page)
+        await openMap(page, mapOf(kind, 50, 50))
+        await openExport(page, isMobile)
+        const note = `This browser can't make an image this large. This one is ${px} px per ${kind}, so set the Foundry grid size to ${px}, or export SVG for full size.`
+        const width = (pixels: number): string => pixels.toLocaleString('en-US')
+        await expect(dialog(page)).toContainText(note)
+        await expect(dialog(page)).toContainText(
+            `Export size: ${width(size.width)} × ${width(size.height)} px`,
+        )
+        await format(page, 'SVG').click()
+        await expect(dialog(page)).not.toContainText("can't make")
+        await expect(dialog(page)).toContainText(
+            `Export size: ${width(kind === 'hex' ? 5050 : 5000)} ×`,
+        )
+        await format(page, 'PNG').click()
+        const { name, bytes } = await download(page)
+        expect(name).toBe(`map-${kind}-50x50-${px}px.png`)
+        expect(pngSize(bytes)).toEqual(size)
+        const [x, y] = edge
+        expect(await pixels(page, bytes, 'image/png', [[x, y]])).toEqual([
+            '19,126,206',
+        ])
+    })
+}
+
+test('a large map shows it’s busy before the drawing can freeze the page', async ({
+    page,
+    isMobile,
+}) => {
+    await page.addInitScript(() => {
+        // How many frames showed "Exporting…" by the time drawing the image started
+        let frames = 0
+        const watch = (): void => {
+            const button = document.querySelector('[role=dialog] [type=submit]')
+            if (button?.textContent === 'Exporting…') frames++
+            requestAnimationFrame(watch)
+        }
+        watch()
+        const fill = CanvasRenderingContext2D.prototype.fillRect
+        CanvasRenderingContext2D.prototype.fillRect = function (...box) {
+            const [x, , width] = box
+            if (x === 0 && width === 5050)
+                document.documentElement.dataset.busyFrames ??= String(frames)
+            fill.apply(this, box)
+        }
+    })
+    await openMap(page, mapOf('hex', 50, 50))
+    await openExport(page, isMobile)
+    await download(page)
+    const frames = await page.locator('html').getAttribute('data-busy-frames')
+    expect(Number(frames)).toBeGreaterThanOrEqual(1)
+})
+
+test('password managers leave the text fields alone', async ({
+    page,
+    isMobile,
+}) => {
+    const legend = [{ id: 'a', color: BLUE, height: 2, footprint: 1 }]
+    await openMap(page, { ...Object(mapOf('hex')), legend })
+    async function expectIgnored(field: Locator): Promise<void> {
+        for (const [name, value] of [
+            ['autocomplete', 'off'],
+            ['data-1p-ignore', 'true'],
+            ['data-lpignore', 'true'],
+            ['data-bwignore', 'true'],
+            ['data-form-type', 'other'],
+        ])
+            await expect(field).toHaveAttribute(name, value)
+    }
+    await openExport(page, isMobile)
+    await expectIgnored(dialog(page).getByRole('textbox', { name: 'Name' }))
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toHaveCount(0)
+    if (isMobile) return
+    await page.getByRole('radio', { name: /Height 2|Size 1/ }).click()
+    await expectIgnored(page.getByRole('textbox', { name: 'Name' }))
+    await expectIgnored(page.getByRole('textbox', { name: 'Height' }))
+    await page.getByRole('button', { name: BLUE }).click()
+    await expectIgnored(page.getByRole('textbox', { name: 'Hex' }))
+})
+
+test('a slow export says so and locks the dialog, and closing drops it', async ({
+    page,
+    isMobile,
+}) => {
+    // Holds each image until the test lets it go
+    await page.addInitScript(() => {
+        const make = HTMLCanvasElement.prototype.toBlob
+        HTMLCanvasElement.prototype.toBlob = function (done, ...options) {
+            make.call(
+                this,
+                (image) =>
+                    addEventListener('let-go', () => done(image), {
+                        once: true,
+                    }),
+                ...options,
+            )
+        }
+    })
+    const letGo = (): Promise<boolean> =>
+        page.evaluate(() => dispatchEvent(new Event('let-go')))
+    let downloads = 0
+    page.on('download', () => downloads++)
+    await openMap(page, mapOf('hex'))
+    await openExport(page, isMobile)
+    await exportButton(page).click()
+    const busy = dialog(page).getByRole('button', { name: 'Exporting…' })
+    await expect(busy).toHaveAttribute('aria-disabled', 'true')
+    await expect(busy).toBeFocused()
+
+    // Forced, since Playwright won't click a locked control by itself
+    await format(page, 'SVG').click({ force: true })
+    await expect(format(page, 'PNG')).toBeChecked()
+    await layer(page, 'Labels').click({ force: true })
+    await expect(layer(page, 'Labels')).not.toBeChecked()
+    await expect(
+        dialog(page).getByRole('textbox', { name: 'Name' }),
+    ).not.toBeEditable()
+
+    await dialog(page).getByRole('button', { name: 'Close' }).click()
+    await expect(dialog(page)).toHaveCount(0)
+    await letGo()
+
+    // Opened again, it's ready, and only this one downloads
+    await openExport(page, isMobile)
+    const file = page.waitForEvent('download')
+    await exportButton(page).click()
+    await expect(busy).toBeVisible()
+    await letGo()
+    await file
+    await expect(dialog(page)).toHaveCount(0)
+    expect(downloads).toBe(1)
+})
+
+test('when an image can’t be made, it says so and offers SVG', async ({
+    page,
+    isMobile,
+}) => {
+    await page.addInitScript(() => {
+        HTMLCanvasElement.prototype.toBlob = (done) => done(null)
+    })
+    let downloads = 0
+    page.on('download', () => downloads++)
+    await openMap(page, mapOf('hex'))
+    await openExport(page, isMobile)
+    await exportButton(page).click()
+    const message = dialog(page).getByRole('alert')
+    await expect(message).toHaveText("This device couldn't make the image.")
+    const instead = dialog(page).getByRole('button', {
+        name: 'Export SVG instead',
+    })
+    // Just above the Export button
+    const [above, below] = await Promise.all(
+        [instead, exportButton(page)].map(
+            async (at) => (await at.boundingBox())?.y ?? 0,
+        ),
+    )
+    expect(above).toBeLessThan(below)
+
+    await instead.click()
+    await expect(message).toHaveCount(0)
+    await expect(format(page, 'SVG')).toBeChecked()
+    await expect(exportButton(page)).toHaveText('Export SVG')
+    await expect(exportButton(page)).toBeFocused()
+    expect(downloads).toBe(0)
+    expect((await download(page)).name).toBe('map-hex-6x5.svg')
+})
+
+test('the dialog fits small screens and has no accessibility violations', async ({
+    page,
+    isMobile,
+}) => {
+    await limitCanvas(page)
+    if (isMobile) await page.setViewportSize({ width: 320, height: 568 })
+    await openMap(page, mapOf('hex', 50, 50))
+    await openExport(page, isMobile)
+    await expect(dialog(page)).toContainText('87 px per hex')
+    const overflow = await dialog(page).evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+    )
+    expect(overflow).toBe(0)
+    await expectNoAxeViolations(page)
+    expect((await savedMap(page)).tiles).toHaveLength(1)
+})

@@ -15,6 +15,7 @@ import {
 } from 'react-aria-components'
 import { cn } from 'cn'
 import { eyebrowClass } from '@/components/text-styles'
+import { notALogin } from './not-a-login'
 import { OBJECT_PALETTE } from './palette'
 
 const thumbClass =
@@ -54,7 +55,10 @@ export function ColorPicker({ color, recent, onChange }: ColorPickerProps) {
             </ColorSlider>
             <HexField className="flex items-center gap-3">
                 <Label className={eyebrowClass}>Hex</Label>
-                <Input className="h-8 w-full min-w-0 border-b border-input bg-transparent font-mono text-sm outline-none data-focused:border-ring" />
+                <Input
+                    {...notALogin}
+                    className="h-8 w-full min-w-0 border-b border-input bg-transparent font-mono text-sm outline-none data-focused:border-ring"
+                />
             </HexField>
             <Swatches label="Palette" colors={OBJECT_PALETTE} />
             {recent.length > 0 && (

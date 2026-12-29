@@ -1,0 +1,81 @@
+import { describe, expect, test } from 'vitest'
+import type { CellId } from '@/lib/grid/types'
+import { mapDrawing } from './map-drawing'
+import { newMapDoc, type MapDoc } from './map-state'
+import { mapSvg } from './map-svg'
+import type { ExportLayers } from './page-settings'
+import { GRID_LINE_COLOR } from './palette'
+import { customZoneKey } from './zones'
+
+const FIRE = customZoneKey({ name: 'A<b>&"', color: '#ff8800' })
+const MAP: MapDoc = {
+    ...newMapDoc({ kind: 'square', cols: 4, rows: 3 }),
+    tiles: new Map([['0,0', { color: '#137ece', height: 2, lastNumber: 2 }]]),
+    zones: new Map([[FIRE, new Set<CellId>(['2,1', '3,1'])]]),
+}
+const ALL: ExportLayers = { gridLines: true, zones: true, labels: true }
+
+function draw(layers: Partial<ExportLayers>) {
+    return mapDrawing(
+        MAP,
+        { ...ALL, ...layers },
+        ({ text, size }) => text.length * size,
+        0.25,
+    )
+}
+const textIn = (layers: Partial<ExportLayers>): string[] =>
+    draw(layers).flatMap((shape) => (shape.type === 'text' ? shape.text : []))
+const colorsIn = (layers: Partial<ExportLayers>): unknown[] =>
+    draw(layers).flatMap((shape) =>
+        shape.type === 'path' ? [shape.fill, shape.stroke?.color] : [],
+    )
+
+describe('mapDrawing', () => {
+    test('draws objects, grid lines, zones and labels', () => {
+        expect(textIn({})).toEqual(['2', 'A<B>&"'])
+        expect(colorsIn({})).toEqual(
+            expect.arrayContaining(['#137ece', GRID_LINE_COLOR, '#ff8800']),
+        )
+    })
+
+    test('each switch leaves out its own layer', () => {
+        expect(textIn({ labels: false })).toEqual([])
+        expect(colorsIn({ gridLines: false })).not.toContain(GRID_LINE_COLOR)
+        expect(colorsIn({ zones: false })).not.toContain('#ff8800')
+    })
+
+    test('without zones, their labels go too, and numbers stay', () => {
+        expect(textIn({ zones: false })).toEqual(['2'])
+    })
+
+    test('text sits on its baseline', () => {
+        const number = draw({}).find((shape) => shape.type === 'text')
+        // Height 2 in the middle of the first tile, at 41% of its size
+        expect(number).toMatchObject({ x: 50, y: 50 + 0.25 * 41, size: 41 })
+    })
+})
+
+describe('mapSvg', () => {
+    const svg = mapSvg({ width: 400, height: 300 }, draw({}), '@font-face{}')
+
+    test('is the size of the map', () => {
+        expect(svg).toMatch(
+            /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="400" height="300" viewBox="0 0 400 300"/,
+        )
+    })
+
+    test('escapes what people typed', () => {
+        expect(svg).toContain('>A&lt;B&gt;&amp;&quot;</text>')
+        expect(svg).not.toContain('<B>')
+    })
+
+    test('clips each zone to its own shape', () => {
+        expect(svg.match(/<clipPath id="zone-1"/g)).toHaveLength(1)
+        expect(svg).toContain('clip-path="url(#zone-1)"')
+    })
+
+    test('has fonts only when it’s given some', () => {
+        expect(svg).toContain('<style>@font-face{}</style>')
+        expect(mapSvg({ width: 1, height: 1 }, [], '')).not.toContain('<style')
+    })
+})

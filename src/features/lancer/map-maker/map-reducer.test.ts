@@ -153,6 +153,21 @@ describe('loading a map', () => {
     })
 })
 
+describe('naming a map', () => {
+    test('it stays through undo, and a new map has none', () => {
+        const undone = after(
+            start(),
+            paint(RED, '0,0'),
+            { type: 'renameMap', name: 'Ep. 3' },
+            { type: 'undo' },
+        )
+        expect(docOf(undone).name).toBe('Ep. 3')
+        expect(docOf(undone).tiles.size).toBe(0)
+        const grid = docOf(undone).grid
+        expect(docOf(after(undone, { type: 'newMap', grid })).name).toBe('')
+    })
+})
+
 describe('painting', () => {
     test('newest wins, only on the tiles it covers', () => {
         const { tiles } = docOf(

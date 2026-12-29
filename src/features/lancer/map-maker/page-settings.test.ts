@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { restoreMapSettings, restoreNewMapChoices } from './page-settings'
+import {
+    restoreExportSettings,
+    restoreMapSettings,
+    restoreNewMapChoices,
+} from './page-settings'
 
 describe('restoreNewMapChoices', () => {
     test('the first time: 30 × 30, with no grid type picked', () => {
@@ -38,4 +42,22 @@ describe('restoreMapSettings', () => {
         const saved = { rulers: false, swapZoom: true }
         expect(restoreMapSettings(saved)).toEqual(saved)
     })
+})
+
+test('export choices: anything missing or broken gets its default', () => {
+    const defaults = {
+        format: 'png',
+        gridLines: true,
+        zones: true,
+        labels: false,
+    }
+    for (const saved of [null, 'x', { format: 'gif', zones: 'no', labels: 1 }])
+        expect(restoreExportSettings(saved)).toEqual(defaults)
+    const chosen = {
+        format: 'svg',
+        gridLines: false,
+        zones: false,
+        labels: true,
+    }
+    expect(restoreExportSettings(chosen)).toEqual(chosen)
 })

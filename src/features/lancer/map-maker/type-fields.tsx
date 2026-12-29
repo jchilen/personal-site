@@ -25,6 +25,7 @@ import { MAX_NAME_LENGTH, sharedValue } from './legend'
 import { LOCK_REASONS } from './lock-reasons'
 import type { GridKind } from './map-state'
 import { footprintLabel } from './map-text'
+import { notALogin } from './not-a-login'
 import { loadRecentColors, storeRecentColor } from './page-settings-storage'
 import { pictureClass } from './panel-styles'
 import { DESKTOP_QUERY } from './screen-sizes'
@@ -233,7 +234,7 @@ export function NameField({
                 value={draft ?? name}
                 placeholder={autoName ?? nameBefore}
                 maxLength={MAX_NAME_LENGTH}
-                autoComplete="off"
+                {...notALogin}
                 onFocus={(event) => {
                     setNameBefore(name)
                     // Ready to type over. A click puts the cursor where it lands instead

@@ -190,6 +190,26 @@ test('warns before loading over a painted map', async ({ page }) => {
     ).toBeVisible()
 })
 
+test('a broken file changes nothing on the map', async ({ page }) => {
+    await seedMap(page, PAINTED_MAP)
+    await page.goto(PAGE)
+    const map = page.getByRole('application', { name: '6 × 5 hex map' })
+    await expect(map.getByText('2')).toBeVisible()
+    const picker = page.waitForEvent('filechooser')
+    await pickMapAction(page, 'Load')
+    await (await picker).setFiles('e2e/fixtures/not-a-map.txt')
+    const error = page.getByRole('alertdialog', {
+        name: "That file isn't a map from this page.",
+    })
+    await expect(error).toBeVisible()
+    await error.getByRole('button', { name: 'Close' }).click()
+    await expect(error).toHaveCount(0)
+    await expect(map.getByText('2')).toBeVisible()
+    // Nor was anything saved over it
+    await page.reload()
+    await expect(map.getByText('2')).toBeVisible()
+})
+
 test("says so when a file isn't a map", async ({ page }) => {
     await page.goto(PAGE)
     const picker = page.waitForEvent('filechooser')

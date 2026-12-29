@@ -18,6 +18,7 @@ import {
     type GridSize,
 } from './map-state'
 import { exportSizeLabel } from './map-text'
+import { notALogin } from './not-a-login'
 import { loadNewMapChoices, storeNewMapChoices } from './page-settings-storage'
 
 const GRID_OPTIONS: [GridKind, string][] = [
@@ -121,6 +122,7 @@ function LengthField({
             <Input
                 id={id}
                 inputMode="numeric"
+                {...notALogin}
                 {...inputProps}
                 className={cn(
                     numberInputClass,

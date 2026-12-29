@@ -9,6 +9,7 @@ const FIRE_KEY = customZoneKey({ name: 'Fire', color: '#ff8800' })
 const EMPTY_HEX = newMapDoc({ kind: 'hex', cols: 4, rows: 3 })
 
 const FULL: MapDoc = {
+    name: 'Frontiers: Ep. 3',
     grid: { kind: 'hex', cols: 4, rows: 3 },
     tiles: new Map([
         [
@@ -281,6 +282,31 @@ describe('restoreMap', () => {
         test('broken lists are skipped like any others', () => {
             const restored = restoreMap(old({ tiles: ['x', null, [1]] }))
             expect(restored?.tiles.size).toBe(0)
+        })
+    })
+
+    describe('the name', () => {
+        const older = (version: number): unknown =>
+            saved({ version, name: undefined })
+
+        test.each([1, 2])('a map from version %i has none', (version) => {
+            expect(restoreMap(older(version))?.name).toBe('')
+        })
+
+        test('version 2 keeps everything else', () => {
+            const { name, ...rest } = toSaved(FULL)
+            const restored = restoreMap(
+                JSON.parse(JSON.stringify({ ...rest, version: 2 })),
+            )
+            expect(name).not.toBe('')
+            expect(restored).toEqual({ ...FULL, name: '' })
+        })
+
+        test('one that isn’t text is dropped, and a long one is cut', () => {
+            expect(restoreMap(saved({ name: 7 }))?.name).toBe('')
+            expect(restoreMap(saved({ name: 'a'.repeat(99) }))?.name).toBe(
+                'a'.repeat(40),
+            )
         })
     })
 

@@ -10,6 +10,7 @@ import { LOWEST_HEIGHT, parseHeight, type HeightEdit } from './legend'
 import { LOCK_REASONS } from './lock-reasons'
 import { MAX_HEIGHT, type Height } from './map-state'
 import { heightLabel, heightRangeLabel } from './map-text'
+import { notALogin } from './not-a-login'
 import { pictureClass } from './panel-styles'
 
 type HeightFieldProps = {
@@ -112,7 +113,7 @@ export function HeightField({ heights, onEdit }: HeightFieldProps) {
                     id={id}
                     value={draft ?? label}
                     inputMode="decimal"
-                    autoComplete="off"
+                    {...notALogin}
                     onFocus={(event) => event.currentTarget.select()}
                     onChange={(event) => setDraft(event.target.value)}
                     onBlur={apply}

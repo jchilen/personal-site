@@ -51,6 +51,10 @@ async function openResize(page: Page): Promise<void> {
     await page.getByRole('button', { name: /^(Map|More)$/ }).click()
     await page.getByRole('menuitem', { name: 'Resize' }).click()
     await expect(dialog(page)).toBeVisible()
+    // It zooms open, so nothing is in its place until that's done
+    await dialog(page).evaluate((element) =>
+        Promise.all(element.getAnimations().map(({ finished }) => finished)),
+    )
 }
 
 /** Types numbers into the boxes and leaves the last one */
