@@ -75,6 +75,8 @@ export type Grid = {
     cells: readonly Cell[]
     /** The map's size in lattice units */
     size: Size
+    /** The exact center of the map's rectangle, which isn't always a tile's center, corner, or edge */
+    middle: LatticePoint
 
     has: (cell: Cell) => boolean
     /** True for a tile cut in half by the edge of the map */
@@ -95,7 +97,7 @@ export type Grid = {
 
     /** The tile under a point, or null if there isn't one */
     cellAt: (point: LatticePoint) => Cell | null
-    /** The nearest tile center, corner, or edge midpoint. Midpoints can end in .5. */
+    /** The nearest tile center, corner, or edge midpoint, or the map's middle. Some end in .5. */
     snapPoint: (point: LatticePoint) => LatticePoint
     /** The tiles from one tile to another, both included, with no gaps */
     line: (from: Cell, to: Cell) => Cell[]

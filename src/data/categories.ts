@@ -100,7 +100,7 @@ export const categories: Category[] = [
             {
                 title: 'Map Maker',
                 description:
-                    'Paint hex or square battle maps, then export them for Foundry.',
+                    'Paint hex or square battle maps, then export them.',
                 href: '/lancer/map-maker',
                 icon: IconHexagons,
                 actionLabel: 'Open map maker',

@@ -1,18 +1,27 @@
 import type { Grid, LatticePoint } from '@/lib/grid/types'
 
-// Where the crosshair can go: tile centers, corners, and the middles of tile edges.
+// Where the crosshair can go: tile centers, corners, the middles of tile edges, and the map's exact center.
 
 function tileUnits(value: number): string {
     // Rounds to two decimals, and Number drops the zeros at the end. Adding 0 turns -0 into 0
     return String(Number(value.toFixed(2)) + 0)
 }
 
+export function isDeadCenter(
+    { middle }: Grid,
+    { x, y }: LatticePoint,
+): boolean {
+    return x === middle.x && y === middle.y
+}
+
 /** "(12.5, 11)": in tiles, with the middle of the top left one at (0, 0) */
-export function guideLabel(grid: Grid, { x, y }: LatticePoint): string {
+export function guideLabel(grid: Grid, spot: LatticePoint): string {
+    const { x, y } = spot
     const origin = grid.center({ col: 0, row: 0 })
     const column = grid.center({ col: 1, row: 0 }).x - origin.x
     const row = grid.center({ col: 0, row: 1 }).y - origin.y
-    return `(${tileUnits((x - origin.x) / column)}, ${tileUnits((y - origin.y) / row)})`
+    const at = `(${tileUnits((x - origin.x) / column)}, ${tileUnits((y - origin.y) / row)})`
+    return isDeadCenter(grid, spot) ? `${at} DEAD CENTER` : at
 }
 
 // How much a sideways miss counts against a spot, compared to its distance
@@ -37,14 +46,17 @@ export function stepGuide(
                 : best,
         )
     const start = grid.toPixels(from, 1)
-    const spots = [cell, ...grid.adjacent(cell)].flatMap((near) => [
-        grid.center(near),
-        ...grid.corners(near),
-        ...grid.edges(near).map(({ from: a, to: b }) => ({
-            x: (a.x + b.x) / 2,
-            y: (a.y + b.y) / 2,
-        })),
-    ])
+    const spots = [
+        grid.middle,
+        ...[cell, ...grid.adjacent(cell)].flatMap((near) => [
+            grid.center(near),
+            ...grid.corners(near),
+            ...grid.edges(near).map(({ from: a, to: b }) => ({
+                x: (a.x + b.x) / 2,
+                y: (a.y + b.y) / 2,
+            })),
+        ]),
+    ]
     let best = from
     let bestCost = Infinity
     for (const spot of spots) {

@@ -124,6 +124,7 @@ function triangleAt({ x, y }: LatticePoint, flipped: boolean): Cell[] {
 
 export function hexRowsEvenGrid(cols: number, rows: number): Grid {
     const size = { width: 2 * cols + 1, height: 3 * (rows - 1) + 4 }
+    const middle = { x: size.width / 2, y: size.height / 2 }
 
     function has({ col, row }: Cell): boolean {
         if (row < 0 || row >= rows) return false
@@ -215,7 +216,8 @@ export function hexRowsEvenGrid(cols: number, rows: number): Grid {
         const midpoints = edges(cell).map(({ from, to }) => midpoint(from, to))
         return nearestPoint(
             point,
-            [centerOf(cell), ...corners(cell), ...midpoints],
+            // The first wins a tie
+            [middle, centerOf(cell), ...corners(cell), ...midpoints],
             squaredDistance,
         )
     }
@@ -304,6 +306,7 @@ export function hexRowsEvenGrid(cols: number, rows: number): Grid {
         rows,
         cells,
         size,
+        middle,
         has,
         isHalf,
         center: centerOf,

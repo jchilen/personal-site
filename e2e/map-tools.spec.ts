@@ -563,6 +563,32 @@ test.describe('with a mouse', () => {
         await expect(guideButton).toHaveAttribute('aria-pressed', 'false')
     })
 
+    test('the guide snaps to the exact center of the map', async ({ page }) => {
+        // On this one the center isn't on a tile's center, corner, or edge
+        const area = await openMap(page, {
+            ...HEX_MAP,
+            grid: { kind: 'hex', cols: 25, rows: 25 },
+        })
+        await tool(page, 'Guide').click()
+        const label = page.getByTestId('guide-label')
+        const box = await area.boundingBox()
+        if (!box) throw new Error('Not on the page')
+        const x = box.x + box.width / 2
+        const y = box.y + box.height / 2
+        // The whole map fits, at 25.5 tiles across and 38 / √3 down
+        const tile = Math.min(
+            box.width / 25.5,
+            (box.height * Math.sqrt(3)) / 38,
+        )
+        await page.mouse.move(x, y)
+        await expect(label).toHaveText('(12.25, 12) DEAD CENTER')
+        // The middle of tile 12, 12 is a quarter of a tile to the left
+        await page.mouse.move(x - tile / 4, y)
+        await expect(label).toHaveText('(12, 12)')
+        await page.mouse.click(x, y)
+        await expectSays(page, 'Placed guide at (12.25, 12) DEAD CENTER')
+    })
+
     test('Esc stops placing a guide', async ({ page }) => {
         const area = await openMap(page)
         await tool(page, 'Guide').click()

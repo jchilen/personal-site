@@ -41,6 +41,53 @@ const ARROWS = [
     { cols: 0, rows: -1 },
 ]
 
+describe('the map’s exact center', () => {
+    // One more row or column can move it from a tile's center to a corner, an edge, or none of them
+    test.each([
+        ['25 × 25 hex', hexRowsEvenGrid(25, 25), '(12.25, 12)'],
+        ['24 × 24 hex', hexRowsEvenGrid(24, 24), '(11.75, 11.5)'],
+        ['25 × 24 hex', hexRowsEvenGrid(25, 24), '(12.25, 11.5)'],
+        ['25 × 25 square', squareGrid(25, 25), '(12, 12)'],
+        ['24 × 24 square', squareGrid(24, 24), '(11.5, 11.5)'],
+        ['25 × 24 square', squareGrid(25, 24), '(12, 11.5)'],
+    ])('on a %s map', (_, grid, at) => {
+        const { width, height } = grid.size
+        const center = { x: width / 2, y: height / 2 }
+        const near = { x: center.x + 0.1, y: center.y - 0.1 }
+        for (const point of [center, near]) {
+            expect(grid.snapPoint(point)).toEqual(center)
+        }
+        expect(guideLabel(grid, center)).toBe(`${at} DEAD CENTER`)
+    })
+
+    test('is only taken when it’s the nearest, or tied for it', () => {
+        const grid = hexRowsEvenGrid(25, 25)
+        const tile = grid.center({ col: 12, row: 12 })
+        const between = (tile.x + grid.middle.x) / 2
+        const snap = (x: number) => grid.snapPoint({ x, y: tile.y })
+        expect(snap(between)).toEqual(grid.middle)
+        expect(snap(between - 0.01)).toEqual(tile)
+        expect(guideLabel(grid, tile)).toBe('(12, 12)')
+    })
+
+    test('is a stop for the arrow keys', () => {
+        const grid = hexRowsEvenGrid(25, 25)
+        const tile = grid.center({ col: 12, row: 12 })
+        const steps = [ARROWS[0], ARROWS[0], ARROWS[1], ARROWS[1]]
+        let point = tile
+        const labels = steps.map((arrow) => {
+            point = stepGuide(grid, point, arrow)
+            return guideLabel(grid, point)
+        })
+        expect(labels).toEqual([
+            '(12.25, 12) DEAD CENTER',
+            '(12.5, 12)',
+            '(12.25, 12) DEAD CENTER',
+            '(12, 12)',
+        ])
+    })
+})
+
 describe('stepping a guide with the arrow keys', () => {
     test('from a square’s center, goes to its edge, then the next center', () => {
         const start = square.center({ col: 3, row: 3 })
@@ -66,6 +113,7 @@ describe('stepping a guide with the arrow keys', () => {
         return new Set(
             grid.cells.flatMap((cell) =>
                 [
+                    grid.middle,
                     grid.center(cell),
                     ...grid.corners(cell),
                     ...grid.edges(cell).map(({ from, to }) => ({

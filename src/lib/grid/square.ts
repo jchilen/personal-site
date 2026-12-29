@@ -85,6 +85,7 @@ function line(from: Cell, to: Cell): Cell[] {
 
 export function squareGrid(cols: number, rows: number): Grid {
     const size = { width: 2 * cols, height: 2 * rows }
+    const middle = { x: cols, y: rows }
 
     const cells = Array.from({ length: rows }, (_, row) =>
         Array.from({ length: cols }, (_, col) => ({ col, row })),
@@ -135,7 +136,8 @@ export function squareGrid(cols: number, rows: number): Grid {
         const midpoints = edges(cell).map(({ from, to }) => midpoint(from, to))
         return nearestPoint(
             point,
-            [centerOf(cell), ...cornersOf(cell), ...midpoints],
+            // The first wins a tie
+            [middle, centerOf(cell), ...cornersOf(cell), ...midpoints],
             squaredDistance,
         )
     }
@@ -182,6 +184,7 @@ export function squareGrid(cols: number, rows: number): Grid {
         rows,
         cells,
         size,
+        middle,
         has,
         isHalf: () => false,
         center: centerOf,

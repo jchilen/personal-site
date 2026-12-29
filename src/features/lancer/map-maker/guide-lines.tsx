@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import type { Grid, LatticePoint, PixelPoint } from '@/lib/grid/types'
 import { cn } from 'cn'
-import { guideLabel } from './guide'
+import { clamp } from '@/lib/grid/cells'
+import { guideLabel, isDeadCenter } from './guide'
 import type { MapPointer } from './map-pointer'
 import { EXPORT_TILE_SIZE } from './map-text'
 import type { Viewport } from './viewport-store'
@@ -74,6 +75,7 @@ export function PlacingGuide(props: PlacingGuideProps) {
 }
 
 const LABEL_ROOM = { width: 130, height: 48 }
+const DEAD_CENTER_ROOM = { ...LABEL_ROOM, width: 230 }
 
 /** Its coordinates, beside the crosshair and always the same size */
 export function PlacingGuideLabel({
@@ -92,10 +94,14 @@ export function PlacingGuideLabel({
     const [left, top] = position.split(',').map(Number)
     const at: PixelPoint = { x: left, y: top }
     const isTouch = pointer.getSpot()?.isTouch ?? false
-    const onLeft = at.x > viewport.getState().visible.width - LABEL_ROOM.width
+    const { width } = viewport.getState().visible
+    const room = isDeadCenter(grid, spot) ? DEAD_CENTER_ROOM : LABEL_ROOM
+    const onLeft = at.x > width - room.width
+    // On a phone, the longer label can be too wide for either side
+    const isCentered = onLeft && at.x < room.width
     // A finger would cover anything right beside the crosshair
     const above = isTouch ? 64 : 12
-    const isBelow = at.y < LABEL_ROOM.height + above
+    const isBelow = at.y < room.height + above
     return (
         <span
             aria-hidden="true"
@@ -103,10 +109,13 @@ export function PlacingGuideLabel({
             className={cn(
                 'pointer-events-none absolute border bg-popover px-2 py-1 font-heading text-sm font-semibold whitespace-nowrap text-popover-foreground tabular-nums',
                 onLeft && '-translate-x-full',
+                isCentered && '-translate-x-1/2',
                 !isBelow && '-translate-y-full',
             )}
             style={{
-                left: at.x + (onLeft ? -12 : 12),
+                left: isCentered
+                    ? clamp(at.x, room.width / 2, width - room.width / 2)
+                    : at.x + (onLeft ? -12 : 12),
                 top: at.y + (isBelow ? 12 : -above),
             }}
         >
