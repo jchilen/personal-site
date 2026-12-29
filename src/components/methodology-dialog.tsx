@@ -85,7 +85,9 @@ function Chapters({ chapters, current, onChange }: ChaptersProps) {
     const nextRef = useRef<HTMLButtonElement>(null)
     // Each chapter's button in the list, so the open one can be scrolled into view
     const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+    // Phones scroll the row of chips and the chapter together. Wider screens scroll just the chapter
     const bodyRef = useRef<HTMLDivElement>(null)
+    const chapterRefs = useRef<(HTMLDivElement | null)[]>([])
     const last = chapters.length - 1
     const next = chapters.at(current + 1)
 
@@ -98,11 +100,12 @@ function Chapters({ chapters, current, onChange }: ChaptersProps) {
     }
 
     // On phones the list is a single row that scrolls sideways, so Back and Next could open a
-    // chapter whose chip is off screen. This brings it back into view. On wider screens the whole
-    // list is always visible, so it does nothing
+    // chapter whose chip is off screen. This brings it back into view. The list on wider screens only
+    // needs it when the window is too short for the whole list
     // A new chapter also starts at its top, rather than wherever the last one was scrolled to
     useEffect(() => {
         bodyRef.current?.scrollTo({ top: 0 })
+        chapterRefs.current[current]?.scrollTo({ top: 0 })
         tabRefs.current[current]?.scrollIntoView({
             block: 'nearest',
             inline: 'nearest',
@@ -118,17 +121,19 @@ function Chapters({ chapters, current, onChange }: ChaptersProps) {
             orientation={isList ? 'vertical' : 'horizontal'}
             className="flex min-h-0 flex-1 flex-col"
         >
-            {/* Scrolls only when the screen is too short for a chapter, like on a phone */}
+            {/* On wider screens, the list and each chapter scroll by themselves when the window is too
+                short for them. If this scrolled instead, it would go as far as the longest chapter,
+                and leave blank space under the others */}
             <div
                 ref={bodyRef}
-                className="min-h-0 flex-1 overflow-y-auto sm:grid sm:grid-cols-[14rem_minmax(0,1fr)]"
+                className="min-h-0 flex-1 max-sm:overflow-y-auto sm:grid sm:grid-cols-[14rem_minmax(0,1fr)] sm:grid-rows-[minmax(0,1fr)]"
             >
                 {/* A list down the side on wider screens. On phones it's one row of chips above the
-                    chapter, swiped sideways with its scroll bar hidden, so it never pushes the text
-                    off the screen */}
+                    chapter, swiped sideways, so it never pushes the text off the screen. The scroll bar
+                    is hidden on both: the row has no height to spare, and the list no width */}
                 <Tabs.List
                     aria-label="Chapters"
-                    className="[scrollbar-none] flex gap-1.5 overflow-x-auto px-6 pt-5 sm:flex-col sm:gap-0 sm:overflow-visible sm:border-r sm:px-0 sm:py-5"
+                    className="no-scrollbar flex gap-1.5 overflow-x-auto px-6 pt-5 sm:flex-col sm:gap-0 sm:overflow-x-hidden sm:overflow-y-auto sm:border-r sm:px-0 sm:py-5"
                 >
                     {chapters.map((chapter, index) => (
                         <Tabs.Trigger
@@ -142,7 +147,7 @@ function Chapters({ chapters, current, onChange }: ChaptersProps) {
                                 // Phones: outlined chips, gold when open
                                 'border px-2.5 py-1.5 data-[state=active]:border-primary data-[state=active]:bg-primary/10 data-[state=active]:text-primary',
                                 // Wider screens: a plain list with a gold bar beside the open chapter
-                                'sm:border-0 sm:border-l-2 sm:border-transparent sm:px-5 sm:py-2.5 sm:text-left sm:data-[state=active]:border-primary sm:data-[state=active]:bg-primary/5 sm:data-[state=active]:text-foreground',
+                                'sm:border-0 sm:border-l-2 sm:border-transparent sm:px-5 sm:py-2.5 sm:text-left sm:ring-inset sm:data-[state=active]:border-primary sm:data-[state=active]:bg-primary/5 sm:data-[state=active]:text-foreground',
                             )}
                         >
                             <span
@@ -160,14 +165,17 @@ function Chapters({ chapters, current, onChange }: ChaptersProps) {
                     visible. The dialog takes the height of the longest one, so it never changes size
                     as you move between them. Phones show just the open chapter instead, since the
                     longest is far too tall for their screens */}
-                <div className="grid p-6">
+                <div className="grid grid-rows-[minmax(0,1fr)]">
                     {chapters.map((chapter, index) => (
                         <Tabs.Content
                             key={chapter.title}
+                            ref={(node) => {
+                                chapterRefs.current[index] = node
+                            }}
                             value={String(index)}
                             forceMount
                             className={cn(
-                                'space-y-4 font-serif text-lg outline-none [grid-area:1/1] focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                                'space-y-4 p-6 font-serif text-lg outline-none [grid-area:1/1] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset sm:overflow-y-auto',
                                 'data-[state=active]:animate-in data-[state=active]:duration-300 data-[state=active]:fade-in-0 data-[state=inactive]:invisible max-sm:data-[state=inactive]:hidden',
                                 reducedMotionClass,
                             )}
