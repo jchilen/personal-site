@@ -148,20 +148,26 @@ export function BrushPicker({
         )
     }
 
+    // One choice, but a group for each list. Tabbing into a group goes straight to its lit item, so any
+    // other button inside it and before that item would be skipped
+    const groupProps = {
+        type: 'single',
+        orientation: 'vertical',
+        value: current.value,
+        onValueChange: (value: string): void => {
+            // Clicking the current brush again sends '', which still brings it up in the panel
+            const { choice } =
+                options.find((option) => option.value === value) ?? current
+            const isLocked =
+                choice.layer === 'zone' && !canPlaceZone(doc, choice.zone)
+            if (!isLocked) editor.pickBrush(choice)
+        },
+    } as const
+
     return (
-        <ToggleGroup.Root
-            type="single"
-            orientation="vertical"
+        <div
+            role="group"
             aria-label="Brush"
-            value={current.value}
-            onValueChange={(value) => {
-                // Clicking the current brush again sends '', which still brings it up in the panel
-                const { choice } =
-                    options.find((option) => option.value === value) ?? current
-                const isLocked =
-                    choice.layer === 'zone' && !canPlaceZone(doc, choice.zone)
-                if (!isLocked) editor.pickBrush(choice)
-            }}
             className="flex flex-col gap-(--card-spacing)"
         >
             {!part && (
@@ -174,44 +180,50 @@ export function BrushPicker({
             )}
             {part !== 'zones' && (
                 <div className="flex flex-col gap-1 px-3">
-                    {legend.map((type) => {
-                        const { value } = objectOption(type.id)
-                        const title = titleOf(type)
-                        return (
-                            <DeletableRow
-                                key={type.id}
-                                title={title}
-                                rowRef={flip.ref(value)}
-                                onDelete={() => deleteType(type)}
-                                showsTrash={showsTrash(value)}
-                                className={appearClass}
-                            >
-                                <ToggleGroup.Item
-                                    ref={rowRef(value)}
-                                    value={value}
-                                    aria-keyshortcuts="Delete"
-                                    className={cn(
-                                        choiceItemClass,
-                                        focusClass,
-                                        'flex h-auto w-full items-center gap-3 border-transparent py-2 pr-10 pl-3 text-left',
-                                    )}
+                    <ToggleGroup.Root
+                        {...groupProps}
+                        aria-label="Legend"
+                        className="flex flex-col gap-1"
+                    >
+                        {legend.map((type) => {
+                            const { value } = objectOption(type.id)
+                            const title = titleOf(type)
+                            return (
+                                <DeletableRow
+                                    key={type.id}
+                                    title={title}
+                                    rowRef={flip.ref(value)}
+                                    onDelete={() => deleteType(type)}
+                                    showsTrash={showsTrash(value)}
+                                    className={appearClass}
                                 >
-                                    <ObjectSwatch {...type} />
-                                    <span className="flex min-w-0 flex-col">
-                                        <span className="text-sm font-semibold wrap-break-word text-foreground">
-                                            {title}
+                                    <ToggleGroup.Item
+                                        ref={rowRef(value)}
+                                        value={value}
+                                        aria-keyshortcuts="Delete"
+                                        className={cn(
+                                            choiceItemClass,
+                                            focusClass,
+                                            'flex h-auto w-full items-center gap-3 border-transparent py-2 pr-10 pl-3 text-left',
+                                        )}
+                                    >
+                                        <ObjectSwatch {...type} />
+                                        <span className="flex min-w-0 flex-col">
+                                            <span className="text-sm font-semibold wrap-break-word text-foreground">
+                                                {title}
+                                            </span>
+                                            <span className="text-xs text-muted-foreground">
+                                                {footprintLabel(
+                                                    grid.kind,
+                                                    type.footprint,
+                                                )}
+                                            </span>
                                         </span>
-                                        <span className="text-xs text-muted-foreground">
-                                            {footprintLabel(
-                                                grid.kind,
-                                                type.footprint,
-                                            )}
-                                        </span>
-                                    </span>
-                                </ToggleGroup.Item>
-                            </DeletableRow>
-                        )
-                    })}
+                                    </ToggleGroup.Item>
+                                </DeletableRow>
+                            )
+                        })}
+                    </ToggleGroup.Root>
                     <div
                         ref={flip.ref('add type')}
                         className="mt-1 flex gap-1.5"
@@ -258,7 +270,11 @@ export function BrushPicker({
                     ref={flip.ref('zones')}
                     className="flex flex-col gap-3 px-3 pb-1"
                 >
-                    <div className="flex flex-wrap gap-2">
+                    <ToggleGroup.Root
+                        {...groupProps}
+                        aria-label="Zones"
+                        className="flex flex-wrap gap-2"
+                    >
                         {zones.map((zone) => {
                             const { value } = zoneOption(zone)
                             const { label, name, color } = zoneLook(zone)
@@ -313,7 +329,7 @@ export function BrushPicker({
                                 </DeletableRow>
                             )
                         })}
-                    </div>
+                    </ToggleGroup.Root>
                     <Hint label={addZoneLockedReason}>
                         <Button
                             type="button"
@@ -335,7 +351,7 @@ export function BrushPicker({
                     </Hint>
                 </div>
             )}
-        </ToggleGroup.Root>
+        </div>
     )
 }
 

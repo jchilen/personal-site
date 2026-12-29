@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import {
     IconHeartPlus,
+    IconHexagons,
     IconHome,
     IconIcosahedron,
     IconNews,
@@ -95,6 +96,14 @@ export const categories: Category[] = [
                     'Which Lancer frames can take the most punishment.',
                 href: '/lancer/survivability',
                 icon: IconHeartPlus,
+            },
+            {
+                title: 'Map Maker',
+                description:
+                    'Paint hex or square battle maps, then export them for Foundry.',
+                href: '/lancer/map-maker',
+                icon: IconHexagons,
+                actionLabel: 'Open map maker',
             },
             {
                 title: 'Frontier Foundry Gallery',

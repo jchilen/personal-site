@@ -1,20 +1,8 @@
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { expectNoAxeViolations, pickMapAction } from './map-helpers'
 import { PAINTED_MAP, seedMap } from './seed-map'
 
 const PAGE = '/lancer/map-maker'
-
-/** Picks an action from the desktop Map menu, or wherever the phone layout keeps it */
-async function pickMapAction(page: Page, name: string): Promise<void> {
-    const mapMenu = page.getByRole('button', { name: 'Map', exact: true })
-    const more = page.getByRole('button', { name: 'More' })
-    await expect(mapMenu.or(more)).toBeVisible()
-    if (await mapMenu.isVisible()) await mapMenu.click()
-    else if (name === 'New map')
-        return page.getByRole('button', { name }).click()
-    else await more.click()
-    await page.getByRole('menuitem', { name }).click()
-}
 
 async function createMap(page: Page, grid: 'Hex' | 'Square'): Promise<void> {
     await page.getByRole('radio', { name: grid }).click()
@@ -27,14 +15,6 @@ async function expectNoScrolling(page: Page): Promise<void> {
         return [scrollWidth - innerWidth, scrollHeight - innerHeight]
     })
     expect(Math.max(...overflow)).toBeLessThanOrEqual(0)
-}
-
-async function expectNoAxeViolations(page: Page): Promise<void> {
-    // Contrast isn't audited on this site
-    const { violations } = await new AxeBuilder({ page })
-        .disableRules('color-contrast')
-        .analyze()
-    expect(violations).toEqual([])
 }
 
 test('starts with the new map form, and needs a grid type', async ({
@@ -322,17 +302,13 @@ test('has no accessibility problems, empty or with a map', async ({ page }) => {
     await expectNoAxeViolations(page)
 })
 
-test('normal pages keep their footer, and opening the page focuses its heading', async ({
+test('the home page links to it, and it opens without a footer, on its heading', async ({
     page,
 }) => {
     await page.goto('/')
     await expect(page.getByRole('contentinfo')).toBeVisible()
-    // Nothing links to the Map Maker until its card is added, so this follows the router's own
-    // history event, as the browser's Back button does
-    await page.evaluate((path) => {
-        history.pushState(null, '', path)
-        dispatchEvent(new PopStateEvent('popstate'))
-    }, PAGE)
+    await page.getByRole('radio', { name: 'Lancer' }).click()
+    await page.getByRole('link', { name: 'Map Maker' }).click()
     await expect(
         page.getByRole('heading', { name: 'Map Maker', level: 1 }),
     ).toBeFocused()

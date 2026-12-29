@@ -104,8 +104,8 @@ test.describe('in the desktop layout', () => {
         test('starts with four sizes', async ({ page }) => {
             await openMap(page, DEFAULT_MAP)
             const rows = page
-                .getByRole('radiogroup', { name: 'Brush' })
-                .getByRole('radio', { name: /^Size/ })
+                .getByRole('radiogroup', { name: 'Legend' })
+                .getByRole('radio')
             await expect(rows).toHaveText([
                 /Size ½.*1 hex/,
                 /Size 1.*1 hex/,
@@ -770,6 +770,62 @@ test.describe('in the desktop layout', () => {
             await trigger.press('Control+z')
             await expect(trigger).toHaveText('#e66e6a')
         })
+    })
+
+    test('Tab reaches everything in the left panel, also after a click there', async ({
+        page,
+    }) => {
+        await openMap(page, MAP)
+        const stops = [
+            button(page, 'Reset legend'),
+            brush(page, 'Crates'),
+            button(page, 'Add type'),
+            brush(page, 'EZ'),
+            button(page, 'Add custom zone'),
+        ]
+        await brush(page, 'EZ').click()
+        await button(page, 'Settings').focus()
+        for (const stop of stops) {
+            await page.keyboard.press('Tab')
+            await expect(stop).toBeFocused()
+        }
+        for (const stop of stops.toReversed().slice(1)) {
+            await page.keyboard.press('Shift+Tab')
+            await expect(stop).toBeFocused()
+        }
+    })
+
+    test('a tooltip stays open when moving focus scrolls its panel', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 1280, height: 520 })
+        await openMap(page, {
+            ...MAP,
+            customZoneTypes: Array.from({ length: 24 }, (_, i) => ({
+                id: `${i}`,
+                name: `Zone ${i}`,
+                color: '#ff8800',
+                stampSize: 1,
+            })),
+        })
+        const addZone = button(page, 'Add custom zone')
+        await expect(addZone).not.toBeInViewport()
+        await brush(page, 'OZ').focus()
+        await page.keyboard.press('Tab')
+        await expect(addZone).toBeFocused()
+        await expect(addZone).toBeInViewport()
+        // Browsers report scrolling with the next frame
+        await page.evaluate(
+            () =>
+                new Promise((done) => {
+                    requestAnimationFrame(() => requestAnimationFrame(done))
+                }),
+        )
+        await expect(addZone).toHaveAccessibleDescription(
+            "There can't be more than 24 custom zones",
+        )
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('tooltip')).toHaveCount(0)
     })
 
     test('a legend type fits a 1280 × 620 window, and only it scrolls in a shorter one', async ({

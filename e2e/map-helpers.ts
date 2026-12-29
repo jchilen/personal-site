@@ -30,6 +30,18 @@ export async function spot(
     ]
 }
 
+/** Picks an action from the desktop Map menu, or wherever the phone layout keeps it */
+export async function pickMapAction(page: Page, name: string): Promise<void> {
+    const mapMenu = page.getByRole('button', { name: 'Map', exact: true })
+    const more = page.getByRole('button', { name: 'More' })
+    await expect(mapMenu.or(more)).toBeVisible()
+    if (await mapMenu.isVisible()) await mapMenu.click()
+    else if (name === 'New map')
+        return page.getByRole('button', { name }).click()
+    else await more.click()
+    await page.getByRole('menuitem', { name }).click()
+}
+
 export function tool(page: Page, name: string): Locator {
     return page
         .getByRole('group', { name: 'Tools' })
@@ -38,7 +50,7 @@ export function tool(page: Page, name: string): Locator {
 
 export function brush(page: Page, name: string): Locator {
     return page
-        .getByRole('radiogroup', { name: 'Brush' })
+        .getByRole('group', { name: 'Brush' })
         .getByRole('radio', { name })
 }
 
