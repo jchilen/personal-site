@@ -67,9 +67,10 @@ async function expectMoved(
     await expect
         .poll(async () => {
             const after = await rulerSpot(page)
+            // Adding 0 turns -0 into 0, which toEqual tells apart
             return [
-                Math.round(after.x - before.x),
-                Math.round(after.y - before.y),
+                Math.round(after.x - before.x) + 0,
+                Math.round(after.y - before.y) + 0,
             ]
         })
         .toEqual([dx, dy])
@@ -444,6 +445,46 @@ test.describe('with a mouse', () => {
             await expectMoved(page, before, [60, 40])
         })
     }
+
+    test('a pan slides the rulers and the map, and changes nothing else', async ({
+        page,
+    }) => {
+        const map = await openMap(page)
+        await pickZoom(page, '100%')
+        const before = await rulerSpot(page)
+        const { x, y } = await middleOf(map)
+        await page.mouse.move(x, y)
+        await page.mouse.down({ button: 'middle' })
+        // Away from the edges, whose buttons lock and unlock
+        await page.mouse.move(x - 60, y - 60)
+        await expectMoved(page, before, [-60, -60])
+        await page.evaluate(() => {
+            const changed = new Set<string>()
+            new MutationObserver((changes) => {
+                for (const { target } of changes) {
+                    if (!(target instanceof Element)) continue
+                    const slides = target.matches('[role="toolbar"], svg > g')
+                    // The ghost and the landing outline follow the pointer
+                    const follows = target.closest(
+                        '[data-testid="placement-preview"]',
+                    )
+                    if (!slides && !follows) changed.add(target.outerHTML)
+                }
+                document.body.dataset.changed = String(changed.size)
+            }).observe(document.querySelector('main') ?? document.body, {
+                attributes: true,
+                childList: true,
+                characterData: true,
+                subtree: true,
+            })
+        })
+        for (let step = 1; step <= 10; step++) {
+            await page.mouse.move(x - 60 - step, y - 60 - step)
+        }
+        await expectMoved(page, before, [-70, -70])
+        await expect(page.locator('body')).toHaveAttribute('data-changed', '0')
+        await page.mouse.up({ button: 'middle' })
+    })
 
     test('Space and a drag pan, without pressing the last button again', async ({
         page,

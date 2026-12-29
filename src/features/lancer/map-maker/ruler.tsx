@@ -1,10 +1,11 @@
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { ToggleGroup } from 'radix-ui'
 import { cn } from 'cn'
 import type { Grid } from '@/lib/grid/types'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { rulerMarks, RULER_BUTTON_SIZE } from './ruler-numbers'
 import { useViewport } from './use-viewport'
-import type { Viewport } from './viewport-store'
+import type { Viewport, ViewportState } from './viewport-store'
 
 export type RulerAxis = 'columns' | 'rows'
 
@@ -20,6 +21,48 @@ function linePosition(grid: Grid, axis: RulerAxis, index: number): number {
     return axis === 'columns' ? x : y
 }
 
+/** The first and last marks between the ends of the ruler, or none */
+function marksInView(
+    grid: Grid,
+    axis: RulerAxis,
+    count: number,
+    { view, visible }: ViewportState,
+): number[] {
+    const [start, length] =
+        axis === 'columns' ? [view.x, visible.width] : [view.y, visible.height]
+    const indexes = Array.from({ length: count }, (_, index) => index).filter(
+        (index) => {
+            const at = linePosition(grid, axis, index) * view.zoom + start
+            return at >= 0 && at <= length
+        },
+    )
+    return indexes.length > 0 ? [indexes[0], indexes[indexes.length - 1]] : []
+}
+
+/** Moves the ruler along with the map, without rendering anything */
+function useMovingRuler(
+    viewport: Viewport,
+    rulerRef: RefObject<HTMLElement | null>,
+    axis: RulerAxis,
+): void {
+    useLayoutEffect(() => {
+        // In whole screen pixels, so the numbers and ticks stay sharp
+        const sharp = (length: number): number =>
+            Math.round(length * devicePixelRatio) / devicePixelRatio
+        const update = (): void => {
+            const { x, y } = viewport.getState().view
+            // A map smaller than its frame is centered, and the ruler moves in to stay beside it
+            const [right, down] =
+                axis === 'columns' ? [x, Math.max(0, y)] : [Math.max(0, x), y]
+            if (rulerRef.current) {
+                rulerRef.current.style.transform = `translate(${sharp(right)}px, ${sharp(down)}px)`
+            }
+        }
+        update()
+        return viewport.subscribe(update)
+    }, [viewport, rulerRef, axis])
+}
+
 type RulerProps = {
     axis: RulerAxis
     grid: Grid
@@ -30,22 +73,30 @@ type RulerProps = {
 
 /** The numbers along one side of the map. Clicking one draws its line across the map */
 export function Ruler({ axis, grid, viewport, lit, onChange }: RulerProps) {
-    const { view, visible } = useViewport(viewport, (state) => state)
     const isColumns = axis === 'columns'
-    const { marks, hasTicks } = rulerMarks({
-        count: isColumns ? grid.cols : grid.rows,
-        positionOf: (index) =>
-            linePosition(grid, axis, index) * view.zoom +
-            (isColumns ? view.x : view.y),
-        length: isColumns ? visible.width : visible.height,
+    const count = isColumns ? grid.cols : grid.rows
+    const zoom = useViewport(viewport, ({ view }) => view.zoom)
+    // As text, so panning only renders this again when a mark comes into view or leaves it
+    const inView = useViewport(viewport, (state) =>
+        marksInView(grid, axis, count, state).join(' '),
+    )
+    const [first, last] = inView.split(' ').map(Number)
+    const { marks: allMarks, hasTicks } = rulerMarks({
+        count,
+        positionOf: (index) => linePosition(grid, axis, index) * zoom,
+        length: Infinity,
         lit,
     })
+    const marks = allMarks.filter(
+        ({ index }) => index >= first && index <= last,
+    )
     const side = isColumns ? 'left' : 'top'
-    // A map smaller than its frame is centered, and the ruler moves in to stay beside it
-    const inset = Math.max(0, isColumns ? view.y : view.x)
+    const rulerRef = useRef<HTMLDivElement>(null)
+    useMovingRuler(viewport, rulerRef, axis)
 
     return (
         <ToggleGroup.Root
+            ref={rulerRef}
             type="multiple"
             aria-label={isColumns ? 'Columns' : 'Rows'}
             // One Tab stop for the whole ruler, then arrow keys along it
@@ -56,9 +107,6 @@ export function Ruler({ axis, grid, viewport, lit, onChange }: RulerProps) {
                 'pointer-events-none relative z-1',
                 isColumns ? 'h-8' : 'w-8',
             )}
-            style={{
-                transform: `translate${isColumns ? 'Y' : 'X'}(${inset}px)`,
-            }}
         >
             {hasTicks &&
                 marks.map(({ index, position, numbered }) => (

@@ -220,20 +220,30 @@ function PadShape({
     )
 }
 
+type SideButtonProps = Omit<PadShapeProps, 'lockedReason'> &
+    ViewControlsProps & { side: MapSide }
+
+/** Renders again only when its side comes into view or leaves it, not all through a pan */
+function SideButton({ side, viewport, hasMap, ...shape }: SideButtonProps) {
+    const isInView = useViewport(
+        viewport,
+        ({ view, map, visible }) => sidesInView(view, map, visible)[side],
+    )
+    const sideReason = isInView ? atSideReason(side) : undefined
+    return (
+        <PadShape
+            {...shape}
+            lockedReason={hasMap ? sideReason : LOCK_REASONS.noMap}
+        />
+    )
+}
+
 /** Moves around the map without dragging. Buttons lock once there's no more map that way */
 export function PanPad({
     viewport,
     hasMap,
     phoneLayout = false,
 }: ViewControlsProps & { phoneLayout?: boolean }) {
-    const { view, map, visible } = useViewport(viewport, (state) => state)
-    const inView = sidesInView(view, map, visible)
-
-    function lockedReason(side: MapSide): string | undefined {
-        if (!hasMap) return LOCK_REASONS.noMap
-        return inView[side] ? atSideReason(side) : undefined
-    }
-
     return (
         <div
             role="group"
@@ -246,12 +256,14 @@ export function PanPad({
             {PAD_BUTTONS.map(
                 ({ label, icon, place, side, pointsOut, onClick }) => (
                     <div key={label} className={place}>
-                        <PadShape
+                        <SideButton
                             label={label}
                             icon={icon}
                             points={pointsOut ? ARROWS[side] : SQUARE}
                             phoneLayout={phoneLayout}
-                            lockedReason={lockedReason(side)}
+                            side={side}
+                            viewport={viewport}
+                            hasMap={hasMap}
                             onClick={() => onClick(viewport)}
                         />
                     </div>
