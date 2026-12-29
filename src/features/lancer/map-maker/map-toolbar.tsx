@@ -6,6 +6,7 @@ import {
     IconDots,
     IconDownload,
     IconFilePlus,
+    IconHelp,
     IconMap,
     IconSettings,
     IconUpload,
@@ -14,10 +15,12 @@ import { cn } from 'cn'
 import { lockedButtonClass } from '@/components/field-styles'
 import { Hint } from '@/components/hint'
 import { Button } from '@/components/ui/button'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { useModeSwitch } from '@/hooks/use-mode-switch'
 import { ActionMenu, type MenuAction } from './action-menu'
 import { LOCK_REASONS } from './lock-reasons'
 import type { GridSize } from './map-state'
+import { TIGHT_DESKTOP_QUERY } from './screen-sizes'
 import {
     Divider,
     IconButton,
@@ -37,11 +40,12 @@ export type MapToolbarProps = HistoryControls & {
     onLoad: () => void
     onSave: () => void
     onExport: () => void
+    onOpenHelp: () => void
     onOpenSettings: () => void
 }
 
 type MapActions = Record<
-    'newMap' | 'resize' | 'load' | 'save' | 'export' | 'settings',
+    'newMap' | 'resize' | 'load' | 'save' | 'help' | 'export' | 'settings',
     MenuAction
 >
 
@@ -53,6 +57,7 @@ function mapActions({
     onLoad,
     onSave,
     onExport,
+    onOpenHelp,
     onOpenSettings,
 }: MapToolbarProps): MapActions {
     const noMap = size ? undefined : LOCK_REASONS.noMap
@@ -71,6 +76,7 @@ function mapActions({
             lockedReason: noMap,
             onSelect: onSave,
         },
+        help: { label: 'Help', icon: IconHelp, onSelect: onOpenHelp },
         export: {
             label: 'Export',
             icon: IconDownload,
@@ -85,6 +91,26 @@ function mapActions({
     }
 }
 
+/** Outlined in gold: easy to find, without competing with Export's solid gold */
+function HelpButton({ onClick }: { onClick: () => void }) {
+    const isTight = useMediaQuery(TIGHT_DESKTOP_QUERY)
+    return (
+        <Hint label={isTight ? 'Help' : null}>
+            <Button
+                type="button"
+                variant="outline"
+                size={isTight ? 'icon-sm' : 'sm'}
+                aria-label={isTight ? 'Help' : undefined}
+                onClick={onClick}
+                className="border-primary text-primary hover:bg-primary/10 hover:text-primary dark:hover:bg-primary/10"
+            >
+                <IconHelp data-icon={isTight ? undefined : 'inline-start'} />
+                {!isTight && 'Help'}
+            </Button>
+        </Hint>
+    )
+}
+
 /** The desktop toolbar: always one row */
 export function DesktopToolbar(props: MapToolbarProps) {
     const { size, onOpenSettings } = props
@@ -92,7 +118,7 @@ export function DesktopToolbar(props: MapToolbarProps) {
     const exportLocked = actions.export.lockedReason
 
     return (
-        <div className="flex items-center gap-2 px-6">
+        <div className="flex items-center gap-2 px-6 tight-desktop:gap-1.5">
             <ActionMenu
                 actions={[
                     actions.newMap,
@@ -115,7 +141,8 @@ export function DesktopToolbar(props: MapToolbarProps) {
                 editor={props.editor}
                 lockedReason={size ? undefined : LOCK_REASONS.noMap}
             />
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2 tight-desktop:gap-1.5">
+                <HelpButton onClick={props.onOpenHelp} />
                 <Hint label={exportLocked ?? null}>
                     <Button
                         type="button"
@@ -172,6 +199,7 @@ export function PhoneToolbar({
                         actions.resize,
                         actions.load,
                         actions.save,
+                        actions.help,
                         actions.export,
                         actions.settings,
                         { label, icon, onSelect: switchMode },

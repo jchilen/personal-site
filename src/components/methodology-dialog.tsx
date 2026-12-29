@@ -21,8 +21,17 @@ export type Chapter = {
 }
 
 type MethodologyDialogProps = {
+    /** Above the title, and on the button */
+    label?: string
     title: string
     chapters: Chapter[]
+    /** For a page that opens it from its own button or a menu. The dialog then has no button */
+    openedElsewhere?: {
+        open: boolean
+        onClose: () => void
+        /** Puts focus back where it belongs, once the dialog is gone */
+        onCloseAutoFocus: (event: Event) => void
+    }
 }
 
 /**
@@ -30,27 +39,38 @@ type MethodologyDialogProps = {
  * at a time. For tools that need the page's full width and its margins, where MethodologyLayout's
  * side panel would get in the way
  */
-export function MethodologyDialog({ title, chapters }: MethodologyDialogProps) {
+export function MethodologyDialog({
+    label = 'Methodology',
+    title,
+    chapters,
+    openedElsewhere,
+}: MethodologyDialogProps) {
     // Kept out here because the dialog's content leaves the page when it closes, and anything held
     // in there would go with it. Out here it lasts until the page reloads, so reopening the dialog
     // goes back to the chapter you were reading
     const [current, setCurrent] = useState(0)
     return (
-        <Dialog>
-            <DialogTrigger asChild>
-                <Button variant="framed" size="sm">
-                    Methodology
-                    <IconPlus data-icon="inline-end" />
-                </Button>
-            </DialogTrigger>
+        <Dialog
+            open={openedElsewhere?.open}
+            onOpenChange={openedElsewhere?.onClose}
+        >
+            {!openedElsewhere && (
+                <DialogTrigger asChild>
+                    <Button variant="framed" size="sm">
+                        {label}
+                        <IconPlus data-icon="inline-end" />
+                    </Button>
+                </DialogTrigger>
+            )}
             {/* No separate description: the chapters themselves follow the title */}
             <DialogContent
                 aria-describedby={undefined}
+                onCloseAutoFocus={openedElsewhere?.onCloseAutoFocus}
                 className={`flex max-h-[85svh] flex-col gap-0 p-0 max-sm:h-[85svh] sm:max-w-4xl ${reducedMotionClass}`}
             >
                 <div className="border-b p-6 pr-16">
                     <Eyebrow className="font-semibold text-foreground dark:text-primary">
-                        Methodology
+                        {label}
                     </Eyebrow>
                     <DialogTitle className="mt-2 text-xl tracking-widest">
                         {title}
@@ -191,14 +211,14 @@ function Chapters({ chapters, current, onChange }: ChaptersProps) {
 
             {/* Hidden rather than removed at either end, so the row never shifts. Three columns, with
             the outer two always the same width, so the counter stays centered however long the
-            Next button's chapter name is */}
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-t px-6 py-4">
+            Next button's chapter name is. The narrowest phones need less padding to fit all three */}
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-t px-6 py-4 max-[359px]:gap-2">
                 <Button
                     ref={backRef}
                     type="button"
                     variant="outline"
                     className={cn(
-                        'justify-self-start',
+                        'justify-self-start max-[359px]:pr-2.5 max-[359px]:has-data-[icon=inline-start]:pl-2.5',
                         current === 0 && 'invisible',
                     )}
                     onClick={() => goTo(current - 1)}
@@ -206,14 +226,17 @@ function Chapters({ chapters, current, onChange }: ChaptersProps) {
                     <IconArrowLeft data-icon="inline-start" />
                     Back
                 </Button>
-                <p className="font-heading text-xs tracking-widest text-muted-foreground uppercase tabular-nums">
+                <p className="font-heading text-xs tracking-widest whitespace-nowrap text-muted-foreground uppercase tabular-nums">
                     {current + 1} of {chapters.length}
                 </p>
                 <Button
                     ref={nextRef}
                     type="button"
                     variant="outline"
-                    className={cn('justify-self-end', !next && 'invisible')}
+                    className={cn(
+                        'justify-self-end max-[359px]:pl-2.5 max-[359px]:has-data-[icon=inline-end]:pr-2.5',
+                        !next && 'invisible',
+                    )}
                     onClick={() => goTo(current + 1)}
                 >
                     {/* One span, so the button's gap doesn't land between "Next" and the colon. The next

@@ -30,6 +30,7 @@ import {
     ResetLegendDialog,
     SettingsDialog,
 } from './map-dialogs'
+import { MapHelp } from './map-help'
 import { downloadMap, readMapFile } from './map-file'
 import { LegendZonesPanel } from './map-panels'
 import {
@@ -71,6 +72,7 @@ type OpenDialog =
     | 'resetLegend'
     | 'resize'
     | 'export'
+    | 'help'
 
 export function MapMakerPage() {
     const { state, dispatch, rejected } = useMapState()
@@ -259,6 +261,7 @@ export function MapMakerPage() {
         onLoad: pickFile,
         onSave: () => doc && downloadMap(doc),
         onExport: () => openDialog('export'),
+        onOpenHelp: () => openDialog('help'),
         onOpenSettings: () => openDialog('settings'),
     }
     const phoneTools = (
@@ -463,6 +466,7 @@ export function MapMakerPage() {
                     onRename={(name) => dispatch({ type: 'renameMap', name })}
                 />
             )}
+            <MapHelp {...dialogProps} open={dialog === 'help'} />
             <DiscardDialog
                 {...dialogProps}
                 open={dialog === 'discard'}

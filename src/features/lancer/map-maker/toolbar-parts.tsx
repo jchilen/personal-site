@@ -168,7 +168,7 @@ function ToolButton({
                 }}
                 className={cn(
                     choiceItemClass,
-                    'flex h-9 items-center justify-center gap-1.5 px-3 font-heading text-[11px] font-medium tracking-widest uppercase outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30',
+                    'flex h-9 items-center justify-center gap-1.5 px-3 font-heading text-[11px] font-medium tracking-widest uppercase outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 tight-desktop:px-2.5',
                     phoneLayout &&
                         'size-11 px-0 max-[359px]:size-9 sideways:size-9',
                     turnsOff && turnsOffClass,
@@ -205,7 +205,7 @@ export function ToolButtons({
         <div
             role="group"
             aria-label="Tools"
-            className="flex shrink-0 items-center gap-2 max-sm:gap-1.5 max-md:sideways:gap-1"
+            className="flex shrink-0 items-center gap-2 max-sm:gap-1.5 tight-desktop:gap-1.5 max-md:sideways:gap-1"
         >
             {TOOLS.map(({ tool, label, icon }) => {
                 const pressed = isOpen && !placing && tool === current

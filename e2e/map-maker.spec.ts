@@ -315,41 +315,45 @@ test('the home page links to it, and it opens without a footer, on its heading',
     await expect(page.getByRole('contentinfo')).toHaveCount(0)
 })
 
-test('the toolbar fits the narrowest desktop window with Erase active', async ({
-    page,
-}) => {
-    await page.setViewportSize({ width: 1200, height: 800 })
-    // The widest size label there is
-    await seedMap(page, {
-        ...PAINTED_MAP,
-        grid: { kind: 'square', cols: 50, rows: 50 },
+// The narrowest desktop window, and the narrowest with the Help button's name
+for (const width of [1200, 1300]) {
+    test(`the toolbar fits a ${width}px window with Erase active`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width, height: 800 })
+        // The widest size label there is
+        await seedMap(page, {
+            ...PAINTED_MAP,
+            grid: { kind: 'square', cols: 50, rows: 50 },
+        })
+        await page.goto(PAGE)
+        await expect(page.getByText('50 × 50 square map')).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+
+        await page.getByRole('button', { name: 'Erase' }).click()
+        await expect(
+            page.getByRole('radiogroup', { name: 'Eraser size' }),
+        ).toBeVisible()
+
+        const [guide, help, exportButton, settings] = await Promise.all(
+            ['Guide', 'Help', 'Export', 'Settings'].map(async (name) => {
+                const box = await page
+                    .getByRole('button', { name })
+                    .boundingBox()
+                if (!box) throw new Error(`No ${name} button`)
+                return { ...box, right: box.x + box.width }
+            }),
+        )
+
+        // Everything stays inside the page's 24px margin, with at least the usual 8px before Help
+        expect(settings.right).toBeLessThanOrEqual(width - 24)
+        expect(help.x - guide.right).toBeGreaterThanOrEqual(8)
+        expect(exportButton.x).toBeGreaterThan(help.right)
+        // Still one row
+        expect(settings.y).toBe(guide.y)
+        expect(help.y).toBe(guide.y)
     })
-    await page.goto(PAGE)
-    await expect(page.getByText('50 × 50 square map')).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-
-    await page.getByRole('button', { name: 'Erase' }).click()
-    await expect(
-        page.getByRole('radiogroup', { name: 'Eraser size' }),
-    ).toBeVisible()
-
-    const guide = await page
-        .getByRole('button', { name: 'Guide' })
-        .boundingBox()
-    const exportButton = await page
-        .getByRole('button', { name: 'Export' })
-        .boundingBox()
-    const settings = await page
-        .getByRole('button', { name: 'Settings' })
-        .boundingBox()
-    if (!guide || !exportButton || !settings) throw new Error('Not on the page')
-
-    // Everything stays inside the page's 24px margin, with the usual 8px before Export
-    expect(settings.x + settings.width).toBeLessThanOrEqual(1200 - 24)
-    expect(exportButton.x - (guide.x + guide.width)).toBeGreaterThanOrEqual(8)
-    // Still one row
-    expect(settings.y).toBe(guide.y)
-})
+}
 
 // The screens planned for: a 1080p monitor at 100%, 125% and 150% scaling, the smallest desktop
 // layout, a landscape iPad, half of a 1080p monitor, and phones
@@ -384,7 +388,15 @@ for (const [width, height] of SCREENS) {
         // One row: every control is level with the first, and inside the window
         const names =
             width >= 1200
-                ? ['Map', 'Undo', 'Stamp', 'Guide', 'Export', 'Settings']
+                ? [
+                      'Map',
+                      'Undo',
+                      'Stamp',
+                      'Guide',
+                      'Help',
+                      'Export',
+                      'Settings',
+                  ]
                 : ['New map', 'Undo', 'Redo', 'More']
         const boxes = await Promise.all(
             names.map((name) =>
