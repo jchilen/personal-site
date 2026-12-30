@@ -32,7 +32,7 @@ function List({ children }: { children: ReactNode }) {
 type Shortcut = {
     keys: readonly string[]
     /** The keys do the same kind of thing one at a time, instead of being pressed together */
-    either?: 'and' | 'or'
+    either?: boolean
     /** What to do with the mouse while holding them, or without any */
     mouse?: string
     does: string
@@ -43,13 +43,13 @@ const SELECT_ACTIONS: readonly Shortcut[] = [
     { keys: [], mouse: 'Drag', does: 'Selects everything the box touches' },
     {
         keys: ['Ctrl', 'Shift'],
-        either: 'or',
+        either: true,
         mouse: 'click',
         does: 'Adds an object, or takes it out',
     },
     {
         keys: ['Ctrl', 'Shift'],
-        either: 'or',
+        either: true,
         mouse: 'drag',
         does: 'Adds everything the box touches',
     },
@@ -65,7 +65,7 @@ const SHORTCUTS: readonly Shortcut[] = [
     { keys: ['Ctrl', 'Shift', 'Z'], does: 'Redo' },
     { keys: ['Ctrl', 'C'], does: "Copies what's selected" },
     { keys: ['Ctrl', 'V'], does: 'Pastes the last copy' },
-    { keys: ['[', ']'], either: 'and', does: 'Smaller or bigger eraser' },
+    { keys: ['[', ']'], either: true, does: 'Smaller or bigger eraser' },
     { keys: ['Esc'], does: 'Clears the selection, or stops pasting' },
     { keys: ['Ctrl', 'Wheel'], does: 'Zooms' },
     { keys: ['Alt', 'Wheel'], does: 'Scrolls up and down' },
@@ -73,7 +73,7 @@ const SHORTCUTS: readonly Shortcut[] = [
 ]
 
 const MAP_SHORTCUTS: readonly Shortcut[] = [
-    { keys: ['+', '−'], either: 'and', does: 'Zoom in or out' },
+    { keys: ['+', '−'], either: true, does: 'Zoom in or out' },
     { keys: ['0'], does: 'Fit the whole map' },
     { keys: ['Delete'], does: "Delete what's selected" },
 ]
@@ -96,7 +96,7 @@ function KeyCaps({ keys, either, mouse }: Omit<Shortcut, 'does'>) {
                                             : joinerClass
                                     }
                                 >
-                                    {` ${either ?? '+'} `}
+                                    {either ? ' or ' : ' + '}
                                 </span>
                             )}
                             <kbd className="inline-block border border-b-2 border-muted-foreground/50 bg-muted/50 px-[7px] py-1 font-heading text-[12.5px] leading-none font-semibold text-foreground">
