@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react'
-import { IconPlus, IconTrash } from '@tabler/icons-react'
+import { IconCopy, IconPlus, IconTrash } from '@tabler/icons-react'
 import { cn } from 'cn'
 import { EffectToggle } from '@/components/effect-toggle'
 import { lockedButtonClass } from '@/components/field-styles'
@@ -7,7 +7,9 @@ import { Hint } from '@/components/hint'
 import { reducedMotionClass } from '@/components/motion-styles'
 import { PanelHeader } from '@/components/panel-header'
 import { Button } from '@/components/ui/button'
+import { zonesWithoutRoom, type MapCopy } from './clipboard'
 import { HeightField } from './height-field'
+import { isMac } from './input-mapping'
 import { LOCK_REASONS } from './lock-reasons'
 import {
     MAX_CUSTOM_ZONE_TYPES,
@@ -39,6 +41,7 @@ export type SelectedDetailsProps = {
     deleteTypeRef: Ref<HTMLButtonElement>
     /** With "Add to selection", since phones have no Ctrl or Shift */
     phoneLayout?: boolean
+    onCopySelected: () => void
     onDeleteSelected: () => void
     onDeleteLegendType: (type: LegendType) => void
     onDeleteCustomZone: (type: CustomZoneType) => void
@@ -82,9 +85,12 @@ function NothingSelected() {
 /** What's selected on the map, or else the brush, with everything about it that can be changed */
 export function SelectedDetails(props: SelectedDetailsProps) {
     const { doc, editor, onDeleteCustomZone, onDeleteLegendType } = props
-    const { brush, selected, panel } = editor
+    const { brush, selected, panel, pasting } = editor
     if (panel === 'selection') {
         return <SelectionDetails {...props} selected={selected} />
+    }
+    if (panel === 'pasting' && pasting) {
+        return <PastingDetails {...props} copy={pasting} />
     }
     if (panel === 'nothing' || !brush) return <NothingSelected />
     if (brush.layer === 'object') {
@@ -149,6 +155,47 @@ function Heading({ swatch, title, note }: HeadingProps) {
                 )}
             </div>
         </div>
+    )
+}
+
+function PastingDetails({
+    doc,
+    copy,
+    phoneLayout,
+}: SelectedDetailsProps & { copy: MapCopy }) {
+    const hasNoRoom = zonesWithoutRoom(doc, copy.zones.keys()).length > 0
+    return (
+        <Details>
+            <Heading
+                title={`Pasting ${copy.title}`}
+                note={
+                    phoneLayout
+                        ? 'Pick another tool to stop.'
+                        : 'Press Esc to stop.'
+                }
+            />
+            {hasNoRoom && (
+                <p className="text-sm">{LOCK_REASONS.mapZonesFull}.</p>
+            )}
+        </Details>
+    )
+}
+
+function CopyButton({ onCopySelected, phoneLayout }: SelectedDetailsProps) {
+    const keys = isMac() ? 'Cmd + C' : 'Ctrl + C'
+    const hint = 'Copy, then place with Stamp'
+    return (
+        <Hint label={phoneLayout ? hint : `${hint} (${keys})`}>
+            <Button
+                type="button"
+                variant="outline"
+                onClick={onCopySelected}
+                className="h-8 short-desktop:h-7"
+            >
+                <IconCopy data-icon="inline-start" />
+                Copy
+            </Button>
+        </Hint>
     )
 }
 
@@ -348,6 +395,7 @@ function SeveralDetails(props: SelectionDetailsProps) {
                     />
                 </>
             )}
+            <CopyButton {...props} />
             <DeleteButton label={deleteLabel()} onClick={onDeleteSelected} />
         </Details>
     )
@@ -368,6 +416,7 @@ function TilesDetails(props: SelectionDetailsProps) {
                 }
             />
             <AddToSelection {...props} />
+            <CopyButton {...props} />
             <DeleteButton
                 label={cells.size === 1 ? 'Delete tile' : 'Delete tiles'}
                 onClick={onDeleteSelected}
@@ -406,6 +455,7 @@ function WholeDetails(props: SelectionDetailsProps) {
                     autoName={autoName(object)}
                     onChange={(name) => editor.editSelected({ name })}
                 />
+                <CopyButton {...props} />
                 <DeleteButton
                     label="Delete object"
                     onClick={onDeleteSelected}
@@ -441,6 +491,7 @@ function WholeDetails(props: SelectionDetailsProps) {
                     />
                 </>
             )}
+            <CopyButton {...props} />
             <DeleteButton label="Delete zone" onClick={onDeleteSelected} />
         </Details>
     )

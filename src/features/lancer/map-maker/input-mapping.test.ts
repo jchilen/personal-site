@@ -257,6 +257,21 @@ describe('keys for the tools', () => {
         expect(pageKeyAction({ ...NONE, key: 'z' })).toBeNull()
     })
 
+    test('Ctrl or Cmd with C and V copies and pastes, but not with Shift', () => {
+        for (const held of [
+            { ...NONE, ctrlKey: true },
+            { ...NONE, metaKey: true },
+        ]) {
+            expect(pageKeyAction({ ...held, key: 'c' })).toBe('copy')
+            expect(pageKeyAction({ ...held, key: 'v' })).toBe('paste')
+            // Opens the browser's own tools
+            expect(
+                pageKeyAction({ ...held, shiftKey: true, key: 'C' }),
+            ).toBeNull()
+        }
+        expect(pageKeyAction({ ...NONE, key: 'c' })).toBeNull()
+    })
+
     test('brackets change the eraser size, with AltGr too', () => {
         const altGr = { ...NONE, ctrlKey: true, altKey: true }
         for (const held of [NONE, altGr]) {

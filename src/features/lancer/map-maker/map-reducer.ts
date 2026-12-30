@@ -40,6 +40,8 @@ export type ContentAction =
     // Stamping and drawing. Whatever was on these tiles is replaced
     | { type: 'paintTiles'; cells: Cells; fill: TileFill }
     | { type: 'eraseTiles'; cells: Cells }
+    // Placing a copy, like stamping all of it at once. Zones past the most a map can have are left out
+    | ({ type: 'paste' } & Pick<MapContent, 'tiles' | 'zones'>)
     // Changes the painted tiles among these. An empty name removes it. If the last undo step has the
     // same `group`, this replaces it, so clicking + three times is one step
     | {
@@ -121,6 +123,7 @@ export const EMPTY_STATE: MapState = {
 const STEP_KINDS: Record<ContentAction['type'], StepKind> = {
     paintTiles: 'stamp',
     eraseTiles: 'erase',
+    paste: 'paste',
     editTiles: 'edit',
     editHeights: 'edit',
     deleteTiles: 'delete',
@@ -238,6 +241,20 @@ function changeContent(map: MapContent, action: ContentAction): MapContent {
                 if (grid.has(parseCellId(id))) tiles.set(id, fill)
             }
             return { ...map, tiles }
+        }
+        case 'paste': {
+            const grid = gridFor(map.grid)
+            const tiles = new Map(map.tiles)
+            for (const [id, fill] of action.tiles) {
+                if (grid.has(parseCellId(id))) tiles.set(id, cleanFill(fill))
+            }
+            return [...action.zones].reduce<MapContent>(
+                (next, [zone, cells]) =>
+                    canPlaceZone(next, zone)
+                        ? addToZone(next, zone, cells)
+                        : next,
+                { ...map, tiles },
+            )
         }
         case 'eraseTiles':
         case 'deleteTiles':
@@ -400,6 +417,7 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
         }
         case 'paintTiles':
         case 'eraseTiles':
+        case 'paste':
         case 'editTiles':
         case 'editHeights':
         case 'deleteTiles':

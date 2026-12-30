@@ -95,6 +95,8 @@ export function BrushPicker({
         brush.layer === 'object'
             ? objectOption(brush.type.id)
             : zoneOption(brush.zone)
+    // While pasting, neither is what a click places
+    const lit = editor.pasting ? '' : current.value
 
     const rows = useRef(new Map<string, HTMLElement>())
     const addTypeRef = useRef<HTMLButtonElement>(null)
@@ -128,7 +130,7 @@ export function BrushPicker({
 
     /** Fingers can't hover, so the phone layout has it on the lit row */
     function showsTrash(value: string): boolean {
-        return part !== undefined && value === current.value
+        return part !== undefined && value === lit
     }
 
     function resetButton(variant: 'ghost' | 'outline', className?: string) {
@@ -153,7 +155,7 @@ export function BrushPicker({
     const groupProps = {
         type: 'single',
         orientation: 'vertical',
-        value: current.value,
+        value: lit,
         onValueChange: (value: string): void => {
             // Clicking the current brush again sends '', which still brings it up in the panel
             const { choice } =

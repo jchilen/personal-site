@@ -108,6 +108,12 @@ export type Grid = {
         options?: FootprintOptions,
     ) => Cell[]
 
+    /**
+     * Where a tile goes when its group moves so that `from` lands on `to`. Every tile keeps its place in
+     * the group, and it can end up off the map
+     */
+    carry: (cell: Cell, from: Cell, to: Cell) => Cell
+
     /** For comparing distances only: exact for whole numbers, but not in any real unit */
     squaredDistance: (a: LatticePoint, b: LatticePoint) => number
 

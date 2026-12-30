@@ -148,6 +148,25 @@ describe.each(GRIDS)('%s', (_, grid) => {
         }
     })
 
+    test('carries a group anywhere without changing its shape', () => {
+        const from = { col: 1, row: 1 }
+        const start = grid.center(from)
+        // Rows and columns both ways, by odd and even amounts
+        for (const to of [-3, -2, -1, 0, 1, 2, 5].flatMap((col) =>
+            [-3, -2, 0, 1, 2, 3].map((row) => ({ col, row })),
+        )) {
+            const end = grid.center(to)
+            for (const cell of grid.cells) {
+                const before = grid.center(cell)
+                const after = grid.center(grid.carry(cell, from, to))
+                expect(after).toEqual({
+                    x: before.x + end.x - start.x,
+                    y: before.y + end.y - start.y,
+                })
+            }
+        }
+    })
+
     test('converts to pixels and back', () => {
         const point = { x: 3, y: 5 }
         const back = grid.toLattice(grid.toPixels(point, 87), 87)

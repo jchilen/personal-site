@@ -39,6 +39,10 @@ function step(cell: Cell, by: Cell): Cell {
     return { col: cell.col + by.col, row: cell.row + by.row }
 }
 
+function carry(cell: Cell, from: Cell, to: Cell): Cell {
+    return step(cell, { col: to.col - from.col, row: to.row - from.row })
+}
+
 function centerOf({ col, row }: Cell): LatticePoint {
     return { x: 2 * col + 1, y: 2 * row + 1 }
 }
@@ -197,6 +201,7 @@ export function squareGrid(cols: number, rows: number): Grid {
         snapPoint,
         line,
         footprint,
+        carry,
         squaredDistance,
         needsShift: () => false,
         resize,

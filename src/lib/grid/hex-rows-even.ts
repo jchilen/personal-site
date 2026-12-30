@@ -93,6 +93,14 @@ function hexDistance(a: Cell, b: Cell): number {
     return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr))
 }
 
+/** By the same axial step for every hex, since (col, row) steps differ between odd and even rows */
+function carry(cell: Cell, from: Cell, to: Cell): Cell {
+    const { q, r } = toAxial(cell)
+    const start = toAxial(from)
+    const end = toAxial(to)
+    return fromAxial({ q: q + end.q - start.q, r: r + end.r - start.r })
+}
+
 /** Every hex within `radius` steps of the center */
 function hexesWithin(center: Cell, radius: number): Cell[] {
     const { q, r } = toAxial(center)
@@ -319,6 +327,7 @@ export function hexRowsEvenGrid(cols: number, rows: number): Grid {
         snapPoint,
         line,
         footprint,
+        carry,
         squaredDistance,
         needsShift: isOdd,
         resize,

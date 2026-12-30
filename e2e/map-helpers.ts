@@ -30,6 +30,29 @@ export async function spot(
     ]
 }
 
+/** Like spot, for the middle of a hex */
+export async function hexSpot(
+    area: Locator,
+    col: number,
+    row: number,
+): Promise<[number, number]> {
+    const box = await area.boundingBox()
+    if (!box) throw new Error('Not on the page')
+    // In half hex widths across, and thirds of a row down
+    const across = 2 * COLS + 1
+    const down = 3 * ROWS + 1
+    const unit = Math.min(
+        box.width / across,
+        (box.height / down) * Math.sqrt(3),
+    )
+    const x = 2 * col + 1 + (row % 2) - across / 2
+    const y = 3 * row + 2 - down / 2
+    return [
+        box.x + box.width / 2 + x * unit,
+        box.y + box.height / 2 + (y * unit) / Math.sqrt(3),
+    ]
+}
+
 /** Picks an action from the desktop Map menu, or wherever the phone layout keeps it */
 export async function pickMapAction(page: Page, name: string): Promise<void> {
     const mapMenu = page.getByRole('button', { name: 'Map', exact: true })

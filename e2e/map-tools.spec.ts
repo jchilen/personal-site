@@ -6,6 +6,7 @@ import {
     expectSays,
     expectTiles,
     expectZone,
+    hexSpot,
     openMap as openSeededMap,
     ROWS,
     spot,
@@ -46,29 +47,6 @@ const SEVEN_HEX_STROKE = [
     ...[2, 3, 4, 5, 6].flatMap((col) => [`${col},3`, `${col},5`]),
     ...[2, 3, 4, 5, 6, 7].map((col) => `${col},4`),
 ]
-
-/** Like spot, for the middle of a hex */
-async function hexSpot(
-    area: Locator,
-    col: number,
-    row: number,
-): Promise<[number, number]> {
-    const box = await area.boundingBox()
-    if (!box) throw new Error('Not on the page')
-    // In half hex widths across, and thirds of a row down
-    const across = 2 * COLS + 1
-    const down = 3 * ROWS + 1
-    const unit = Math.min(
-        box.width / across,
-        (box.height / down) * Math.sqrt(3),
-    )
-    const x = 2 * col + 1 + (row % 2) - across / 2
-    const y = 3 * row + 2 - down / 2
-    return [
-        box.x + box.width / 2 + x * unit,
-        box.y + box.height / 2 + (y * unit) / Math.sqrt(3),
-    ]
-}
 
 const HAB_TILES = MAP.tiles.map(([id]) => String(id))
 

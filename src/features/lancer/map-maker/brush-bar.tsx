@@ -23,20 +23,20 @@ type BrushBarProps = {
 /** What's selected, or else what you're painting with. Tapping it or dragging it up opens the drawer */
 export function BrushBar({
     brush,
-    editor: { selected, isAdding },
+    editor: { selected, isAdding, pasting },
     isOpen,
     onOpen,
     barRef,
 }: BrushBarProps) {
     const [first] = selected
     const brushTab = brush.layer === 'object' ? 'legend' : 'zones'
-    const tab = selected.length > 0 ? 'selected' : brushTab
+    const tab = selected.length > 0 || pasting ? 'selected' : brushTab
     const drag = useDrag(({ movement: [, y] }) => {
         if (y < -DRAG_DISTANCE && !isOpen) onOpen(tab)
     })
 
     function swatch() {
-        if (selected.length > 1) return null
+        if (selected.length > 1 || pasting) return null
         if (first) return <ThingSwatch thing={first.thing} />
         return brush.layer === 'object' ? (
             <ObjectSwatch {...brush.type} />
@@ -47,6 +47,7 @@ export function BrushBar({
 
     function title(): string {
         if (first) return selectionTitle(selected)
+        if (pasting) return `Pasting ${pasting.title}`
         return brush.layer === 'object'
             ? titleOf(brush.type)
             : zoneLook(brush.zone).name

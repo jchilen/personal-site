@@ -214,6 +214,23 @@ export function MapMakerPage() {
         )
     }
 
+    /** Where focus goes when the selection's own controls go away */
+    function focusAfterSelection(): HTMLElement | null {
+        return isDesktop ? mapRef.current : drawerTabRef.current
+    }
+
+    /** From the keyboard, focus only moves if what had it goes away with the selection */
+    function copyWithKeys(): void {
+        if (editor.selected.length === 0) return
+        const { activeElement } = document
+        editor.copy()
+        focusAfterRender(() =>
+            activeElement instanceof HTMLElement && activeElement.isConnected
+                ? activeElement
+                : focusAfterSelection(),
+        )
+    }
+
     const pickFile = (): void => filePickerRef.current?.click()
     const { brush } = editor
     const drawerIsOpen = !isDesktop && drawer.isOpen && doc !== null
@@ -233,11 +250,14 @@ export function MapMakerPage() {
             deleteType(() => editor.removeLegendType(type)),
         onDeleteCustomZone: (type: CustomZoneType) =>
             deleteType(() => editor.removeCustomZone(type)),
+        // These buttons go away with the selection
+        onCopySelected: () => {
+            editor.copy()
+            focusAfterSelection()?.focus()
+        },
         onDeleteSelected: () => {
             editor.deleteSelected()
-            // The button is about to go away
-            const next = isDesktop ? mapRef : drawerTabRef
-            next.current?.focus()
+            focusAfterSelection()?.focus()
         },
     }
     const picker = {
@@ -278,6 +298,8 @@ export function MapMakerPage() {
     usePageKeys(doc !== null && dialog === null, {
         undo: editor.undo,
         redo: editor.redo,
+        copy: copyWithKeys,
+        paste: editor.paste,
         smaller: () => editor.stepEraserSize(-1),
         bigger: () => editor.stepEraserSize(1),
         cancel: editor.cancel,

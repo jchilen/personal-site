@@ -14,7 +14,7 @@ import type { MapPointer } from './map-pointer'
 import type { MapDoc } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { measureLabel } from './measure-label'
-import { REMOVAL_COLOR } from './palette'
+import { LANDING_COLOR, REMOVAL_COLOR, REPLACE_COLOR } from './palette'
 import { RemovalHatch } from './removal-hatch'
 import {
     brushFootprint,
@@ -29,8 +29,6 @@ import {
 import type { Viewport } from './viewport-store'
 import { zoneDrawings } from './zone-outlines'
 
-const LANDING_COLOR = '#ffffff'
-const REPLACE_COLOR = '#ffb020'
 const GHOST_OPACITY = 0.4
 
 type PlacementPreviewProps = {
@@ -101,14 +99,15 @@ export function PlacementPreview({
 
 type FloatingProps = {
     grid: Grid
-    shape: FootprintShape
+    /** What it's drawn on, and the points it's held by */
+    shape: Pick<FootprintShape, 'grid' | 'middle' | 'tileCenter'>
     pointer: MapPointer
     keyboardSpot: LatticePoint | null
     children: React.ReactNode
 }
 
 /** Moves with the pointer directly, without rendering */
-function Floating({
+export function Floating({
     grid,
     shape,
     pointer,
@@ -240,7 +239,11 @@ function LandingOutline({
     )
 }
 
-function DashedOutline({ grid, cells, color }: TilesProps & { color: string }) {
+export function DashedOutline({
+    grid,
+    cells,
+    color,
+}: TilesProps & { color: string }) {
     const path = outlinePath(grid, cells, EXPORT_TILE_SIZE)
     return (
         <g fill="none">

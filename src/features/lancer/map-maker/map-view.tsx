@@ -28,6 +28,7 @@ import { MapLayers } from './map-layers'
 import { MapPointer } from './map-pointer'
 import { gridFor, type MapDoc } from './map-state'
 import { describeTile, EXPORT_TILE_SIZE, mapSizeLabel } from './map-text'
+import { PastePreview } from './paste-preview'
 import { DeletePreview, PlacementPreview } from './placement-preview'
 import { Ruler, RulerLines } from './ruler'
 import type { Thing } from './selection'
@@ -280,7 +281,19 @@ export function MapView({
                                     keyboardSpot={keyboardSpot}
                                 />
                             )}
+                            {editor.pasting && !placing && !spaceHeld && (
+                                <PastePreview
+                                    doc={doc}
+                                    grid={grid}
+                                    copy={editor.pasting}
+                                    pointer={pointer}
+                                    keyboardSpot={keyboardSpot}
+                                    showNames={showNames}
+                                    viewport={viewport}
+                                />
+                            )}
                             {brush &&
+                                !editor.pasting &&
                                 !placing &&
                                 tool !== 'select' &&
                                 !spaceHeld && (

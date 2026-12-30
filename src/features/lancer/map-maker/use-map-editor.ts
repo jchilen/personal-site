@@ -2,6 +2,12 @@ import { useMemo, useRef, useState, type Dispatch } from 'react'
 import { cellsInBox } from '@/lib/grid/box'
 import type { CellId, Grid, LatticePoint, ResizeChange } from '@/lib/grid/types'
 import {
+    copySelected,
+    landCopy,
+    zonesWithoutRoom,
+    type MapCopy,
+} from './clipboard'
+import {
     keepAreas,
     keepObjects,
     mapObjects,
@@ -125,7 +131,13 @@ export type MapEditor = BrushControls & {
     isAdding: boolean
     setIsAdding: (isAdding: boolean) => void
     /** What the Selected panel is about */
-    panel: 'selection' | 'brush' | 'nothing'
+    panel: 'selection' | 'pasting' | 'brush' | 'nothing'
+    /** The copy that Stamp places instead of the brush, until something else is picked */
+    pasting: MapCopy | null
+    /** Copies what's selected and starts pasting it. Does nothing if nothing is */
+    copy: () => void
+    /** Starts pasting the last copy, if there is one from this kind of grid */
+    paste: () => void
     thingsAt: (id: CellId) => Thing[]
     /** Picks from the menu, which works in every tool, so this switches to Select */
     selectThing: (
@@ -158,7 +170,7 @@ export type MapEditor = BrushControls & {
 
     undo: () => void
     redo: () => void
-    /** Drops the selection box, or stops placing a guide, or clears the selection. False if there was none */
+    /** Drops the selection box, or stops placing a guide or pasting, or clears the selection. False if there was none */
     cancel: () => boolean
     /** Back to how the page starts, for a newly opened map */
     reset: () => void
@@ -220,6 +232,10 @@ export function useMapEditor(
     // While Select is active, the panel only shows the brush after it's clicked. Otherwise, "Delete
     // type" would turn up right where "Delete object" was
     const [brushWasPicked, setBrushWasPicked] = useState(false)
+    // Kept after pasting, and for the next map, until the page reloads
+    const [copied, setCopied] = useState<MapCopy | null>(null)
+    const [isPasting, setIsPasting] = useState(false)
+    const pasting = isPasting ? copied : null
     const [boxStart, setBoxStart] = useState<LatticePoint | null>(null)
     const [announcement, setAnnouncement] = useState('')
     const stroke = useRef<Stroke | null>(null)
@@ -249,6 +265,7 @@ export function useMapEditor(
     /** Runs a change to the brush, then shows it in the panel */
     function showBrush(change: () => void): void {
         change()
+        setIsPasting(false)
         setSelected([])
         setBrushWasPicked(true)
     }
@@ -299,6 +316,31 @@ export function useMapEditor(
                 ? zoneLook(target.zone).label
                 : titleInText(target.type)
         announce(`Placed ${placed}`)
+    }
+
+    function startPasting(copy: MapCopy, verb: 'Copied' | 'Pasting'): void {
+        setPlacing(null)
+        setTool('stamp')
+        setSelected([])
+        setIsPasting(true)
+        announce(`${verb} ${copy.title}`)
+    }
+
+    function placeCopy(map: MapDoc, copy: MapCopy, point: LatticePoint): void {
+        const cell = gridFor(map.grid).cellAt(point)
+        if (!cell) return
+        const { tiles, zones } = landCopy(map, copy, cell)
+        const skipsZones = zonesWithoutRoom(map, copy.zones.keys()).length > 0
+        if (tiles.size === 0 && zones.size === 0) {
+            if (skipsZones) announce(LOCK_REASONS.mapZonesFull)
+            return
+        }
+        dispatch({ type: 'paste', tiles, zones })
+        announce(
+            skipsZones
+                ? `Placed what fits. ${LOCK_REASONS.mapZonesFull}`
+                : `Placed ${copy.title}`,
+        )
     }
 
     function changeSelected(next: readonly Selected[]): void {
@@ -364,6 +406,7 @@ export function useMapEditor(
             return announce(`Placed guide at ${guideLabel(grid, spot)}`)
         }
         if (tool === 'select') return pressSelect(grid, point, options)
+        if (pasting) return placeCopy(doc, pasting, point)
         if (
             tool !== 'erase' &&
             brush.layer === 'zone' &&
@@ -552,6 +595,7 @@ export function useMapEditor(
         pickTool: (next) => {
             setPlacing(null)
             if (next === tool) return
+            setIsPasting(false)
             setTool(next)
             setSelected([])
         },
@@ -585,10 +629,30 @@ export function useMapEditor(
         isAdding,
         setIsAdding: (next) =>
             setSelection((last) => ({ ...last, isAdding: next })),
-        panel: selected.length > 0 ? 'selection' : brushOrNothing,
+        panel:
+            selected.length > 0
+                ? 'selection'
+                : pasting
+                  ? 'pasting'
+                  : brushOrNothing,
+        pasting,
+        copy: () => {
+            if (!doc || stroke.current) return
+            const copy = copySelected(doc, selected)
+            if (!copy) return
+            setCopied(copy)
+            startPasting(copy, 'Copied')
+        },
+        paste: () => {
+            if (stroke.current || pasting) return
+            if (copied && copied.kind === doc?.grid.kind) {
+                startPasting(copied, 'Pasting')
+            }
+        },
         thingsAt: findThings,
         selectThing: (thing, cells, { adds } = { adds: false }) => {
             setPlacing(null)
+            setIsPasting(false)
             setTool('select')
             const picked = pick(thing, cells)
             changeSelected(
@@ -638,7 +702,12 @@ export function useMapEditor(
         cancel: () => {
             if (boxStart) dropBox()
             else if (placing) setPlacing(null)
-            else if (selected.length > 0) {
+            else if (pasting) {
+                setIsPasting(false)
+                // Where copying starts, and where a stray click places nothing
+                setTool('select')
+                announce('Stopped pasting')
+            } else if (selected.length > 0) {
                 stroke.current = null
                 changeSelected([])
             } else return false
@@ -646,6 +715,7 @@ export function useMapEditor(
         },
         reset: () => {
             setTool('stamp')
+            setIsPasting(false)
             forgetPlaces()
             setAnnouncement('')
         },

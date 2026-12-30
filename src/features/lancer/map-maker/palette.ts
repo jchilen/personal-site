@@ -77,7 +77,12 @@ export function numberColor(fill: string): '#000000' | '#ffffff' {
     return contrastWithBlack >= contrastWithWhite ? '#000000' : '#ffffff'
 }
 
-/** The map's own colors, the same in light and dark mode */
+// The map's own colors, the same in light and dark mode
+
+/** Around where a stamp or copy will land */
+export const LANDING_COLOR = '#ffffff'
+/** The same when it would cover part of something else, and for tiles that would be off the map */
+export const REPLACE_COLOR = '#ffb020'
 /** Whatever is about to be erased, deleted, or cut off by a resize */
 export const REMOVAL_COLOR = '#ff4d4d'
 
