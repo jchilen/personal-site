@@ -31,18 +31,11 @@ function List({ children }: { children: ReactNode }) {
 type KeysProps = {
     /** What you press or do, and what it does */
     rows: readonly (readonly [string, string])[]
-    /** Two pairs to a row in a window wide enough for them */
-    twoColumns?: boolean
 }
 
-function Keys({ rows, twoColumns = false }: KeysProps) {
+function Keys({ rows }: KeysProps) {
     return (
-        <dl
-            className={cn(
-                'grid gap-x-6 gap-y-1.5 text-base sm:grid-cols-[auto_1fr]',
-                twoColumns && 'lg:grid-cols-[auto_1fr_auto_1fr]',
-            )}
-        >
+        <dl className="grid gap-x-6 gap-y-1.5 text-base sm:grid-cols-[auto_1fr]">
             {rows.map(([keys, does]) => (
                 <Fragment key={keys}>
                     <dt className="font-heading text-sm font-semibold sm:pt-0.5">
@@ -52,6 +45,96 @@ function Keys({ rows, twoColumns = false }: KeysProps) {
                 </Fragment>
             ))}
         </dl>
+    )
+}
+
+type Shortcut = {
+    keys: readonly string[]
+    /** The keys do the same kind of thing one at a time, instead of being pressed together */
+    either?: boolean
+    does: string
+}
+
+const SHORTCUTS: readonly Shortcut[] = [
+    { keys: ['Ctrl', 'Z'], does: 'Undo' },
+    { keys: ['Ctrl', 'Shift', 'Z'], does: 'Redo' },
+    { keys: ['[', ']'], either: true, does: 'Smaller or bigger eraser' },
+    { keys: ['Esc'], does: 'Clears the selection' },
+    { keys: ['Ctrl', 'Wheel'], does: 'Zooms' },
+    { keys: ['Alt', 'Wheel'], does: 'Scrolls up and down' },
+    { keys: ['Shift', 'Wheel'], does: 'Scrolls sideways' },
+]
+
+const MAP_SHORTCUTS: readonly Shortcut[] = [
+    { keys: ['+', '−'], either: true, does: 'Zoom in or out' },
+    { keys: ['0'], does: 'Fit the whole map' },
+    { keys: ['Delete'], does: "Delete what's selected" },
+]
+
+// The spaces are typed out, so the keys read and copy as "Ctrl + Z"
+function KeyCaps({ keys, either = false }: Omit<Shortcut, 'does'>) {
+    return keys.map((key, index) => (
+        <Fragment key={key}>
+            {index > 0 && (
+                <span
+                    className={
+                        either
+                            ? 'text-muted-foreground italic'
+                            : 'font-heading text-xs text-muted-foreground'
+                    }
+                >
+                    {either ? ' and ' : ' + '}
+                </span>
+            )}
+            <kbd className="inline-block border border-b-2 border-muted-foreground/50 bg-muted/50 px-[7px] py-1 font-heading text-[12.5px] leading-none font-semibold text-foreground">
+                {key}
+            </kbd>
+        </Fragment>
+    ))
+}
+
+function ShortcutRows({ shortcuts }: { shortcuts: readonly Shortcut[] }) {
+    return shortcuts.map(({ keys, either, does }) => (
+        <tr key={does} className="border-t">
+            <td className="py-2 pr-6 whitespace-nowrap">
+                <KeyCaps keys={keys} either={either} />
+            </td>
+            <td className="w-full py-2">{does}</td>
+        </tr>
+    ))
+}
+
+function ShortcutTable() {
+    const columnClass =
+        'pb-2 text-left font-heading text-[11px] font-semibold tracking-widest text-muted-foreground uppercase'
+    return (
+        <table className="w-full border-collapse text-base">
+            <thead>
+                <tr>
+                    <th scope="col" className={cn(columnClass, 'pr-6')}>
+                        Keys
+                    </th>
+                    <th scope="col" className={columnClass}>
+                        What it does
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                <ShortcutRows shortcuts={SHORTCUTS} />
+            </tbody>
+            <tbody>
+                <tr>
+                    <th
+                        scope="rowgroup"
+                        colSpan={2}
+                        className="pt-7 pb-2 text-left font-heading text-xs font-semibold tracking-widest text-primary uppercase"
+                    >
+                        After clicking the map
+                    </th>
+                </tr>
+                <ShortcutRows shortcuts={MAP_SHORTCUTS} />
+            </tbody>
+        </table>
     )
 }
 
@@ -340,39 +423,7 @@ const CHAPTERS: Chapter[] = [
     },
     {
         title: 'Shortcuts',
-        content: (
-            <>
-                <p>On a Mac, use Cmd instead of Ctrl.</p>
-                <Keys
-                    twoColumns
-                    rows={[
-                        ['Ctrl + Z', 'Undo'],
-                        ['Ctrl + Shift + Z', 'Redo'],
-                        ['[ and ]', 'Smaller or bigger eraser'],
-                        [
-                            'Esc',
-                            'Stops placing a guide, or clears the selection',
-                        ],
-                        ['Ctrl + wheel, or pinch', 'Zooms'],
-                        ['Alt + wheel', 'Scrolls up and down'],
-                        ['Shift + wheel', 'Scrolls sideways'],
-                    ]}
-                />
-                <Heading>After clicking the map or tabbing to it</Heading>
-                <Keys
-                    twoColumns
-                    rows={[
-                        ['+ and −', 'Zoom in or out'],
-                        ['0', 'Fit the whole map'],
-                        ['Arrow keys', 'Move from tile to tile'],
-                        ['Enter', 'Use the tool on that tile'],
-                        ['Shift + Enter', 'Add to the selection, with Select'],
-                        ['Shift + F10', 'Open the right-click list'],
-                        ['Delete', "Delete what's selected"],
-                    ]}
-                />
-            </>
-        ),
+        content: <ShortcutTable />,
     },
     {
         title: 'Phones and tablets',

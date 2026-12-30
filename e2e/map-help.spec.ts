@@ -112,6 +112,45 @@ test('Back, the chapter count and Next fit the narrowest phone', async ({
     expect(count.height).toBeLessThan(20)
 })
 
+for (const width of [1280, 375, 320]) {
+    test(`Help lists the shortcuts in two columns at ${width}`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width, height: 760 })
+        await page.goto(PAGE)
+        const help = await openHelp(page, width < 1200)
+        await help.getByRole('tab', { name: 'Shortcuts' }).click()
+        const table = help.getByRole('table')
+        await expect(table.getByRole('row')).toHaveText([
+            /^Keys\s*What it does$/,
+            /^Ctrl \+ Z\s*Undo$/,
+            /^Ctrl \+ Shift \+ Z\s*Redo$/,
+            /^\[ and \]\s*Smaller or bigger eraser$/,
+            /^Esc\s*Clears the selection$/,
+            /^Ctrl \+ Wheel\s*Zooms$/,
+            /^Alt \+ Wheel\s*Scrolls up and down$/,
+            /^Shift \+ Wheel\s*Scrolls sideways$/,
+            'After clicking the map',
+            /^\+ and −\s*Zoom in or out$/,
+            /^0\s*Fit the whole map$/,
+            /^Delete\s*Delete what's selected$/,
+        ])
+
+        // Nothing is cut off, and no row's keys wrap onto a second line
+        const panel = help.getByRole('tabpanel')
+        expect(
+            await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBe(0)
+        const tops = await table
+            .getByRole('row', { name: 'Redo' })
+            .locator('kbd')
+            .evaluateAll((keys) =>
+                keys.map((key) => key.getBoundingClientRect().top),
+            )
+        expect(new Set(tops).size).toBe(1)
+    })
+}
+
 for (const colorScheme of ['light', 'dark'] as const) {
     test(`Help has no accessibility problems in ${colorScheme} mode`, async ({
         page,
