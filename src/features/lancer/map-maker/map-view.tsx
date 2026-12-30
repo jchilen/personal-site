@@ -18,7 +18,12 @@ import type {
 } from '@/lib/grid/types'
 import { cn } from 'cn'
 import { guideLabel } from './guide'
-import { GuideLines, PlacingGuide, PlacingGuideLabel } from './guide-lines'
+import {
+    CenterMarker,
+    GuideLines,
+    PlacingGuide,
+    PlacingGuideLabel,
+} from './guide-lines'
 import { MapLayers } from './map-layers'
 import { MapPointer } from './map-pointer'
 import { gridFor, type MapDoc } from './map-state'
@@ -264,6 +269,7 @@ export function MapView({
                                     pointer={pointer}
                                 />
                             )}
+                            {placing && <CenterMarker grid={grid} />}
                             {placing && (
                                 <PlacingGuide
                                     grid={grid}

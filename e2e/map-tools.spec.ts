@@ -12,6 +12,8 @@ import {
     tool,
 } from './map-helpers'
 
+type Box = { x: number; y: number; width: number; height: number }
+
 const HAB = { color: '#e66e6a', height: 2, name: 'Hab block' }
 const CRATES = { color: '#137ece', height: 1, name: 'Crates' }
 
@@ -587,6 +589,53 @@ test.describe('with a mouse', () => {
         await expect(label).toHaveText('(12, 12)')
         await page.mouse.click(x, y)
         await expectSays(page, 'Placed guide at (12.25, 12) DEAD CENTER')
+    })
+
+    test('the center of the map is marked while a guide is waiting for its click', async ({
+        page,
+    }) => {
+        // A 12 × 10 map, so its center is the corner where these four meet
+        const covered = ['5,4', '6,4', '5,5', '6,5']
+        const area = await openMap(page, {
+            ...MAP,
+            tiles: covered.map((id) => [id, HAB]),
+            zones: [['EZ', covered]],
+        })
+        const marker = page.getByTestId('center-marker')
+        await expect(marker).toHaveCount(0)
+        await tool(page, 'Guide').click()
+        await expect(marker).toBeVisible()
+
+        const middle = (box: Box | null) =>
+            box && [box.x + box.width / 2, box.y + box.height / 2]
+        const [x, y] = middle(await marker.boundingBox()) ?? [0, 0]
+        const [mapX, mapY] = middle(await area.boundingBox()) ?? [0, 0]
+        expect(Math.abs(x - mapX)).toBeLessThan(1)
+        expect(Math.abs(y - mapY)).toBeLessThan(1)
+        // Drawn after every object and zone, which is what puts it on top
+        expect(
+            await marker.evaluate((cross) =>
+                [...(cross.parentElement?.querySelectorAll('path') ?? [])]
+                    .filter((path) => path.getAttribute('fill') !== 'none')
+                    .every(
+                        (path) =>
+                            cross.contains(path) ||
+                            cross.compareDocumentPosition(path) &
+                                Node.DOCUMENT_POSITION_PRECEDING,
+                    ),
+            ),
+        ).toBe(true)
+
+        // Clicking right on it still places the guide
+        await page.mouse.click(x, y)
+        await expectSays(page, /DEAD CENTER$/)
+        await expect(marker).toHaveCount(0)
+        await tool(page, 'Guide').click()
+        await expect(marker).toHaveCount(0)
+        await tool(page, 'Guide').click()
+        await expect(marker).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(marker).toHaveCount(0)
     })
 
     test('Esc stops placing a guide', async ({ page }) => {

@@ -43,6 +43,37 @@ export function GuideLines({
     )
 }
 
+/** A small cross at the exact center of the map, to aim for while placing the guide */
+export function CenterMarker({ grid }: { grid: Grid }) {
+    const { x, y } = grid.toPixels(grid.middle, EXPORT_TILE_SIZE)
+    const reach = EXPORT_TILE_SIZE / 2
+    // Each arm starts from the middle, so the dashes come out the same on all four
+    const arms = [
+        `M${x} ${y}h${reach}`,
+        `M${x} ${y}h${-reach}`,
+        `M${x} ${y}v${reach}`,
+        `M${x} ${y}v${-reach}`,
+    ].join('')
+    return (
+        <g fill="none" opacity={0.65} data-testid="center-marker">
+            {/* Darkened underneath, so it shows over any fill */}
+            <path
+                d={arms}
+                stroke="#000000"
+                strokeWidth={4}
+                vectorEffect="non-scaling-stroke"
+            />
+            <path
+                d={arms}
+                stroke="#ffffff"
+                strokeWidth={2}
+                strokeDasharray="4 3"
+                vectorEffect="non-scaling-stroke"
+            />
+        </g>
+    )
+}
+
 type PlacingGuideProps = {
     grid: Grid
     pointer: MapPointer
