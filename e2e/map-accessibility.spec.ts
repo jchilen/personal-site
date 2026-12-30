@@ -125,10 +125,10 @@ const STATES: State[] = [
         },
     },
     {
-        name: 'the Reset legend warning',
+        name: 'the Reset object types warning',
         open: async (page, _map, isMobile) => {
-            if (isMobile) await openPanels(page, 'Size ½ Legend')
-            await button(page, 'Reset legend').click()
+            if (isMobile) await openPanels(page, 'Size ½ Objects')
+            await button(page, 'Reset object types').click()
             await expect(page.getByRole('alertdialog')).toBeVisible()
         },
     },
@@ -176,7 +176,7 @@ const STATES: State[] = [
     {
         name: 'the color picker in the drawer',
         open: async (page) => {
-            await openPanels(page, 'Size ½ Legend')
+            await openPanels(page, 'Size ½ Objects')
             await page.getByRole('tab', { name: 'Selected' }).click()
             await button(page, /, color$/).click()
             await expect(

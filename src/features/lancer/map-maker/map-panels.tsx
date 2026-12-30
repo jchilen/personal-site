@@ -28,7 +28,7 @@ export function LegendZonesPanel({
                 />
             ) : (
                 <>
-                    <PanelHeader label="Legend" />
+                    <PanelHeader label="Objects" />
                     <PanelHeader label="Zones" />
                 </>
             )}

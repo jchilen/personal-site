@@ -134,7 +134,7 @@ export function BrushPicker({
     function resetButton(variant: 'ghost' | 'outline', className?: string) {
         return (
             <IconButton
-                label="Reset legend"
+                label="Reset object types"
                 icon={IconRestore}
                 variant={variant}
                 className={className}
@@ -172,7 +172,7 @@ export function BrushPicker({
         >
             {!part && (
                 <div className="relative">
-                    <PanelHeader label="Legend" />
+                    <PanelHeader label="Objects" />
                     <div className="absolute -top-1 right-3">
                         {resetButton('ghost', 'size-7')}
                     </div>
@@ -182,7 +182,7 @@ export function BrushPicker({
                 <div className="flex flex-col gap-1 px-3">
                     <ToggleGroup.Root
                         {...groupProps}
-                        aria-label="Legend"
+                        aria-label="Objects"
                         className="flex flex-col gap-1"
                     >
                         {legend.map((type) => {

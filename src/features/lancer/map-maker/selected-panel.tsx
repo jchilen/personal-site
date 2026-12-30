@@ -190,8 +190,8 @@ function LegendTypeDetails({
         <Details>
             <Heading
                 swatch={<ObjectSwatch {...type} />}
-                title="Legend type"
-                note="Changes apply to new pieces only."
+                title="Object type"
+                note="Changes apply to new objects only."
             />
             <HeightField
                 heights={[type.height]}

@@ -110,9 +110,9 @@ export function ResetLegendDialog({
                 className={reducedMotionClass}
             >
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Reset legend?</AlertDialogTitle>
+                    <AlertDialogTitle>Reset object types?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        This removes your types and custom zones. Pieces on the
+                        This removes your types and custom zones. Objects on the
                         map stay.
                     </AlertDialogDescription>
                 </AlertDialogHeader>

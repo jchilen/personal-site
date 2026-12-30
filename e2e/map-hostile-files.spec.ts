@@ -364,7 +364,7 @@ test('Add type and Add custom zone lock at the most a map can have', async ({
         })),
     })
     for (const [name, reason] of [
-        ['Add type', "The legend can't have more than 100 types"],
+        ['Add type', "There can't be more than 100 object types"],
         ['Add custom zone', "There can't be more than 24 custom zones"],
     ]) {
         const add = page.getByRole('button', { name })

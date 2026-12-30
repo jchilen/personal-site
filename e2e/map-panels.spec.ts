@@ -104,7 +104,7 @@ test.describe('in the desktop layout', () => {
         test('starts with four sizes', async ({ page }) => {
             await openMap(page, DEFAULT_MAP)
             const rows = page
-                .getByRole('radiogroup', { name: 'Legend' })
+                .getByRole('radiogroup', { name: 'Objects' })
                 .getByRole('radio')
             await expect(rows).toHaveText([
                 /Size ½.*1 hex/,
@@ -112,7 +112,7 @@ test.describe('in the desktop layout', () => {
                 /Size 2.*3 hexes/,
                 /Size 3.*7 hexes/,
             ])
-            await expect(button(page, 'Reset legend')).toHaveAttribute(
+            await expect(button(page, 'Reset object types')).toHaveAttribute(
                 'aria-disabled',
                 'true',
             )
@@ -253,14 +253,14 @@ test.describe('in the desktop layout', () => {
             await expect(brush(page, 'Crates')).toBeChecked()
         })
 
-        test('Reset legend asks first, and leaves the map alone', async ({
+        test('Reset object types asks first, and leaves the map alone', async ({
             page,
         }) => {
             await openMap(page, MAP)
-            const reset = button(page, 'Reset legend')
+            const reset = button(page, 'Reset object types')
             await reset.click()
             const dialog = page.getByRole('alertdialog', {
-                name: 'Reset legend?',
+                name: 'Reset object types?',
             })
             await dialog.getByRole('button', { name: 'Cancel' }).click()
             await expect(brush(page, 'Crates')).toBeVisible()
@@ -547,7 +547,7 @@ test.describe('in the desktop layout', () => {
             page,
         }) => {
             const area = await openMap(page, MAP)
-            await expect(heading(page, 'Legend type')).toBeVisible()
+            await expect(heading(page, 'Object type')).toBeVisible()
             await tool(page, 'Select').click()
             await expect(page.getByText('Nothing selected')).toBeVisible()
             await page.mouse.click(...(await spot(area, 8, 6)))
@@ -556,7 +556,7 @@ test.describe('in the desktop layout', () => {
             await expect(button(page, 'Delete type')).toHaveCount(0)
             // Even the row that's already lit brings up its type
             await brush(page, 'Crates').click()
-            await expect(heading(page, 'Legend type')).toBeVisible()
+            await expect(heading(page, 'Object type')).toBeVisible()
             await expect(nameField(page)).toHaveValue('Crates')
         })
 
@@ -778,7 +778,7 @@ test.describe('in the desktop layout', () => {
     }) => {
         await openMap(page, MAP)
         const stops = [
-            button(page, 'Reset legend'),
+            button(page, 'Reset object types'),
             brush(page, 'Crates'),
             button(page, 'Add type'),
             brush(page, 'EZ'),
@@ -849,7 +849,7 @@ test.describe('in the desktop layout', () => {
 
     test('passes an accessibility check in every state', async ({ page }) => {
         const area = await openMap(page, MAP)
-        await expect(heading(page, 'Legend type')).toBeVisible()
+        await expect(heading(page, 'Object type')).toBeVisible()
         await expectNoAxeViolations(page)
         await colorButton(page).click()
         await expect(page.getByRole('dialog', { name: 'Color' })).toBeVisible()

@@ -248,6 +248,47 @@ describe('parseMap', () => {
         })
     })
 
+    // The page used to call object types the legend, and files still do. Written out, so that a
+    // changed name in the code can't change it here too
+    test('a file from before the legend was called Objects still loads, and saves the same way', () => {
+        const file = {
+            version: 3,
+            name: 'Old map',
+            grid: { kind: 'hex', cols: 4, rows: 3 },
+            tiles: [
+                [
+                    '0,0',
+                    {
+                        color: '#ff0000',
+                        height: 2,
+                        lastNumber: 2,
+                        name: 'Hab',
+                        footprint: 2,
+                    },
+                ],
+            ],
+            zones: [['EZ', ['1,1']]],
+            legend: [
+                {
+                    id: 'a',
+                    color: '#ff0000',
+                    height: 2,
+                    lastNumber: 2,
+                    name: 'Hab',
+                    footprint: 2,
+                    flipped: false,
+                },
+            ],
+            customZoneTypes: [],
+            zoneStampSizes: { EZ: 2 },
+        }
+        const { doc } = parseMap(JSON.stringify(file))
+        if (!doc) throw new Error('Expected a map')
+        expect(doc.legend).toEqual(file.legend)
+        expect(doc.tiles.get('0,0')?.name).toBe('Hab')
+        expect(JSON.parse(JSON.stringify(toSaved(doc)))).toEqual(file)
+    })
+
     test('version 2 keeps everything, and has no name', () => {
         const { doc } = parseMap(
             JSON.stringify({ ...toSaved(FULL), version: 2, name: undefined }),

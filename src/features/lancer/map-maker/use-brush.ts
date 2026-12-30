@@ -150,7 +150,7 @@ export function useBrush(
         resetLegend: () => {
             dispatch({ type: 'resetLegend' })
             setChoice(null)
-            announce('Reset legend')
+            announce('Reset object types')
         },
     }
 }

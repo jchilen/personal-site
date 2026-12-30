@@ -94,9 +94,9 @@ test.describe('the phone drawer', () => {
         page,
     }) => {
         await openMap(page, MAP)
-        await bar(page, 'Crates Legend').click()
+        await bar(page, 'Crates Objects').click()
         await expectHeight(page, 0.4)
-        await expect(tab(page, 'Legend')).toBeFocused()
+        await expect(tab(page, 'Objects')).toBeFocused()
         await expect(brush(page, 'Crates')).toBeChecked()
         await expectNoAxeViolations(page)
 
@@ -105,20 +105,20 @@ test.describe('the phone drawer', () => {
         await expectNoAxeViolations(page)
         await tab(page, 'Selected').click()
         await expect(
-            page.getByRole('heading', { name: 'Legend type' }),
+            page.getByRole('heading', { name: 'Object type' }),
         ).toBeVisible()
         await expectNoAxeViolations(page)
 
         await page.keyboard.press('Escape')
         await expect(drawer(page)).toHaveCount(0)
-        await expect(bar(page, 'Crates Legend')).toBeFocused()
+        await expect(bar(page, 'Crates Objects')).toBeFocused()
     })
 
     test('nothing behind it can take focus', async ({ page }) => {
         const area = await openMap(page, MAP)
         const stamp = tool(page, 'Stamp')
-        await bar(page, 'Crates Legend').click()
-        await expect(tab(page, 'Legend')).toBeFocused()
+        await bar(page, 'Crates Objects').click()
+        await expect(tab(page, 'Objects')).toBeFocused()
         await stamp.focus()
         await expect(stamp).not.toBeFocused()
         // The part of the map above it still can
@@ -139,7 +139,7 @@ test.describe('the phone drawer', () => {
 
     test('a picked brush paints on the map above it', async ({ page }) => {
         const area = await openMap(page, { ...MAP, tiles: [] })
-        await bar(page, 'Crates Legend').click()
+        await bar(page, 'Crates Objects').click()
         await brush(page, 'Hab block').click()
         await expectHeight(page, 0.4)
         const box = await area.boundingBox()
@@ -147,14 +147,14 @@ test.describe('the phone drawer', () => {
         await expectSays(page, 'Placed Hab block')
         await expect(drawer(page)).toBeVisible()
         await button(page, 'Close').click()
-        await expect(bar(page, 'Hab block Legend')).toBeVisible()
+        await expect(bar(page, 'Hab block Objects')).toBeVisible()
     })
 
     test('the lit row can be deleted, and focus goes to the next one', async ({
         page,
     }) => {
         await openMap(page, MAP)
-        await bar(page, 'Crates Legend').click()
+        await bar(page, 'Crates Objects').click()
         const trash = drawer(page).getByRole('button', { name: /^Delete / })
         await expect(trash).toHaveCount(1)
         await button(page, 'Delete Crates').click()
@@ -164,7 +164,7 @@ test.describe('the phone drawer', () => {
 
     test('a new custom zone goes to its name', async ({ page }) => {
         await openMap(page, MAP)
-        await bar(page, 'Crates Legend').click()
+        await bar(page, 'Crates Objects').click()
         await tab(page, 'Zones').click()
         await button(page, 'Add custom zone').click()
         const name = page.getByRole('textbox', { name: 'Name' })
@@ -271,7 +271,7 @@ test.describe('the phone layout with a mouse and keyboard', () => {
         page,
     }) => {
         const area = await openMap(page, { ...MAP, tiles: [] })
-        await bar(page, 'Crates Legend').click()
+        await bar(page, 'Crates Objects').click()
         await expectHeight(page, 0.4)
         const top = (await area.boundingBox())?.y ?? 0
         await page.mouse.move(180, top + 200)
@@ -471,13 +471,13 @@ test.describe('a phone held sideways', () => {
             }
             const map = await area.boundingBox()
             expect(map?.height).toBeGreaterThan(height - 110)
-            await expect(bar(page, 'Crates Legend')).toBeInViewport({
+            await expect(bar(page, 'Crates Objects')).toBeInViewport({
                 ratio: 1,
             })
         }
 
         // The drawer doesn't cover that row, even at its tallest
-        await bar(page, 'Crates Legend').click()
+        await bar(page, 'Crates Objects').click()
         await button(page, 'Make taller').click()
         await expectHeight(page, 0.85)
         await tool(page, 'Draw').click()
