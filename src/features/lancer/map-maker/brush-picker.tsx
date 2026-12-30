@@ -172,7 +172,7 @@ export function BrushPicker({
         >
             {!part && (
                 <div className="relative">
-                    <PanelHeader number={1} label="Legend" />
+                    <PanelHeader label="Legend" />
                     <div className="absolute -top-1 right-3">
                         {resetButton('ghost', 'size-7')}
                     </div>
@@ -262,7 +262,7 @@ export function BrushPicker({
                     ref={flip.ref('zones title')}
                     className="border-t pt-(--card-spacing)"
                 >
-                    <PanelHeader number={2} label="Zones" />
+                    <PanelHeader label="Zones" />
                 </div>
             )}
             {part !== 'legend' && (

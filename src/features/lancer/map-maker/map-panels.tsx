@@ -28,8 +28,8 @@ export function LegendZonesPanel({
                 />
             ) : (
                 <>
-                    <PanelHeader number={1} label="Legend" />
-                    <PanelHeader number={2} label="Zones" />
+                    <PanelHeader label="Legend" />
+                    <PanelHeader label="Zones" />
                 </>
             )}
         </SidePanel>

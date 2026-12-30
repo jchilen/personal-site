@@ -57,7 +57,7 @@ export function SelectedPanel({
     const hasMap = doc !== null
     return (
         <SidePanel>
-            <PanelHeader number={3} label="Selected" />
+            <PanelHeader label="Selected" />
             {/* Only this part scrolls, so the pan pad and zoom are always in reach. The padding leaves
                 room for focus outlines, which it would cut off */}
             <div className="-my-1 flex min-h-12 flex-1 flex-col overflow-y-auto px-(--card-spacing) py-1">
