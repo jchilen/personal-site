@@ -45,6 +45,7 @@ export const measureLabel: MeasureLabel = ({ kind, text, size }) => {
             size
         )
     }
-    const spacing = wholeCharacters(text).length * ZONE_LETTER_SPACING
+    const spacing =
+        kind === 'zone' ? wholeCharacters(text).length * ZONE_LETTER_SPACING : 0
     return (measured.width / SAMPLE_SIZE + spacing) * size
 }

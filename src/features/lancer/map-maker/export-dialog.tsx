@@ -155,6 +155,12 @@ function ExportForm({ open, onClose, doc, onRename }: ExportFormProps) {
                     lockedReason={lockedReason}
                     onChange={(labels) => change({ labels })}
                 />
+                <SettingRow
+                    label="Object names"
+                    checked={settings.objectNames}
+                    lockedReason={lockedReason}
+                    onChange={(objectNames) => change({ objectNames })}
+                />
             </div>
             <div className="flex flex-col gap-3">
                 <p className="text-muted-foreground">

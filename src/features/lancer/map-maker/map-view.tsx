@@ -52,6 +52,7 @@ type MapViewProps = {
     viewport: Viewport
     mapRef: RefObject<HTMLDivElement | null>
     showRulers: boolean
+    showNames: boolean
     swapZoom: boolean
     /** How much of the map's bottom is hidden behind something, in screen pixels */
     coveredBottom?: number
@@ -66,6 +67,7 @@ export function MapView({
     viewport,
     mapRef,
     showRulers,
+    showNames,
     swapZoom,
     coveredBottom = 0,
     drawerShare = 0,
@@ -243,6 +245,7 @@ export function MapView({
                                 content={content}
                                 objects={objects}
                                 areas={areas}
+                                showNames={showNames}
                                 viewport={viewport}
                             />
                             {showRulers && (
@@ -289,6 +292,7 @@ export function MapView({
                                         eraserSize={editor.eraserSize}
                                         pointer={pointer}
                                         keyboardSpot={keyboardSpot}
+                                        showNames={showNames}
                                         viewport={viewport}
                                     />
                                 )}

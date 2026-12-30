@@ -336,6 +336,7 @@ export function MapMakerPage() {
                             viewport={viewport}
                             mapRef={mapRef}
                             showRulers={showRulers}
+                            showNames={settings.objectNames}
                             swapZoom={settings.swapZoom}
                             editor={editor}
                             coveredBottom={
@@ -490,8 +491,12 @@ export function MapMakerPage() {
                 {...dialogProps}
                 open={dialog === 'settings'}
                 rulers={showRulers}
+                objectNames={settings.objectNames}
                 swapZoom={settings.swapZoom}
                 onChangeRulers={(rulers) => changeSettings({ rulers })}
+                onChangeObjectNames={(objectNames) =>
+                    changeSettings({ objectNames })
+                }
                 onChangeSwapZoom={(swapZoom) => changeSettings({ swapZoom })}
             />
         </main>

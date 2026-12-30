@@ -155,8 +155,10 @@ export function LoadErrorDialog({
 
 type SettingsDialogProps = MapDialogProps & {
     rulers: boolean
+    objectNames: boolean
     swapZoom: boolean
     onChangeRulers: (on: boolean) => void
+    onChangeObjectNames: (on: boolean) => void
     onChangeSwapZoom: (on: boolean) => void
 }
 
@@ -165,8 +167,10 @@ export function SettingsDialog({
     onClose,
     onCloseAutoFocus,
     rulers,
+    objectNames,
     swapZoom,
     onChangeRulers,
+    onChangeObjectNames,
     onChangeSwapZoom,
 }: SettingsDialogProps) {
     return (
@@ -184,6 +188,11 @@ export function SettingsDialog({
                         label="Rulers"
                         checked={rulers}
                         onChange={onChangeRulers}
+                    />
+                    <SettingRow
+                        label="Show object names"
+                        checked={objectNames}
+                        onChange={onChangeObjectNames}
                     />
                     <SettingRow
                         label="Swap wheel zoom and scroll"

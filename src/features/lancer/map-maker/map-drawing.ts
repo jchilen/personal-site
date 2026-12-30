@@ -2,13 +2,13 @@ import { gridLinesPath, outlinePath } from '@/lib/grid/outline'
 import type { Grid } from '@/lib/grid/types'
 import { mapObjects, placeText, zoneAreas } from './derive'
 import {
+    TEXT_OUTLINE,
     ZONE_DASH,
     ZONE_EDGE,
     ZONE_EDGE_OPACITY,
     ZONE_GLOW,
     ZONE_GLOW_OPACITY,
     ZONE_LINE,
-    ZONE_TEXT_OUTLINE,
     ZONE_TINT_OPACITY,
 } from './layer-styles'
 import { mapLabels, type MapLabel, type MeasureLabel } from './map-labels'
@@ -55,7 +55,6 @@ function textShape(
     { kind, text, x, y, size, color }: MapLabel,
     baselineOffset: number,
 ): TextShape {
-    const isZone = kind === 'zone'
     return {
         type: 'text',
         text,
@@ -63,8 +62,8 @@ function textShape(
         y: y + baselineOffset * size,
         size,
         color,
-        spacing: isZone ? size * ZONE_LETTER_SPACING : 0,
-        outlineWidth: isZone ? size * ZONE_TEXT_OUTLINE : 0,
+        spacing: kind === 'zone' ? size * ZONE_LETTER_SPACING : 0,
+        outlineWidth: kind === 'number' ? 0 : size * TEXT_OUTLINE,
     }
 }
 
@@ -115,14 +114,13 @@ export function mapDrawing(
     const zones = layers.zones
         ? zoneDrawings(grid, map.zones, EXPORT_TILE_SIZE)
         : []
-    const labels = layers.labels
-        ? mapLabels(
-              grid,
-              placeText(grid, objects, areas),
-              EXPORT_TILE_SIZE,
-              measure,
-          )
-        : []
+    const labels = mapLabels(
+        grid,
+        placeText(grid, objects, areas),
+        EXPORT_TILE_SIZE,
+        measure,
+        layers,
+    )
     const labelsOf = (kind: MapLabel['kind']): TextShape[] =>
         labels
             .filter((label) => label.kind === kind)
@@ -151,6 +149,7 @@ export function mapDrawing(
             stroke: { color: '#000000', width: ZONE_EDGE },
             opacity: ZONE_EDGE_OPACITY,
         })),
+        ...labelsOf('name'),
         ...labelsOf('zone'),
     ]
 }

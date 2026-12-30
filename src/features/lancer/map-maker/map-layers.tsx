@@ -3,13 +3,13 @@ import { gridLinesPath, outlinePath } from '@/lib/grid/outline'
 import type { Grid } from '@/lib/grid/types'
 import { placeText, type MapObject, type ZoneArea } from './derive'
 import {
+    TEXT_OUTLINE,
     ZONE_DASH,
     ZONE_EDGE,
     ZONE_EDGE_OPACITY,
     ZONE_GLOW,
     ZONE_GLOW_OPACITY,
     ZONE_LINE,
-    ZONE_TEXT_OUTLINE,
     ZONE_TINT_OPACITY,
 } from './layer-styles'
 import { mapLabels, type MapLabel } from './map-labels'
@@ -39,6 +39,7 @@ type MapLayersProps = {
     content: MapContent
     objects: readonly MapObject[]
     areas: readonly ZoneArea[]
+    showNames: boolean
     viewport: Viewport
 }
 
@@ -48,6 +49,7 @@ export const MapLayers = memo(function MapLayers({
     content,
     objects,
     areas,
+    showNames,
     viewport,
 }: MapLayersProps) {
     const { width, height } = grid.pixelSize(EXPORT_TILE_SIZE)
@@ -65,9 +67,10 @@ export const MapLayers = memo(function MapLayers({
                       placeText(grid, objects, areas),
                       EXPORT_TILE_SIZE,
                       measureLabel,
+                      { labels: true, objectNames: showNames },
                   )
                 : [],
-        [fontReady, grid, objects, areas],
+        [fontReady, grid, objects, areas, showNames],
     )
     const zones = useMemo(
         () => zoneDrawings(grid, content.zones, EXPORT_TILE_SIZE),
@@ -102,6 +105,10 @@ export const MapLayers = memo(function MapLayers({
                     style={{ strokeWidth: zoneSize(ZONE_EDGE) }}
                 />
             ))}
+            <Labels
+                labels={labels.filter(({ kind }) => kind === 'name')}
+                viewport={viewport}
+            />
             <Labels
                 labels={labels.filter(({ kind }) => kind === 'zone')}
                 viewport={viewport}
@@ -209,8 +216,10 @@ export function Labels({
                         fill={color}
                         {...(kind === 'zone' && {
                             letterSpacing: size * ZONE_LETTER_SPACING,
+                        })}
+                        {...(kind !== 'number' && {
                             stroke: '#000000',
-                            strokeWidth: size * ZONE_TEXT_OUTLINE,
+                            strokeWidth: size * TEXT_OUTLINE,
                             strokeLinejoin: 'round',
                             paintOrder: 'stroke',
                         })}

@@ -11,5 +11,5 @@ export const ZONE_TINT_OPACITY = 0.1
 export const ZONE_GLOW_OPACITY = 0.3
 export const ZONE_EDGE_OPACITY = 0.8
 
-/** The dark outline around zone labels, as a share of their font size */
-export const ZONE_TEXT_OUTLINE = 0.25
+/** The dark outline around zone labels and object names, as a share of their font size */
+export const TEXT_OUTLINE = 0.25

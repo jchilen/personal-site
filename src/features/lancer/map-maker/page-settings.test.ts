@@ -31,15 +31,16 @@ describe('restoreNewMapChoices', () => {
 })
 
 describe('restoreMapSettings', () => {
-    test('the first time: rulers follow the screen, and zoom isn’t swapped', () => {
+    test('the first time: rulers follow the screen, and the rest is off', () => {
         expect(restoreMapSettings('nonsense')).toEqual({
             rulers: null,
+            objectNames: false,
             swapZoom: false,
         })
     })
 
     test('brings back what was saved, including rulers turned off', () => {
-        const saved = { rulers: false, swapZoom: true }
+        const saved = { rulers: false, objectNames: true, swapZoom: true }
         expect(restoreMapSettings(saved)).toEqual(saved)
     })
 })
@@ -50,6 +51,7 @@ test('export choices: anything missing or broken gets its default', () => {
         gridLines: true,
         zones: true,
         labels: false,
+        objectNames: false,
     }
     for (const saved of [null, 'x', { format: 'gif', zones: 'no', labels: 1 }])
         expect(restoreExportSettings(saved)).toEqual(defaults)
@@ -58,6 +60,7 @@ test('export choices: anything missing or broken gets its default', () => {
         gridLines: false,
         zones: false,
         labels: true,
+        objectNames: true,
     }
     expect(restoreExportSettings(chosen)).toEqual(chosen)
 })

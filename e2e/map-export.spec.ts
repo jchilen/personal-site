@@ -10,7 +10,7 @@ import { expectNoAxeViolations, openMap, savedMap } from './map-helpers'
 
 const BLUE = '#137ece'
 
-function mapOf(kind: 'hex' | 'square', cols = 6, rows = 5): unknown {
+function mapOf(kind: 'hex' | 'square', cols = 6, rows = 5) {
     return {
         version: 2,
         grid: { kind, cols, rows },
@@ -222,6 +222,96 @@ test('an SVG has the layers that are on, and its own fonts', async ({
     await expect(layer(page, 'Zones')).not.toBeChecked()
     await expect(layer(page, 'Grid lines')).not.toBeChecked()
 })
+
+test('object names have their own switch in Settings and in Export', async ({
+    page,
+    isMobile,
+}) => {
+    const tile = { color: BLUE, height: 2, lastNumber: 2 }
+    const area = await openMap(page, {
+        ...mapOf('hex'),
+        tiles: [
+            ['1,1', { ...tile, name: 'Hab <1>' }],
+            ['4,1', { ...tile, footprint: 1 }],
+        ],
+    })
+    const names = area.getByText('Hab <1>')
+    const setting = page.getByRole('switch', { name: 'Show object names' })
+    async function openSettings(): Promise<void> {
+        await page
+            .getByRole('button', { name: isMobile ? 'More' : 'Settings' })
+            .click()
+        if (isMobile)
+            await page.getByRole('menuitem', { name: 'Settings' }).click()
+    }
+    async function exportSvg(changes: string[]): Promise<string> {
+        await openExport(page, isMobile)
+        await format(page, 'SVG').click()
+        for (const name of changes) await layer(page, name).click()
+        return (await download(page)).bytes.toString()
+    }
+
+    // Both start off
+    await expect(area.getByText('2', { exact: true })).toHaveCount(2)
+    await expect(names).toHaveCount(0)
+    expect(await exportSvg([])).not.toContain('<text')
+
+    // On in Export only: the name alone, in the page's font, and the one nobody typed stays out
+    const named = await exportSvg(['Object names'])
+    expect(named.match(/<text/g)).toHaveLength(1)
+    expect(named).toContain('>Hab &lt;1&gt;</text>')
+    expect(named).toContain("font-family:'Oxanium Variable'")
+    await expect(names).toHaveCount(0)
+
+    // On in Settings, then off in Export: the map keeps showing it
+    await openSettings()
+    await expect(setting).not.toBeChecked()
+    await setting.click()
+    await page.keyboard.press('Escape')
+    await expect(names).toHaveCount(1)
+    await expect(area.getByText(/^(Size|Height)/)).toHaveCount(0)
+    expect(await exportSvg(['Object names'])).not.toContain('<text')
+    await expect(names).toHaveCount(1)
+
+    await page.reload()
+    await expect(names).toHaveCount(1)
+    await openExport(page, isMobile)
+    await expect(layer(page, 'Object names')).not.toBeChecked()
+})
+
+for (const type of ['png', 'webp'] as const) {
+    test(`an object's name is drawn in a ${type} image`, async ({
+        page,
+        isMobile,
+    }) => {
+        await openMap(page, {
+            ...mapOf('square'),
+            tiles: [
+                [
+                    '1,1',
+                    { color: BLUE, height: 2, lastNumber: 2, name: 'MMMMMM' },
+                ],
+            ],
+        })
+        await openExport(page, isMobile)
+        await format(page, type === 'png' ? 'PNG' : 'WebP').click()
+        await layer(page, 'Object names').click()
+        const { bytes } = await download(page)
+        // Across the middle of the tile, where the number would be
+        const colors = await pixels(
+            page,
+            bytes,
+            `image/${type}`,
+            Array.from({ length: 100 }, (_, x) => [100 + x, 150]),
+        )
+        const brightness = colors.map((color) =>
+            color.split(',').reduce((sum, channel) => sum + Number(channel), 0),
+        )
+        // White letters with a black outline
+        expect(Math.max(...brightness)).toBeGreaterThan(700)
+        expect(Math.min(...brightness)).toBeLessThan(80)
+    })
+}
 
 test('the name goes in every file name, and stays with the map', async ({
     page,

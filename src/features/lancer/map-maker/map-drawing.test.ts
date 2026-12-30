@@ -10,10 +10,17 @@ import { customZoneKey } from './zones'
 const FIRE = customZoneKey({ name: 'A<b>&"', color: '#ff8800' })
 const MAP: MapDoc = {
     ...newMapDoc({ kind: 'square', cols: 4, rows: 3 }),
-    tiles: new Map([['0,0', { color: '#137ece', height: 2, lastNumber: 2 }]]),
+    tiles: new Map([
+        ['0,0', { color: '#137ece', height: 2, lastNumber: 2, name: 'R&D' }],
+    ]),
     zones: new Map([[FIRE, new Set<CellId>(['2,1', '3,1'])]]),
 }
-const ALL: ExportLayers = { gridLines: true, zones: true, labels: true }
+const ALL: ExportLayers = {
+    gridLines: true,
+    zones: true,
+    labels: true,
+    objectNames: false,
+}
 
 function draw(layers: Partial<ExportLayers>) {
     return mapDrawing(
@@ -40,6 +47,8 @@ describe('mapDrawing', () => {
 
     test('each switch leaves out its own layer', () => {
         expect(textIn({ labels: false })).toEqual([])
+        expect(textIn({ objectNames: true })).toEqual(['2', 'R&D', 'A<B>&"'])
+        expect(textIn({ labels: false, objectNames: true })).toEqual(['R&D'])
         expect(colorsIn({ gridLines: false })).not.toContain(GRID_LINE_COLOR)
         expect(colorsIn({ zones: false })).not.toContain('#ff8800')
     })
@@ -53,6 +62,13 @@ describe('mapDrawing', () => {
         // Height 2 in the middle of the first tile, at 41% of its size
         expect(number).toMatchObject({ x: 50, y: 50 + 0.25 * 41, size: 41 })
     })
+})
+
+test('names have the same outline as zone labels, and numbers have none', () => {
+    const outlines = draw({ objectNames: true }).flatMap((shape) =>
+        shape.type === 'text' ? shape.outlineWidth / shape.size : [],
+    )
+    expect(outlines).toEqual([0, 0.25, 0.25])
 })
 
 describe('mapSvg', () => {

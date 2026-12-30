@@ -42,6 +42,8 @@ type PlacementPreviewProps = {
     pointer: MapPointer
     /** The middle of the keyboard's tile, or null to follow the pointer */
     keyboardSpot: LatticePoint | null
+    /** Shows the type's name on its ghost, like on the map */
+    showNames: boolean
     viewport: Viewport
 }
 
@@ -54,6 +56,7 @@ export function PlacementPreview({
     eraserSize,
     pointer,
     keyboardSpot,
+    showNames,
     viewport,
 }: PlacementPreviewProps) {
     const { kind } = doc.grid
@@ -78,6 +81,7 @@ export function PlacementPreview({
                     <BrushGhost
                         shape={shape}
                         brush={brush}
+                        showNames={showNames}
                         viewport={viewport}
                     />
                 )}
@@ -147,10 +151,12 @@ function Floating({
 function BrushGhost({
     shape: { grid, cells },
     brush,
+    showNames,
     viewport,
 }: {
     shape: FootprintShape
     brush: Brush
+    showNames: boolean
     viewport: Viewport
 }) {
     const objects = useMemo(
@@ -164,6 +170,7 @@ function BrushGhost({
         placeText(grid, objects, areas),
         EXPORT_TILE_SIZE,
         measureLabel,
+        { labels: true, objectNames: showNames },
     )
     return (
         <>

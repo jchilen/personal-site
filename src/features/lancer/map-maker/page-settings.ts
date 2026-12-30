@@ -13,6 +13,8 @@ export type NewMapChoices = {
 export type MapSettings = {
     /** Null until it's changed, since the default depends on the screen: on for desktop, off for phones */
     rulers: boolean | null
+    /** On the map while editing. Images have their own */
+    objectNames: boolean
     swapZoom: boolean
 }
 
@@ -23,7 +25,9 @@ export type ImageFormat = (typeof IMAGE_FORMATS)[number]
 export type ExportLayers = {
     gridLines: boolean
     zones: boolean
+    /** Heights and zone names */
     labels: boolean
+    objectNames: boolean
 }
 
 /** What the Export dialog starts with: the last choices made in it */
@@ -51,6 +55,7 @@ export function restoreMapSettings(saved: unknown): MapSettings {
     const rulers = field(saved, 'rulers')
     return {
         rulers: typeof rulers === 'boolean' ? rulers : null,
+        objectNames: field(saved, 'objectNames') === true,
         swapZoom: field(saved, 'swapZoom') === true,
     }
 }
@@ -58,9 +63,10 @@ export function restoreMapSettings(saved: unknown): MapSettings {
 export function restoreExportSettings(saved: unknown): ExportSettings {
     return {
         format: oneOf(field(saved, 'format'), IMAGE_FORMATS, 'png'),
-        // On unless turned off, except for labels
+        // On unless turned off, except for the text
         gridLines: field(saved, 'gridLines') !== false,
         zones: field(saved, 'zones') !== false,
         labels: field(saved, 'labels') === true,
+        objectNames: field(saved, 'objectNames') === true,
     }
 }

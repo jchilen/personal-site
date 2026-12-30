@@ -20,7 +20,7 @@ export async function mapImage(
     signal: AbortSignal,
 ): Promise<Blob> {
     // Text is measured and drawn with it, so it has to be there first
-    if (layers.labels) await loadMapFont()
+    if (layers.labels || layers.objectNames) await loadMapFont()
     signal.throwIfAborted()
     const shapes = mapDrawing(map, layers, measureLabel, baselineOffset())
     const size = gridFor(map.grid).pixelSize(tileSize)

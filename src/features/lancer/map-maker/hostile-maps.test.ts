@@ -89,12 +89,23 @@ describe('names that look like code', () => {
         const { doc } = parseMap(
             saveWith({
                 name,
+                tiles: [
+                    [
+                        '4,3',
+                        { color: '#137ece', height: 2, lastNumber: 2, name },
+                    ],
+                ],
                 zones: [[`custom:#ff8800:${name}`, ['0,0', '1,0', '2,0']]],
             }),
         )
         if (!doc) throw new Error('Expected a map')
         expect(doc.name).toBe(name)
-        const layers = { gridLines: true, zones: true, labels: true }
+        const layers = {
+            gridLines: true,
+            zones: true,
+            labels: true,
+            objectNames: true,
+        }
         const svg = mapSvg(
             { width: 650, height: 462 },
             mapDrawing(doc, layers, () => 10, 0),
@@ -109,7 +120,7 @@ describe('names that look like code', () => {
             )
             expect(part).not.toMatch(/ on|href|src/i)
         }
-        // Two tags for the label, and what's between them has none
+        // A number, the object's name and the zone's label, with no tags of their own
         expect(svg.match(/<text[ >]/g)).toHaveLength(3)
     })
 })
