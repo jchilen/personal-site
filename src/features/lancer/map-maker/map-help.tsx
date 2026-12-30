@@ -20,91 +20,126 @@ function Heading({ children }: { children: string }) {
     )
 }
 
+/** A list inside one of its items gets hollow bullets */
 function List({ children }: { children: ReactNode }) {
     return (
-        <ul className="list-disc space-y-1.5 pl-5 marker:text-primary">
+        <ul className="list-disc space-y-1.5 pl-5 marker:text-primary [&_ul]:mt-1.5 [&_ul]:list-[circle]">
             {children}
         </ul>
-    )
-}
-
-type KeysProps = {
-    /** What you press or do, and what it does */
-    rows: readonly (readonly [string, string])[]
-}
-
-function Keys({ rows }: KeysProps) {
-    return (
-        <dl className="grid gap-x-6 gap-y-1.5 text-base sm:grid-cols-[auto_1fr]">
-            {rows.map(([keys, does]) => (
-                <Fragment key={keys}>
-                    <dt className="font-heading text-sm font-semibold sm:pt-0.5">
-                        {keys}
-                    </dt>
-                    <dd className="max-sm:mb-1.5">{does}</dd>
-                </Fragment>
-            ))}
-        </dl>
     )
 }
 
 type Shortcut = {
     keys: readonly string[]
     /** The keys do the same kind of thing one at a time, instead of being pressed together */
-    either?: boolean
+    either?: 'and' | 'or'
+    /** What to do with the mouse while holding them, or without any */
+    mouse?: string
     does: string
 }
+
+const SELECT_ACTIONS: readonly Shortcut[] = [
+    { keys: [], mouse: 'Double-click', does: 'Selects just that tile' },
+    { keys: [], mouse: 'Drag', does: 'Selects everything the box touches' },
+    {
+        keys: ['Ctrl', 'Shift'],
+        either: 'or',
+        mouse: 'click',
+        does: 'Adds an object, or takes it out',
+    },
+    {
+        keys: ['Ctrl', 'Shift'],
+        either: 'or',
+        mouse: 'drag',
+        does: 'Adds everything the box touches',
+    },
+    {
+        keys: [],
+        mouse: 'Right-click',
+        does: 'Lists everything on that tile, whichever tool is on',
+    },
+]
 
 const SHORTCUTS: readonly Shortcut[] = [
     { keys: ['Ctrl', 'Z'], does: 'Undo' },
     { keys: ['Ctrl', 'Shift', 'Z'], does: 'Redo' },
-    { keys: ['[', ']'], either: true, does: 'Smaller or bigger eraser' },
-    { keys: ['Esc'], does: 'Clears the selection' },
+    { keys: ['Ctrl', 'C'], does: "Copies what's selected" },
+    { keys: ['Ctrl', 'V'], does: 'Pastes the last copy' },
+    { keys: ['[', ']'], either: 'and', does: 'Smaller or bigger eraser' },
+    { keys: ['Esc'], does: 'Clears the selection, or stops pasting' },
     { keys: ['Ctrl', 'Wheel'], does: 'Zooms' },
     { keys: ['Alt', 'Wheel'], does: 'Scrolls up and down' },
     { keys: ['Shift', 'Wheel'], does: 'Scrolls sideways' },
 ]
 
 const MAP_SHORTCUTS: readonly Shortcut[] = [
-    { keys: ['+', '−'], either: true, does: 'Zoom in or out' },
+    { keys: ['+', '−'], either: 'and', does: 'Zoom in or out' },
     { keys: ['0'], does: 'Fit the whole map' },
     { keys: ['Delete'], does: "Delete what's selected" },
 ]
 
+const joinerClass = 'font-heading text-xs text-muted-foreground'
+
 // The spaces are typed out, so the keys read and copy as "Ctrl + Z"
-function KeyCaps({ keys, either = false }: Omit<Shortcut, 'does'>) {
-    return keys.map((key, index) => (
-        <Fragment key={key}>
-            {index > 0 && (
-                <span
-                    className={
-                        either
-                            ? 'text-muted-foreground italic'
-                            : 'font-heading text-xs text-muted-foreground'
-                    }
-                >
-                    {either ? ' and ' : ' + '}
+function KeyCaps({ keys, either, mouse }: Omit<Shortcut, 'does'>) {
+    return (
+        <>
+            {keys.length > 0 && (
+                <span className="whitespace-nowrap">
+                    {keys.map((key, index) => (
+                        <Fragment key={key}>
+                            {index > 0 && (
+                                <span
+                                    className={
+                                        either
+                                            ? 'text-muted-foreground italic'
+                                            : joinerClass
+                                    }
+                                >
+                                    {` ${either ?? '+'} `}
+                                </span>
+                            )}
+                            <kbd className="inline-block border border-b-2 border-muted-foreground/50 bg-muted/50 px-[7px] py-1 font-heading text-[12.5px] leading-none font-semibold text-foreground">
+                                {key}
+                            </kbd>
+                        </Fragment>
+                    ))}
                 </span>
             )}
-            <kbd className="inline-block border border-b-2 border-muted-foreground/50 bg-muted/50 px-[7px] py-1 font-heading text-[12.5px] leading-none font-semibold text-foreground">
-                {key}
-            </kbd>
-        </Fragment>
-    ))
+            {/* Phones have no room for it beside two keys, so there it can go on a second line */}
+            {mouse && keys.length > 0 && ' '}
+            {mouse && (
+                <span className="whitespace-nowrap">
+                    {keys.length > 0 && (
+                        <span className={joinerClass}>{'+ '}</span>
+                    )}
+                    {mouse}
+                </span>
+            )}
+        </>
+    )
 }
 
 function ShortcutRows({ shortcuts }: { shortcuts: readonly Shortcut[] }) {
-    return shortcuts.map(({ keys, either, does }) => (
+    return shortcuts.map(({ does, ...keys }) => (
         <tr key={does} className="border-t">
-            <td className="py-2 pr-6 whitespace-nowrap">
-                <KeyCaps keys={keys} either={either} />
+            <td className="py-2 pr-6 sm:whitespace-nowrap">
+                <KeyCaps {...keys} />
             </td>
             <td className="w-full py-2">{does}</td>
         </tr>
     ))
 }
 
-function ShortcutTable() {
+type ShortcutTableProps = {
+    /** Over the first column */
+    heading: string
+    shortcuts: readonly Shortcut[]
+    /** More rows, under a heading of their own */
+    children?: ReactNode
+}
+
+function ShortcutTable({ heading, shortcuts, children }: ShortcutTableProps) {
     const columnClass =
         'pb-2 text-left font-heading text-[11px] font-semibold tracking-widest text-muted-foreground uppercase'
     return (
@@ -112,7 +147,7 @@ function ShortcutTable() {
             <thead>
                 <tr>
                     <th scope="col" className={cn(columnClass, 'pr-6')}>
-                        Keys
+                        {heading}
                     </th>
                     <th scope="col" className={columnClass}>
                         What it does
@@ -120,20 +155,9 @@ function ShortcutTable() {
                 </tr>
             </thead>
             <tbody>
-                <ShortcutRows shortcuts={SHORTCUTS} />
+                <ShortcutRows shortcuts={shortcuts} />
             </tbody>
-            <tbody>
-                <tr>
-                    <th
-                        scope="rowgroup"
-                        colSpan={2}
-                        className="pt-7 pb-2 text-left font-heading text-xs font-semibold tracking-widest text-primary uppercase"
-                    >
-                        After clicking the map
-                    </th>
-                </tr>
-                <ShortcutRows shortcuts={MAP_SHORTCUTS} />
-            </tbody>
+            {children}
         </table>
     )
 }
@@ -144,30 +168,30 @@ const CHAPTERS: Chapter[] = [
         content: (
             <>
                 <p>
-                    Pick hex or square, set the width and height in tiles, and
-                    press <Name>Create map</Name>. A map can be up to{' '}
-                    {MAX_MAP_SIZE} tiles each way. Then pick something in the
-                    legend and click the map to place it.
-                </p>
-                <p>
-                    Hex maps use Foundry's <Name>Hexagonal Rows - Even</Name>{' '}
-                    layout, so the tiles line up when you bring one in.
+                    This tool is for creating Lancer maps in either square or
+                    hexagonal formats. A map can be up to {MAX_MAP_SIZE} tiles
+                    in either direction and lets you place objects or zones.
                 </p>
                 <Heading>Moving around</Heading>
                 <List>
-                    <li>The mouse wheel zooms toward the pointer.</li>
                     <li>
-                        Drag with the right mouse button to move the map. The
-                        middle button works too, and so does holding Space while
-                        you drag.
+                        Use the mouse wheel to zoom.
+                        <List>
+                            <li>
+                                If you want the mouse wheel to scroll up/down
+                                instead, you can turn on{' '}
+                                <Name>Swap wheel zoom and scroll</Name> in
+                                Settings.
+                            </li>
+                        </List>
                     </li>
                     <li>
-                        The arrows under the Selected panel move the map, and
-                        the button in the middle of them fits it all on screen.
+                        You can drag the map with the right or middle mouse
+                        buttons.
                     </li>
                     <li>
-                        If you'd rather the wheel scrolled, turn on{' '}
-                        <Name>Swap wheel zoom and scroll</Name> in Settings.
+                        The arrows in the bottom right will pan the map, while
+                        the center button resets your zoom.
                     </li>
                 </List>
             </>
@@ -191,36 +215,25 @@ const CHAPTERS: Chapter[] = [
                     </li>
                 </List>
                 <p>
-                    The dashed outline shows which tiles you're about to paint.
-                    It turns amber when that would cover part of a piece with a
-                    different color or height.
-                </p>
-                <p>
-                    A new piece replaces only the tiles it covers. Pieces with
-                    the same color and height become one piece, with one number,
-                    wherever they share a side.
-                </p>
-                <p>
-                    Undo takes back a whole stroke at a time. It covers changes
-                    to the map but not to the legend, and it starts over when
-                    you reload the page.
+                    Objects with the same color and height become one object if
+                    they share a side.
                 </p>
             </>
         ),
     },
     {
-        title: 'Legend types',
+        title: 'Object types',
         content: (
             <>
                 <p>
-                    Each row in the legend is a type of piece. Click one to
-                    paint with it, and to change it in the Selected panel.
-                    Pieces already on the map don't change with it.
+                    The objects panel shows current object types. Once selected,
+                    they can be changed in the Selected panel. Objects already
+                    on the map won't change with it.
                 </p>
                 <List>
                     <li>
                         <Name>Height</Name> is the number on the map: ½, 1 to{' '}
-                        {MAX_HEIGHT}, or ∞.
+                        {MAX_HEIGHT}, or infinity (∞).
                     </li>
                     <li>
                         <Name>Footprint</Name> is the shape that Stamp and Draw
@@ -228,21 +241,12 @@ const CHAPTERS: Chapter[] = [
                         upside down.
                     </li>
                     <li>
-                        <Name>Name</Name> is for you. It isn't shown on the map.
+                        <Name>Name</Name> labels the type. Turn on{' '}
+                        <Name>Show object names</Name> in Settings to see names
+                        on the map, or <Name>Object names</Name> in Export to
+                        include them.
                     </li>
                 </List>
-                <Heading>Size or Height?</Heading>
-                <p>
-                    In Lancer, Size covers both how tall something is and how
-                    much room it takes up. So a type you haven't named is called
-                    "Size 2" only while its height and its footprint both match
-                    Size 2. Otherwise it's "Height 2".
-                </p>
-                <p>
-                    Pieces made with Draw are named by their height, unless
-                    you've named the type. A name you've typed carries over to
-                    them, the same as with Stamp.
-                </p>
             </>
         ),
     },
@@ -251,13 +255,8 @@ const CHAPTERS: Chapter[] = [
         content: (
             <>
                 <p>
-                    Zones go on top of pieces without replacing them, and
-                    different zones can overlap. Pick one to see its full name
-                    in the Selected panel, then use Stamp or Draw.
-                </p>
-                <p>
-                    Each zone has its own footprint. While a zone is picked,
-                    Erase removes only that zone and leaves everything else.
+                    Zones can go on top of objects without replacing them, and
+                    different zones can overlap.
                 </p>
                 <p>
                     <Name>Add custom zone</Name> makes one with your own name
@@ -277,35 +276,22 @@ const CHAPTERS: Chapter[] = [
         content: (
             <>
                 <p>
-                    With <Name>Select</Name>, click a piece to change its
-                    height, color or name, or to delete it. If a zone is on the
-                    same tile, you get the piece, unless a zone is what you're
-                    painting with.
+                    With <Name>Select</Name>, click an object to change its
+                    height, color or name, or to delete it.
                 </p>
-                <Keys
-                    rows={[
-                        ['Double-click', 'Selects just that tile'],
-                        ['Drag', 'Selects everything the box touches'],
-                        [
-                            'Ctrl or Shift + click',
-                            'Adds a piece, or takes it out',
-                        ],
-                        [
-                            'Ctrl or Shift + drag',
-                            'Adds everything the box touches',
-                        ],
-                        [
-                            'Right-click',
-                            'Lists everything on that tile, whichever tool is on',
-                        ],
-                    ]}
-                />
+                <ShortcutTable heading="Action" shortcuts={SELECT_ACTIONS} />
                 <p>
-                    Each line in the right-click list has a trash can that
-                    deletes just that thing.
+                    <Name>Ctrl + C</Name> copies what's selected and switches to
+                    Stamp. Each click places a copy, until you press Esc or pick
+                    another tool. <Name>Ctrl + V</Name> brings the last copy
+                    back.
                 </p>
                 <p>
-                    With several pieces selected, you can change their height
+                    Each line in the right-click list has button for deleting
+                    that specific item.
+                </p>
+                <p>
+                    With several objects selected, you can change their height
                     and color together.
                 </p>
             </>
@@ -318,24 +304,18 @@ const CHAPTERS: Chapter[] = [
                 <p>
                     Press <Name>Guide</Name>, then click the map to place a
                     crosshair. It snaps to the centers, corners and sides of
-                    tiles, and to the exact center of the map, which shows "DEAD
-                    CENTER" next to its numbers. Press Guide again to remove it.
-                </p>
-                <p>
-                    Coordinates start from 0 at the top left. Every other row of
-                    hexes sits half a tile over, so tiles there read 12.5
-                    instead of 12. Corners can read past the last number, like
-                    24.67 on a 25 × 25 map, because hexes stick out past their
-                    centers.
+                    tiles, and to the exact center of the map. Press Guide again
+                    to remove it. While you're placing it, a small cross marks
+                    the exact center of the map.
                 </p>
                 <p>
                     Click a number on a ruler to draw a line across the map from
-                    it. You can have as many as you like. Rulers can be turned
-                    on and off in Settings.
+                    it. You can have as many as you like and the rulers
+                    themselves can be turned on and off in Settings.
                 </p>
                 <p>
-                    The guide and the lines aren't saved with the map, and they
-                    don't show up in exports.
+                    The guide and ruler lines aren't saved with the map, so they
+                    won't show up in exports.
                 </p>
             </>
         ),
@@ -347,19 +327,18 @@ const CHAPTERS: Chapter[] = [
                 <p>
                     <Name>Resize</Name> adds or removes rows and columns on any
                     side. It's in the Map menu, or the ⋯ menu on phones.
-                    Negative numbers remove.
                 </p>
                 <p>
                     In the preview, red stripes mark the tiles you'd lose, and a
-                    red outline marks every piece and zone they'd come from.
+                    red outline marks every object and zone they'd come from.
                 </p>
                 <p>
                     On a hex map, adding or removing an odd number of rows at
-                    the top moves everything half a hex, so you'll pick left or
-                    right. Shapes stay the same, but a half hex at the edge can
-                    fall off.
+                    the top moves everything half a hex, so you'll have to pick
+                    left or right. Shapes stay the same, but a half hex at the
+                    edge can fall off.
                 </p>
-                <p>Undo puts everything back.</p>
+                <p>Resize changes are affected by the undo and redo buttons.</p>
             </>
         ),
     },
@@ -368,10 +347,14 @@ const CHAPTERS: Chapter[] = [
         content: (
             <>
                 <p>
-                    <Name>Export</Name> always makes an image of the whole map.
-                    PNG works everywhere, WebP files are smaller, and SVG stays
-                    sharp at any size. Safari can't make WebP, so it isn't
-                    offered there.
+                    There are a few file type options for exporting: PNG works
+                    everywhere, WebP files are smaller, and SVG stays sharp at
+                    any size.
+                </p>
+                <p>
+                    Hex maps use Foundry's <Name>Hexagonal Rows - Even</Name>{' '}
+                    layout, with that the tiles will automatically line up
+                    there.
                 </p>
                 <Heading>In Foundry</Heading>
                 <ol className="list-decimal space-y-1.5 pl-5 marker:text-primary">
@@ -386,16 +369,9 @@ const CHAPTERS: Chapter[] = [
                     </li>
                 </ol>
                 <p>
-                    Safari can't make the largest images at full size. When that
-                    happens, the Export window tells you the smaller grid size
-                    to use instead of {EXPORT_TILE_SIZE}. SVG is always full
-                    size.
-                </p>
-                <p>
-                    You can leave out the grid lines, the zones, or the labels.
-                    Labels are the numbers and zone names, and they're off to
-                    start with. Turn off the grid lines if you'd rather see
-                    Foundry's own.
+                    You can choose whether to include the grid lines, zones,
+                    labels and object names. Labels are the height numbers and
+                    zone names. Labels and object names are off to start with.
                 </p>
             </>
         ),
@@ -406,62 +382,37 @@ const CHAPTERS: Chapter[] = [
             <>
                 <p>
                     Your map saves itself in this browser as you work, and it's
-                    there when you come back. The browser only keeps one map,
-                    and clearing your browsing data deletes it.
+                    there when you come back. The browser only keeps one map, so
+                    clearing your browsing data will delete it.
                 </p>
                 <p>
                     <Name>Save</Name> downloads the map as a file, along with
-                    its legend and custom zones. Use it to keep more than one
-                    map, move to another computer, or send a map to someone.
+                    its object types and custom zones.
                 </p>
                 <p>
-                    <Name>Load</Name> opens one of those files. It replaces the
-                    map, legend and custom zones you have open.
+                    <Name>Load</Name> opens one of those files. It will replace
+                    the map, objects and custom zones you have open.
                 </p>
             </>
         ),
     },
     {
         title: 'Shortcuts',
-        content: <ShortcutTable />,
-    },
-    {
-        title: 'Phones and tablets',
         content: (
-            <>
-                <p>
-                    The legend, zones and Selected panel are in a drawer. Open
-                    it from the bar along the bottom, which shows what you're
-                    painting with.
-                </p>
-                <Keys
-                    rows={[
-                        [
-                            'Tap',
-                            'Uses the tool. A stamp lands when you lift your finger, so you can slide it into place first',
-                        ],
-                        [
-                            'Drag',
-                            'Paints with Draw, removes with Erase, or draws a box with Select',
-                        ],
-                        ['Two fingers', 'Move and zoom the map'],
-                        ['Double-tap', 'Selects just that tile, with Select'],
-                        [
-                            'Press and hold',
-                            'Lists everything on that tile, with Select',
-                        ],
-                    ]}
-                />
-                <p>
-                    To select several things, select one, then turn on{' '}
-                    <Name>Add to selection</Name> in the Selected tab. Each tap
-                    then adds a piece or takes it out.
-                </p>
-                <p>
-                    Rulers start out hidden on phones. You can turn them on in
-                    Settings.
-                </p>
-            </>
+            <ShortcutTable heading="Keys" shortcuts={SHORTCUTS}>
+                <tbody>
+                    <tr>
+                        <th
+                            scope="rowgroup"
+                            colSpan={2}
+                            className="pt-7 pb-2 text-left font-heading text-xs font-semibold tracking-widest text-primary uppercase"
+                        >
+                            After clicking the map
+                        </th>
+                    </tr>
+                    <ShortcutRows shortcuts={MAP_SHORTCUTS} />
+                </tbody>
+            </ShortcutTable>
         ),
     },
 ]

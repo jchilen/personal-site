@@ -90,13 +90,13 @@ test('Back, the chapter count and Next fit the narrowest phone', async ({
     await page.setViewportSize({ width: 320, height: 568 })
     await page.goto(PAGE)
     const help = await openHelp(page, true)
-    // Both numbers have two digits, and both buttons show
-    await help.getByRole('tab', { name: 'Shortcuts' }).click()
+    // The last chapter with both buttons
+    await help.getByRole('tab', { name: 'Save and load' }).click()
     const [dialog, back, count, next] = await Promise.all(
         [
             help,
             help.getByRole('button', { name: 'Back' }),
-            help.getByText('10 of 11'),
+            help.getByText('9 of 10'),
             help.getByRole('button', { name: 'Next' }),
         ].map(async (part) => {
             const box = await part.boundingBox()
@@ -125,8 +125,10 @@ for (const width of [1280, 375, 320]) {
             /^Keys\s*What it does$/,
             /^Ctrl \+ Z\s*Undo$/,
             /^Ctrl \+ Shift \+ Z\s*Redo$/,
+            /^Ctrl \+ C\s*Copies what's selected$/,
+            /^Ctrl \+ V\s*Pastes the last copy$/,
             /^\[ and \]\s*Smaller or bigger eraser$/,
-            /^Esc\s*Clears the selection$/,
+            /^Esc\s*Clears the selection, or stops pasting$/,
             /^Ctrl \+ Wheel\s*Zooms$/,
             /^Alt \+ Wheel\s*Scrolls up and down$/,
             /^Shift \+ Wheel\s*Scrolls sideways$/,
@@ -151,6 +153,37 @@ for (const width of [1280, 375, 320]) {
     })
 }
 
+for (const width of [1280, 320]) {
+    test(`Help lists the ways to select in the same kind of table at ${width}`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width, height: 760 })
+        await page.goto(PAGE)
+        const help = await openHelp(page, width < 1200)
+        await help.getByRole('tab', { name: 'Selecting and editing' }).click()
+        const table = help.getByRole('table')
+        await expect(table.getByRole('row')).toHaveText([
+            /^Action\s*What it does$/,
+            /^Double-click\s*Selects just that tile$/,
+            /^Drag\s*Selects everything the box touches$/,
+            /^Ctrl or Shift \+ click\s*Adds an object, or takes it out$/,
+            /^Ctrl or Shift \+ drag\s*Adds everything the box touches$/,
+            /^Right-click\s*Lists everything on that tile, whichever tool is on$/,
+        ])
+        // Only the keys are key caps
+        await expect(table.locator('kbd')).toHaveText([
+            'Ctrl',
+            'Shift',
+            'Ctrl',
+            'Shift',
+        ])
+        const panel = help.getByRole('tabpanel')
+        expect(
+            await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBe(0)
+    })
+}
+
 for (const colorScheme of ['light', 'dark'] as const) {
     test(`Help has no accessibility problems in ${colorScheme} mode`, async ({
         page,
@@ -159,7 +192,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
         await page.goto(PAGE)
         const help = await openHelp(page, isMobile)
-        for (const name of ['Getting started', 'Shortcuts']) {
+        for (const name of [
+            'Getting started',
+            'Selecting and editing',
+            'Shortcuts',
+        ]) {
             await help.getByRole('tab', { name }).click()
             await expectNoAxeViolations(page)
         }
