@@ -17,7 +17,7 @@ import {
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { FOOTPRINT_SIZES, type FootprintSize } from '@/lib/grid/types'
 import { checkered } from './checkered'
-import type { Eyedropper } from './eyedropper'
+import type { Eyedropper, TakenColor } from './eyedropper'
 import { sharedValue } from './legend'
 import { LOCK_REASONS } from './lock-reasons'
 import type { GridKind } from './map-state'
@@ -121,12 +121,19 @@ export function FootprintField({
 type ColorFieldProps = {
     /** One for each thing that's selected */
     colors: readonly string[]
+    /** What the color is for */
+    layer: TakenColor['layer']
     eyedropper: Eyedropper
     /** `run` goes up each time the picker opens, so everything tried in it is one undo step */
     onChange: (change: ColorChange, run: number) => void
 }
 
-export function ColorField({ colors, eyedropper, onChange }: ColorFieldProps) {
+export function ColorField({
+    colors,
+    layer,
+    eyedropper,
+    onChange,
+}: ColorFieldProps) {
     const color = sharedValue(colors)
     // The phone layout has no room beside the button
     const isDesktop = useMediaQuery(DESKTOP_QUERY)
@@ -208,6 +215,7 @@ export function ColorField({ colors, eyedropper, onChange }: ColorFieldProps) {
                             <ColorPicker
                                 color={color ?? colors[0]}
                                 recent={recent}
+                                layer={layer}
                                 eyedropper={eyedropper}
                                 onChange={(change) => {
                                     picked.current = {

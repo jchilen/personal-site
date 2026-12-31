@@ -122,8 +122,8 @@ test.describe('with a mouse and keyboard', () => {
             .poll(async () =>
                 (await savedMap(page)).tiles.map(([, { color }]) => color),
             )
-            // As faint as zones are
-            .toEqual(['#ff88001a', '#ff88001a', '#ff88001a'])
+            // Only the color. A zone's opacity is for zones
+            .toEqual(['#ff8800', '#ff8800', '#ff8800'])
     })
 
     test('works for a custom zone', async ({ page }) => {
@@ -136,7 +136,8 @@ test.describe('with a mouse and keyboard', () => {
         await isOff(page)
         await expect
             .poll(async () => (await savedMap(page)).customZoneTypes[0].color)
-            .toBe('#137ece')
+            // As faint as it was
+            .toBe('#137ece1a')
     })
 
     test('Esc turns it off and leaves the picker open, and Esc then closes that', async ({

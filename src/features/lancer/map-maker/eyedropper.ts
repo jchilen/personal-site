@@ -2,19 +2,24 @@ import type { CellId } from '@/lib/grid/types'
 import type { MapContent } from './map-state'
 import { zoneDrawingOrder, zoneLook } from './zones'
 
+/** A color from the map, and whether it was an object's or a zone's */
+export type TakenColor = { color: string; layer: 'object' | 'zone' }
+
 /** The color to take from a tile: its object's, or its top zone's. Null if it's empty */
 export function colorAt(
     { tiles, zones }: Pick<MapContent, 'tiles' | 'zones'>,
     id: CellId,
-): string | null {
+): TakenColor | null {
     const fill = tiles.get(id)
-    if (fill) return fill.color
+    if (fill) return { color: fill.color, layer: 'object' }
     const top = [...zones]
         .filter(([, cells]) => cells.has(id))
         .map(([zone]) => zone)
         .sort(zoneDrawingOrder)
         .at(-1)
-    return top === undefined ? null : zoneLook(top).color
+    return top === undefined
+        ? null
+        : { color: zoneLook(top).color, layer: 'zone' }
 }
 
 /**
@@ -24,7 +29,7 @@ export function colorAt(
 export class Eyedropper {
     #isOn = false
     #ownsPress = false
-    #onPick: ((color: string) => void) | null = null
+    #onPick: ((taken: TakenColor) => void) | null = null
     #listeners = new Set<() => void>()
 
     isOn = (): boolean => this.#isOn
@@ -41,7 +46,7 @@ export class Eyedropper {
     }
 
     /** The open picker's. It's turned off along with the picker */
-    connect(onPick: (color: string) => void): () => void {
+    connect(onPick: (taken: TakenColor) => void): () => void {
         this.#onPick = onPick
         return () => {
             this.#onPick = null
@@ -59,9 +64,9 @@ export class Eyedropper {
     }
 
     /** Takes a color and turns off. With none there, it stays on */
-    pick(color: string | null): void {
-        if (color === null) return
-        this.#onPick?.(color)
+    pick(taken: TakenColor | null): void {
+        if (taken === null) return
+        this.#onPick?.(taken)
         this.stop()
     }
 

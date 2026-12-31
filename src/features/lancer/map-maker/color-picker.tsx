@@ -18,7 +18,7 @@ import { cn } from 'cn'
 import { turnsOffClass } from '@/components/field-styles'
 import { Hint } from '@/components/hint'
 import { eyebrowClass } from '@/components/text-styles'
-import type { Eyedropper } from './eyedropper'
+import type { Eyedropper, TakenColor } from './eyedropper'
 import { notALogin } from './not-a-login'
 import {
     cleanColor,
@@ -40,6 +40,8 @@ const thumbClass =
 type ColorPickerProps = {
     color: string
     recent: readonly string[]
+    /** What the color is for */
+    layer: TakenColor['layer']
     eyedropper: Eyedropper
     /**
      * Only what was picked, since the selected objects can differ in the rest. Also sent when it's what
@@ -62,6 +64,7 @@ const pickerValue = (color: string): Color => parseColor(color).toFormat('hsba')
 export function ColorPicker({
     color,
     recent,
+    layer,
     eyedropper,
     onChange,
 }: ColorPickerProps) {
@@ -88,7 +91,11 @@ export function ColorPicker({
         onChange(change)
     }
 
-    const takeColor = useEffectEvent((taken: string) => pick(bothOf(taken)))
+    const takeColor = useEffectEvent((taken: TakenColor) => {
+        const { color, opacity } = bothOf(taken.color)
+        // Zones are usually faint and objects solid, so an opacity only suits its own kind
+        pick(taken.layer === layer ? { color, opacity } : { color })
+    })
     useEffect(
         () => eyedropper.connect((taken) => takeColor(taken)),
         [eyedropper],

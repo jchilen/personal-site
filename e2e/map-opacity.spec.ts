@@ -168,6 +168,48 @@ test.describe('with a mouse and keyboard', () => {
         await page.reload()
         await expect(colorButton(page)).toHaveText('#e66e6a80')
     })
+
+    test('the eyedropper takes only the color across objects and zones', async ({
+        page,
+    }) => {
+        const area = await openMap(page, {
+            ...MAP,
+            version: 5,
+            name: '',
+            tiles: [['1,1', { ...HAB, color: '#e66e6a80', lastNumber: 2 }]],
+            zones: [
+                ['custom:#ff880033:Fire', ['5,5']],
+                ['custom:#00ff00b3:Acid', ['8,5']],
+            ],
+            legend: [{ ...MAP.legend[0], color: '#137ece40', lastNumber: 1 }],
+            customZoneTypes: [
+                { id: 'z', name: 'Fire', color: '#ff880033', stampSize: 1 },
+            ],
+        })
+        const take = async (col: number, row: number): Promise<void> => {
+            await eyedropper(page).click()
+            await page.mouse.click(...(await spot(area, col, row)))
+        }
+        await tool(page, 'Draw').click()
+        await colorButton(page).click()
+        await take(5, 5)
+        await expect(hex(page)).toHaveValue('#FF880040')
+        await expectOpacity(page, '25%')
+        await expect.poll(() => legendColor(page)).toBe('#ff880040')
+        await take(1, 1)
+        await expect(hex(page)).toHaveValue('#E66E6A80')
+
+        await brush(page, 'Fire').click()
+        await colorButton(page).click()
+        await take(1, 1)
+        await expect(hex(page)).toHaveValue('#E66E6A33')
+        await expectOpacity(page, '20%')
+        await expect
+            .poll(async () => (await savedMap(page)).customZoneTypes[0].color)
+            .toBe('#e66e6a33')
+        await take(8, 5)
+        await expect(hex(page)).toHaveValue('#00FF00B3')
+    })
 })
 
 test('on a phone, tapping the slider sets it', async ({ page, isMobile }) => {

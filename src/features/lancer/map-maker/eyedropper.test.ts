@@ -15,9 +15,18 @@ test('colorAt takes the object’s color, then the top zone’s', () => {
             ['EZ', new Set(['1,0', '2,0'])],
         ]),
     }
-    expect(colorAt(map, '0,0')).toBe('#137ece')
-    expect(colorAt(map, '1,0')).toBe(zoneLook(fire).color)
-    expect(colorAt(map, '2,0')).toBe(zoneLook('EZ').color)
+    expect(colorAt(map, '0,0')).toEqual({
+        color: '#137ece',
+        layer: 'object',
+    })
+    expect(colorAt(map, '1,0')).toEqual({
+        color: zoneLook(fire).color,
+        layer: 'zone',
+    })
+    expect(colorAt(map, '2,0')).toEqual({
+        color: zoneLook('EZ').color,
+        layer: 'zone',
+    })
     expect(colorAt(map, '3,0')).toBeNull()
 })
 
@@ -29,8 +38,9 @@ describe('Eyedropper', () => {
         eyedropper.start()
         eyedropper.pick(null)
         expect(eyedropper.isOn()).toBe(true)
-        eyedropper.pick('#137ece')
-        expect(onPick.mock.calls).toEqual([['#137ece']])
+        const taken = { color: '#137ece', layer: 'object' } as const
+        eyedropper.pick(taken)
+        expect(onPick.mock.calls).toEqual([[taken]])
         expect(eyedropper.isOn()).toBe(false)
     })
 

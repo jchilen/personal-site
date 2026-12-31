@@ -313,6 +313,7 @@ function LegendTypeDetails({
                 }
             />
             <ColorField
+                layer="object"
                 eyedropper={editor.eyedropper}
                 colors={[type.color]}
                 onChange={(change) =>
@@ -369,6 +370,7 @@ function ZoneTypeDetails({
             {custom && (
                 <>
                     <ColorField
+                        layer="zone"
                         eyedropper={editor.eyedropper}
                         colors={[custom.color]}
                         onChange={(change) =>
@@ -446,6 +448,7 @@ function SeveralDetails(props: SelectionDetailsProps) {
                         onEdit={editor.editSelectedHeights}
                     />
                     <ColorField
+                        layer="object"
                         eyedropper={editor.eyedropper}
                         colors={objects.map(({ color }) => color)}
                         onChange={(change, run) =>
@@ -512,6 +515,7 @@ function WholeDetails(props: SelectionDetailsProps) {
                     onEdit={editor.editSelectedHeights}
                 />
                 <ColorField
+                    layer="object"
                     eyedropper={editor.eyedropper}
                     colors={[object.color]}
                     onChange={(change, run) => editor.editSelected(change, run)}
@@ -548,6 +552,7 @@ function WholeDetails(props: SelectionDetailsProps) {
             {custom && (
                 <>
                     <ColorField
+                        layer="zone"
                         eyedropper={editor.eyedropper}
                         colors={[custom.color]}
                         onChange={(change, run) =>
