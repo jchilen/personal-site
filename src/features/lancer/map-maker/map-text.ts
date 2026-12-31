@@ -261,7 +261,15 @@ export function historyMessage(
     return `${verb} ${kind}`
 }
 
-/** What a screen reader says for a tile: "12, 7, empty" or "12, 7, Hab block, height 2, EZ" */
+/**
+ * A column or row as it's shown to people, who count from 1. Everywhere else, in saved maps too, the
+ * first is 0. The half hexes past the left edge come out as column 0
+ */
+export function tileNumber(index: number): number {
+    return index + 1
+}
+
+/** What a screen reader says for a tile: "13, 8, empty" or "13, 8, Hab block, height 2, EZ" */
 export function describeTile(
     cell: Cell,
     objects: readonly MapObject[],
@@ -278,5 +286,5 @@ export function describeTile(
             .map(({ zone }) => zoneLook(zone).label),
     ]
     const summary = contents.length > 0 ? contents.join(', ') : 'empty'
-    return `${cell.col}, ${cell.row}, ${summary}`
+    return `${tileNumber(cell.col)}, ${tileNumber(cell.row)}, ${summary}`
 }

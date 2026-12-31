@@ -395,7 +395,7 @@ test('the keyboard cursor stays on a map that got smaller', async ({
     await page.keyboard.press('ControlOrMeta+z')
     await expectSize(page, 12, 10, 'square')
     await page.keyboard.press('ArrowLeft')
-    await expectSays(page, /^10, \d, empty$/)
+    await expectSays(page, /^11, \d, empty$/)
 })
 
 test('fits a phone, with the boxes in two rows under the preview', async ({

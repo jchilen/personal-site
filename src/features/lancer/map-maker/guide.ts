@@ -1,10 +1,12 @@
 import type { Grid, LatticePoint } from '@/lib/grid/types'
+import { tileNumber } from './map-text'
 
 // Where the crosshair can go: tile centers, corners, the middles of tile edges, and the map's exact center.
 
-function tileUnits(value: number): string {
-    // Rounds to two decimals, and Number drops the zeros at the end. Adding 0 turns -0 into 0
-    return String(Number(value.toFixed(2)) + 0)
+/** Matches the numbers on the rulers, with at most two decimals */
+function tileUnits(tiles: number): string {
+    // Number drops the zeros at the end
+    return String(Number(tileNumber(tiles).toFixed(2)))
 }
 
 export function isDeadCenter(
@@ -14,7 +16,7 @@ export function isDeadCenter(
     return x === middle.x && y === middle.y
 }
 
-/** "(12.5, 11)": in tiles, with the middle of the top left one at (0, 0) */
+/** "(13.5, 12)": in tiles, with the middle of the top left one at (1, 1) */
 export function guideLabel(grid: Grid, spot: LatticePoint): string {
     const { x, y } = spot
     const origin = grid.center({ col: 0, row: 0 })

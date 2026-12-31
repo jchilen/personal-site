@@ -417,7 +417,8 @@ test.describe('with a mouse and keyboard', () => {
         for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
         await expectSays(page, /^\d+, \d+, empty$/)
         const text = (await page.getByRole('status').textContent()) ?? ''
-        const [col, row] = text.split(', ').map(Number)
+        // Tiles are read out counting from 1
+        const [col, row] = text.split(', ').map((spoken) => Number(spoken) - 1)
         await expect(ghost(page)).toBeVisible()
         await page.keyboard.press('Enter')
         await expectSays(page, 'Placed Hab block')

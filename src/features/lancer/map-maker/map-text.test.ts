@@ -56,10 +56,10 @@ describe('describeTile', () => {
 
     test('gives the coordinates first, then what is there', () => {
         const object = { cells, color: '#eab308', height: 2 as const }
-        expect(describeTile(cell, [], [])).toBe('12, 7, empty')
-        expect(describeTile(cell, [object], [])).toBe('12, 7, height 2')
+        expect(describeTile(cell, [], [])).toBe('13, 8, empty')
+        expect(describeTile(cell, [object], [])).toBe('13, 8, height 2')
         expect(describeTile(cell, [{ ...object, footprint: 2 }], [])).toBe(
-            '12, 7, size 2',
+            '13, 8, size 2',
         )
         expect(
             describeTile(
@@ -70,7 +70,7 @@ describe('describeTile', () => {
                     { zone: 'DZ', cells: new Set(['0,0']) },
                 ],
             ),
-        ).toBe('12, 7, Hab block, height 2, EZ')
+        ).toBe('13, 8, Hab block, height 2, EZ')
     })
 })
 

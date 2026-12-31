@@ -11,13 +11,14 @@ import { ToggleGroup } from 'radix-ui'
 import { cn } from 'cn'
 import { Hint } from '@/components/hint'
 import type { Grid } from '@/lib/grid/types'
-import { EXPORT_TILE_SIZE } from './map-text'
+import { EXPORT_TILE_SIZE, tileNumber } from './map-text'
 import { rulerMarks, RULER_BUTTON_SIZE } from './ruler-numbers'
 import { useViewport } from './use-viewport'
 import type { Viewport, ViewportState } from './viewport-store'
 
 export type RulerAxis = 'columns' | 'rows'
 
+/** One column or row, counting from 0 */
 export type RulerNumber = { axis: RulerAxis; index: number }
 
 type SetNumber = Dispatch<SetStateAction<RulerNumber | null>>
@@ -204,7 +205,7 @@ function RulerButton({
             side={isColumn ? 'top' : 'left'}
         >
             <ToggleGroup.Item
-                aria-label={`${isLit ? 'Remove the' : 'Draw a'} line at ${isColumn ? 'column' : 'row'} ${index}`}
+                aria-label={`${isLit ? 'Remove the' : 'Draw a'} line at ${isColumn ? 'column' : 'row'} ${tileNumber(index)}`}
                 value={String(index)}
                 onPointerEnter={({ pointerType }) => {
                     if (pointerType !== 'touch') onHover({ axis, index })
@@ -228,7 +229,7 @@ function RulerButton({
                     height: RULER_BUTTON_SIZE,
                 }}
             >
-                {index}
+                {tileNumber(index)}
             </ToggleGroup.Item>
         </Hint>
     )

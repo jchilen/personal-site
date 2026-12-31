@@ -239,15 +239,15 @@ test.describe('with a mouse', () => {
         page,
     }) => {
         const map = await openMap(page, PAINTED_MAP)
-        await rulerNumber(page, 'Columns', 0).focus()
+        await rulerNumber(page, 'Columns', 1).focus()
         await page.keyboard.press('ArrowRight')
-        await expect(rulerNumber(page, 'Columns', 1)).toBeFocused()
+        await expect(rulerNumber(page, 'Columns', 2)).toBeFocused()
         await page.keyboard.press('Tab')
-        await expect(rulerNumber(page, 'Rows', 0)).toBeFocused()
-        await page.keyboard.press('ArrowDown')
         await expect(rulerNumber(page, 'Rows', 1)).toBeFocused()
+        await page.keyboard.press('ArrowDown')
+        await expect(rulerNumber(page, 'Rows', 2)).toBeFocused()
         await page.keyboard.press('Enter')
-        await expect(rulerNumber(page, 'Rows', 1)).toHaveAttribute(
+        await expect(rulerNumber(page, 'Rows', 2)).toHaveAttribute(
             'aria-pressed',
             'true',
         )
@@ -609,18 +609,18 @@ test.describe('with the keyboard', () => {
             Object.assign(window, { heard })
         })
 
-        // It starts from the middle, (2, 2)
+        // It starts from the middle, (3, 3)
         await map.press('ArrowUp')
         await expect(cursor).toBeVisible()
-        await expect(spoken).toHaveText('2, 1, Hab block, height 2, EZ')
+        await expect(spoken).toHaveText('3, 2, Hab block, height 2, EZ')
 
         // Like a held key: only where it stops is announced
         for (const key of ['ArrowRight', 'ArrowRight', 'ArrowDown']) {
             await page.keyboard.press(key)
         }
-        await expect(spoken).toHaveText('4, 2, empty')
+        await expect(spoken).toHaveText('5, 3, empty')
         expect(await page.evaluate(() => Reflect.get(window, 'heard'))).toEqual(
-            ['2, 1, Hab block, height 2, EZ', '4, 2, empty'],
+            ['3, 2, Hab block, height 2, EZ', '5, 3, empty'],
         )
     })
 

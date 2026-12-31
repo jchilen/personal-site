@@ -9,28 +9,45 @@ const square = squareGrid(20, 20)
 
 describe('guide coordinates', () => {
     test('whole numbers at tile centers', () => {
-        expect(guideLabel(hex, hex.center({ col: 0, row: 0 }))).toBe('(0, 0)')
+        expect(guideLabel(hex, hex.center({ col: 0, row: 0 }))).toBe('(1, 1)')
         expect(guideLabel(hex, hex.center({ col: 12, row: 10 }))).toBe(
-            '(12, 10)',
+            '(13, 11)',
         )
         expect(guideLabel(square, square.center({ col: 12, row: 7 }))).toBe(
-            '(12, 7)',
+            '(13, 8)',
         )
+    })
+
+    test('go from corner to corner of the map without going below zero', () => {
+        const big = hexRowsEvenGrid(25, 25)
+        const corners = big.cells
+            .flatMap((cell) => big.corners(cell))
+            .map((corner) => guideLabel(big, corner).match(/[\d.-]+/g))
+        const across = corners.map((label) => Number(label?.[0]))
+        const down = corners.map((label) => Number(label?.[1]))
+        expect([Math.min(...across), Math.max(...across)]).toEqual([0.5, 26])
+        expect([Math.min(...down), Math.max(...down)]).toEqual([0.33, 25.67])
+
+        const flat = squareGrid(30, 30)
+        expect(guideLabel(flat, { x: 0, y: 0 })).toBe('(0.5, 0.5)')
+        expect(
+            guideLabel(flat, { x: flat.size.width, y: flat.size.height }),
+        ).toBe('(30.5, 30.5)')
     })
 
     test('odd hex rows sit half a tile over', () => {
         expect(guideLabel(hex, hex.center({ col: 12, row: 11 }))).toBe(
-            '(12.5, 11)',
+            '(13.5, 12)',
         )
     })
 
     test('at most two decimals at corners and edges', () => {
         const { x, y } = hex.center({ col: 12, row: 11 })
-        expect(guideLabel(hex, { x: x + 1, y: y - 1 })).toBe('(13, 10.67)')
+        expect(guideLabel(hex, { x: x + 1, y: y - 1 })).toBe('(14, 11.67)')
         expect(guideLabel(hex, { x: x - 0.5, y: y - 1.5 })).toBe(
-            '(12.25, 10.5)',
+            '(13.25, 11.5)',
         )
-        expect(guideLabel(square, { x: 0, y: 2 })).toBe('(-0.5, 0.5)')
+        expect(guideLabel(square, { x: 0, y: 2 })).toBe('(0.5, 1.5)')
     })
 })
 
@@ -44,12 +61,13 @@ const ARROWS = [
 describe('the map’s exact center', () => {
     // One more row or column can move it from a tile's center to a corner, an edge, or none of them
     test.each([
-        ['25 × 25 hex', hexRowsEvenGrid(25, 25), '(12.25, 12)'],
-        ['24 × 24 hex', hexRowsEvenGrid(24, 24), '(11.75, 11.5)'],
-        ['25 × 24 hex', hexRowsEvenGrid(25, 24), '(12.25, 11.5)'],
-        ['25 × 25 square', squareGrid(25, 25), '(12, 12)'],
-        ['24 × 24 square', squareGrid(24, 24), '(11.5, 11.5)'],
-        ['25 × 24 square', squareGrid(25, 24), '(12, 11.5)'],
+        ['25 × 25 hex', hexRowsEvenGrid(25, 25), '(13.25, 13)'],
+        ['24 × 24 hex', hexRowsEvenGrid(24, 24), '(12.75, 12.5)'],
+        ['25 × 24 hex', hexRowsEvenGrid(25, 24), '(13.25, 12.5)'],
+        ['25 × 25 square', squareGrid(25, 25), '(13, 13)'],
+        ['24 × 24 square', squareGrid(24, 24), '(12.5, 12.5)'],
+        ['30 × 30 square', squareGrid(30, 30), '(15.5, 15.5)'],
+        ['25 × 24 square', squareGrid(25, 24), '(13, 12.5)'],
     ])('on a %s map', (_, grid, at) => {
         const { width, height } = grid.size
         const center = { x: width / 2, y: height / 2 }
@@ -67,7 +85,7 @@ describe('the map’s exact center', () => {
         const snap = (x: number) => grid.snapPoint({ x, y: tile.y })
         expect(snap(between)).toEqual(grid.middle)
         expect(snap(between - 0.01)).toEqual(tile)
-        expect(guideLabel(grid, tile)).toBe('(12, 12)')
+        expect(guideLabel(grid, tile)).toBe('(13, 13)')
     })
 
     test('is a stop for the arrow keys', () => {
@@ -80,10 +98,10 @@ describe('the map’s exact center', () => {
             return guideLabel(grid, point)
         })
         expect(labels).toEqual([
-            '(12.25, 12) DEAD CENTER',
-            '(12.5, 12)',
-            '(12.25, 12) DEAD CENTER',
-            '(12, 12)',
+            '(13.25, 13) DEAD CENTER',
+            '(13.5, 13)',
+            '(13.25, 13) DEAD CENTER',
+            '(13, 13)',
         ])
     })
 })
@@ -92,9 +110,9 @@ describe('stepping a guide with the arrow keys', () => {
     test('from a square’s center, goes to its edge, then the next center', () => {
         const start = square.center({ col: 3, row: 3 })
         const once = stepGuide(square, start, ARROWS[0])
-        expect(guideLabel(square, once)).toBe('(3.5, 3)')
+        expect(guideLabel(square, once)).toBe('(4.5, 4)')
         const twice = stepGuide(square, once, ARROWS[0])
-        expect(guideLabel(square, twice)).toBe('(4, 3)')
+        expect(guideLabel(square, twice)).toBe('(5, 4)')
     })
 
     test('stays put at the edge of the map', () => {

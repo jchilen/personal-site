@@ -222,7 +222,7 @@ const STATES: State[] = [
                 .click()
             await tool(page, 'Guide').click()
             await page.mouse.click(...(await spot(map, 3, 3)))
-            await expectSays(page, 'Placed guide at (3, 3)')
+            await expectSays(page, 'Placed guide at (4, 4)')
         },
         onlyOn: 'desktop',
     },

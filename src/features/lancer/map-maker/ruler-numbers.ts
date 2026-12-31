@@ -1,3 +1,5 @@
+import { tileNumber } from './map-text'
+
 /** The smallest a button may be, which is also WCAG's smallest target size */
 export const RULER_BUTTON_SIZE = 24
 
@@ -15,6 +17,7 @@ export function numberEvery(spacing: number): number {
 }
 
 export type RulerMark = {
+    /** Counting from 0, unlike the number that's shown */
     index: number
     /** Distance along the ruler, in screen pixels */
     position: number
@@ -39,6 +42,9 @@ export function rulerMarks({
 }): { marks: RulerMark[]; hasTicks: boolean } {
     const spacing = positionOf(1) - positionOf(0)
     const every = numberEvery(spacing)
+    // 1, 5, 10, 15, … since a ruler always starts at 1
+    const isRegular = (index: number): boolean =>
+        index === 0 || tileNumber(index) % every === 0
     const crowded = (index: number): boolean =>
         lit.some(
             (other) => Math.abs(other - index) * spacing < RULER_BUTTON_SIZE,
@@ -46,8 +52,7 @@ export function rulerMarks({
     const marks = Array.from({ length: count }, (_, index) => ({
         index,
         position: positionOf(index),
-        numbered:
-            lit.includes(index) || (index % every === 0 && !crowded(index)),
+        numbered: lit.includes(index) || (isRegular(index) && !crowded(index)),
     })).filter(({ position }) => position >= 0 && position <= length)
     return { marks, hasTicks: every > 1 }
 }

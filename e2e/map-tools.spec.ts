@@ -521,10 +521,10 @@ test.describe('with a mouse', () => {
         )
         // Snaps to the corner between four tiles
         await page.mouse.move(...(await spot(area, 6.45, 5.55)))
-        await expect(page.getByTestId('guide-label')).toHaveText('(6.5, 5.5)')
+        await expect(page.getByTestId('guide-label')).toHaveText('(7.5, 6.5)')
         await page.mouse.down()
         await page.mouse.up()
-        await expectSays(page, 'Placed guide at (6.5, 5.5)')
+        await expectSays(page, 'Placed guide at (7.5, 6.5)')
         await expect(page.getByTestId('guide-label')).toHaveCount(0)
         await expect(page.getByTestId('guide')).toHaveCount(1)
         // Back to the tool from before, and nothing was drawn
@@ -560,12 +560,12 @@ test.describe('with a mouse', () => {
             (box.height * Math.sqrt(3)) / 38,
         )
         await page.mouse.move(x, y)
-        await expect(label).toHaveText('(12.25, 12) DEAD CENTER')
-        // The middle of tile 12, 12 is a quarter of a tile to the left
+        await expect(label).toHaveText('(13.25, 13) DEAD CENTER')
+        // The middle of tile 13, 13 is a quarter of a tile to the left
         await page.mouse.move(x - tile / 4, y)
-        await expect(label).toHaveText('(12, 12)')
+        await expect(label).toHaveText('(13, 13)')
         await page.mouse.click(x, y)
-        await expectSays(page, 'Placed guide at (12.25, 12) DEAD CENTER')
+        await expectSays(page, 'Placed guide at (13.25, 13) DEAD CENTER')
     })
 
     test('the center of the map is marked while a guide is waiting for its click', async ({
@@ -719,7 +719,7 @@ test.describe('with only the keyboard', () => {
         await expect(area).toHaveCSS('outline-style', 'none')
         await page.keyboard.press('ArrowRight')
         await expect(cursor).toBeVisible()
-        await expectSays(page, '4, 3, empty')
+        await expectSays(page, '5, 4, empty')
     })
 
     test('Delete removes what a row of the menu names', async ({ page }) => {
@@ -727,7 +727,7 @@ test.describe('with only the keyboard', () => {
         await goToCorner(page, area)
         await pressTimes(page, 'ArrowRight', 2)
         await pressTimes(page, 'ArrowDown', 2)
-        await expectSays(page, '2, 2, Hab block, height 2, EZ, DZ')
+        await expectSays(page, '3, 3, Hab block, height 2, EZ, DZ')
         await page.keyboard.press('ContextMenu')
         const items = page
             .getByRole('menu', { name: 'Select' })
@@ -752,7 +752,7 @@ test.describe('with only the keyboard', () => {
         await area.focus()
         for (let i = 0; i < COLS; i++) await page.keyboard.press('ArrowLeft')
         for (let i = 0; i < ROWS; i++) await page.keyboard.press('ArrowUp')
-        await expectSays(page, '0, 0, empty')
+        await expectSays(page, '1, 1, empty')
     }
 
     async function pressTimes(
@@ -841,7 +841,7 @@ test.describe('with only the keyboard', () => {
             await expect(area).toBeFocused()
             // The cursor didn't move while the menu had the arrow keys
             await page.keyboard.press('ArrowUp')
-            await expectSays(page, '2, 1, empty')
+            await expectSays(page, '3, 2, empty')
         })
     }
 
@@ -853,10 +853,10 @@ test.describe('with only the keyboard', () => {
         await area.focus()
         await pressTimes(page, 'ArrowRight', 3)
         await page.keyboard.press('ArrowDown')
-        await expect(page.getByTestId('guide-label')).toHaveText('(1.5, 0.5)')
-        await expectSays(page, '(1.5, 0.5)')
+        await expect(page.getByTestId('guide-label')).toHaveText('(2.5, 1.5)')
+        await expectSays(page, '(2.5, 1.5)')
         await page.keyboard.press('Enter')
-        await expectSays(page, 'Placed guide at (1.5, 0.5)')
+        await expectSays(page, 'Placed guide at (2.5, 1.5)')
         await expect(tool(page, 'Stamp')).toHaveAttribute(
             'aria-pressed',
             'true',

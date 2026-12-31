@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { tileNumber } from './map-text'
 import { numberEvery, rulerMarks } from './ruler-numbers'
 
 describe('numberEvery', () => {
@@ -23,11 +24,14 @@ describe('rulerMarks', () => {
             lit,
         })
             .marks.filter(({ numbered }) => numbered)
-            .map(({ index }) => index)
+            .map(({ index }) => tileNumber(index))
 
-    test('starts from 0, and leaves out what’s off screen', () => {
-        expect(numbers(10)).toEqual([0, 5, 10, 15, 20])
+    test('starts from 1, and leaves out what’s off screen', () => {
+        expect(numbers(10)).toEqual([1, 5, 10, 15, 20])
         expect(numbers(10, [], -60)).toEqual([10, 15, 20])
+        // Every tile, then every 10
+        expect(numbers(24).slice(0, 3)).toEqual([1, 2, 3])
+        expect(numbers(5)).toEqual([1, 10, 20])
     })
 
     test('has a mark for every tile, numbered or not', () => {
@@ -55,8 +59,9 @@ describe('rulerMarks', () => {
     })
 
     test('a highlighted number always shows, in place of one it would cover', () => {
-        // 15 is only 20px from 13
-        expect(numbers(10, [13])).toEqual([0, 5, 10, 13, 20])
-        expect(numbers(10, [11, 12])).toEqual([0, 5, 11, 12, 15, 20])
+        // Lit tiles count from 0. 15 is only 20px from 13
+        expect(numbers(10, [12])).toEqual([1, 5, 10, 13, 20])
+        expect(numbers(10, [10, 11])).toEqual([1, 5, 11, 12, 15, 20])
+        expect(numbers(10, [1])).toEqual([2, 5, 10, 15, 20])
     })
 })

@@ -47,7 +47,8 @@ async function expectLineAt(
     axis: 'column' | 'row',
     index: number,
 ): Promise<void> {
-    const [x, y] = await spot(map, index, index)
+    // The numbers on the rulers count from 1
+    const [x, y] = await spot(map, index - 1, index - 1)
     const [left, top] = await spot(map, 0, 0)
     const [right, bottom] = await spot(map, COLS - 1, ROWS - 1)
     const box = await dashes(line).boundingBox()
@@ -123,11 +124,11 @@ test.describe('with a mouse', () => {
 
     test('keyboard focus does the same as hovering', async ({ page }) => {
         const map = await openMap(page, MAP)
-        await number(page, 'column 0').focus()
+        await number(page, 'column 1').focus()
         await page.keyboard.press('ArrowRight')
-        await expect(number(page, 'column 1')).toBeFocused()
+        await expect(number(page, 'column 2')).toBeFocused()
         await expect(preview(page)).toHaveCount(1)
-        await expectLineAt(preview(page), map, 'column', 1)
+        await expectLineAt(preview(page), map, 'column', 2)
         await page.keyboard.press('Enter')
         await expect(preview(page)).toHaveCount(0)
         await expect(dashes(lines(page))).toHaveCSS(
@@ -135,7 +136,7 @@ test.describe('with a mouse', () => {
             await primaryColor(page),
         )
         await page.keyboard.press('Tab')
-        await expectLineAt(preview(page), map, 'row', 0)
+        await expectLineAt(preview(page), map, 'row', 1)
         await page.keyboard.press('Tab')
         await expect(map).toBeFocused()
         await expect(preview(page)).toHaveCount(0)
@@ -198,6 +199,55 @@ test.describe('with a mouse', () => {
         expect(await exportSvg()).toBe(without)
         expect(await savedMap(page)).toEqual(saved)
     })
+})
+
+for (const { kind, cols, rows } of [
+    { kind: 'hex', cols: 25, rows: 25 },
+    { kind: 'square', cols: 30, rows: 30 },
+]) {
+    test(`the rulers of a ${kind} map count from 1 to its size`, async ({
+        page,
+        isMobile,
+    }) => {
+        test.skip(isMobile, 'the rulers start off on phones')
+        await page.setViewportSize({ width: 1800, height: 1100 })
+        await openMap(page, { ...MAP, grid: { kind, cols, rows } })
+        for (const [ruler, line, count] of [
+            ['Columns', 'column', cols],
+            ['Rows', 'row', rows],
+        ] as const) {
+            const numbers = page
+                .getByRole('toolbar', { name: ruler })
+                .getByRole('button')
+            await expect(numbers).toHaveText(
+                Array.from({ length: count }, (_, i) => String(i + 1)),
+            )
+            await expect(numbers.first()).toHaveAccessibleName(
+                `Draw a line at ${line} 1`,
+            )
+            await expect(numbers.last()).toHaveAccessibleName(
+                `Draw a line at ${line} ${count}`,
+            )
+        }
+    })
+}
+
+test('zoomed out, the rulers number 1 and then every fifth tile', async ({
+    page,
+    isMobile,
+}) => {
+    test.skip(isMobile, 'the rulers start off on phones')
+    await openMap(page, {
+        ...MAP,
+        grid: { kind: 'square', cols: 50, rows: 50 },
+    })
+    await expect(
+        page.getByRole('toolbar', { name: 'Rows' }).getByRole('button'),
+    ).toHaveText([
+        '1',
+        '5',
+        ...[10, 15, 20, 25, 30, 35, 40, 45, 50].map(String),
+    ])
 })
 
 test('tapping a number shows only its line', async ({ page, isMobile }) => {
