@@ -261,7 +261,8 @@ const BLACK = 'rgb(0, 0, 0)'
 for (const [what, background, line, edge] of [
     ['black on a light background', '#f5f0e6', BLACK, WHITE],
     ['white on a dark one', '#1a2b3c', WHITE, BLACK],
-    ['white on a see-through one', '#f5f0e6cc', WHITE, BLACK],
+    ['black on 90% white', '#ffffffe6', BLACK, WHITE],
+    ['white on 20% white', '#ffffff33', WHITE, BLACK],
 ] as const) {
     test(`lines over the map are ${what}`, async ({ page, isMobile }) => {
         test.skip(isMobile, 'needs a mouse')
