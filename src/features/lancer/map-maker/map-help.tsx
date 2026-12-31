@@ -222,8 +222,8 @@ const CHAPTERS: Chapter[] = [
                     </li>
                 </List>
                 <p>
-                    Objects with the same color and height become one object if
-                    they share a side.
+                    Objects with the same color, opacity and height become one
+                    object if they share a side.
                 </p>
             </>
         ),
@@ -267,10 +267,10 @@ const CHAPTERS: Chapter[] = [
                     different zones can overlap.
                 </p>
                 <p>
-                    <Name>Add custom zone</Name> makes one with your own name
-                    and color. Changing it later doesn't change what you've
-                    already painted. To paint more of an old one, select it on
-                    the map and press <Name>Add to zones</Name>.
+                    <Name>Add custom zone</Name> makes one with your own name,
+                    color and opacity. Changing it later doesn't change what
+                    you've already painted. To paint more of an old one, select
+                    it on the map and press <Name>Add to zones</Name>.
                 </p>
                 <p>
                     Where the edge of one zone runs through another, it's drawn
