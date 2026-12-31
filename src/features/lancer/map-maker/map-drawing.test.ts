@@ -116,7 +116,12 @@ test('names have the same outline as zone labels, and numbers have none', () => 
 })
 
 describe('mapSvg', () => {
-    const svg = mapSvg({ width: 400, height: 300 }, draw({}), '@font-face{}')
+    const svg = mapSvg(
+        { width: 400, height: 300 },
+        '#000000',
+        draw({}),
+        '@font-face{}',
+    )
 
     test('is the size of the map', () => {
         expect(svg).toMatch(
@@ -136,7 +141,9 @@ describe('mapSvg', () => {
 
     test('has fonts only when it’s given some', () => {
         expect(svg).toContain('<style>@font-face{}</style>')
-        expect(mapSvg({ width: 1, height: 1 }, [], '')).not.toContain('<style')
+        expect(mapSvg({ width: 1, height: 1 }, null, [], '')).not.toContain(
+            '<style',
+        )
     })
 })
 
@@ -183,11 +190,50 @@ describe('opacity', () => {
     })
 
     test('an SVG has it as fill-opacity, and none on what’s solid', () => {
-        const svg = mapSvg({ width: 400, height: 300 }, shapes, '')
+        const svg = mapSvg({ width: 400, height: 300 }, '#000000', shapes, '')
         expect(svg).toMatch(/fill="#137ece"[^>]* fill-opacity="0.25"/)
         expect(svg).toMatch(/fill="#888888"[^>]* fill-opacity="0.5"/)
         expect(svg).not.toMatch(/#[0-9a-f]{8}/)
-        const solid = mapSvg({ width: 400, height: 300 }, draw({}), '')
+        const solid = mapSvg(
+            { width: 400, height: 300 },
+            '#000000',
+            draw({}),
+            '',
+        )
         expect(solid).toMatch(/fill="#137ece" fill-rule="evenodd"\/>/)
+    })
+})
+
+describe('map colors', () => {
+    const size = { width: 400, height: 300 }
+    const gridOf = (grid: string) =>
+        mapDrawing(
+            { ...MAP, colors: { ...MAP.colors, grid } },
+            ALL,
+            () => 10,
+            0,
+        ).filter((shape) => shape.type === 'path' && shape.stroke?.width === 1)
+
+    test('the grid lines have the map’s color and opacity', () => {
+        expect(gridOf('#ff0000')).toEqual([
+            {
+                type: 'path',
+                path: expect.any(String),
+                stroke: { color: '#ff0000', width: 1 },
+            },
+        ])
+        expect(gridOf('#ff000080')).toEqual([
+            expect.objectContaining({ opacity: 0.5 }),
+        ])
+    })
+
+    test('an SVG’s background can be any color, see-through, or left out', () => {
+        expect(mapSvg(size, '#f5f0e6', [], '')).toContain(
+            '<rect width="400" height="300" fill="#f5f0e6"/>',
+        )
+        expect(mapSvg(size, '#f5f0e680', [], '')).toContain(
+            'fill="#f5f0e6" fill-opacity="0.5"/>',
+        )
+        expect(mapSvg(size, null, [], '')).not.toContain('<rect')
     })
 })

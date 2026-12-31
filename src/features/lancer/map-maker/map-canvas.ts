@@ -3,7 +3,6 @@ import type { PathShape, Shape, TextShape } from './map-drawing'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { MAP_FONT, MAP_FONT_WEIGHT } from './measure-label'
 import { wholeCharacters } from './names'
-import { MAP_BACKGROUND } from './palette'
 
 // Every browser the site supports can make one this big, so smaller maps skip the check
 const ALWAYS_FITS = 4096 * 4096
@@ -24,10 +23,12 @@ function release({ canvas }: Canvas): void {
     canvas.height = 0
 }
 
-/** Whether the last pixel is really there. Too big, a canvas silently stays blank */
+/** Whether an empty canvas can be drawn on. Too big, it silently stays blank. Leaves it empty */
 function holdsPixels({ canvas, context }: Canvas): boolean {
-    const { width, height } = canvas
-    const [, , , alpha] = context.getImageData(width - 1, height - 1, 1, 1).data
+    const [x, y] = [canvas.width - 1, canvas.height - 1]
+    context.fillRect(x, y, 1, 1)
+    const [, , , alpha] = context.getImageData(x, y, 1, 1).data
+    context.clearRect(x, y, 1, 1)
     return alpha === 255
 }
 
@@ -36,7 +37,6 @@ function canMake(size: Size): boolean {
     const made = makeCanvas(size)
     if (!made) return false
     try {
-        made.context.fillRect(size.width - 1, size.height - 1, 1, 1)
         return holdsPixels(made)
     } catch {
         return false
@@ -135,6 +135,8 @@ function pause(): Promise<void> {
 /** A PNG or WebP image of these shapes. Fails if the browser can't make one */
 export async function mapBitmap(
     size: Size,
+    /** Null leaves it out */
+    background: string | null,
     shapes: readonly Shape[],
     tileSize: number,
     type: 'image/png' | 'image/webp',
@@ -144,8 +146,12 @@ export async function mapBitmap(
     if (!made) throw new Error('No canvas')
     const { canvas, context } = made
     try {
-        context.fillStyle = MAP_BACKGROUND
-        context.fillRect(0, 0, size.width, size.height)
+        // Before drawing, since the image itself can be see-through anywhere
+        if (!holdsPixels(made)) throw new Error('The canvas is blank')
+        if (background !== null) {
+            context.fillStyle = background
+            context.fillRect(0, 0, size.width, size.height)
+        }
         const scale = tileSize / EXPORT_TILE_SIZE
         context.scale(scale, scale)
         let started = performance.now()
@@ -158,7 +164,6 @@ export async function mapBitmap(
             if (shape.type === 'text') drawText(context, shape)
             else drawPath(context, shape)
         }
-        if (!holdsPixels(made)) throw new Error('The canvas is blank')
         const blob = await new Promise<Blob | null>((resolve) =>
             // Only WebP has a quality. PNG never loses anything
             canvas.toBlob(resolve, type, WEBP_QUALITY),

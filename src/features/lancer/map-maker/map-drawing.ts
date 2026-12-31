@@ -15,7 +15,7 @@ import { gridFor, type MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { ZONE_LETTER_SPACING } from './measure-label'
 import type { ExportLayers } from './page-settings'
-import { GRID_LINE_COLOR, opacityOf, solidColor } from './palette'
+import { opacityOf, solidColor } from './palette'
 import { zoneDrawings, type ZoneDrawing } from './zone-outlines'
 
 // An exported map as a list of shapes, bottom to top, for a canvas or an SVG file to draw. All sizes
@@ -66,9 +66,23 @@ function textShape(
     }
 }
 
-function fillShape(color: string): Pick<PathShape, 'fill' | 'opacity'> {
+/** Left out for a solid color */
+function opacityShape(color: string): Pick<PathShape, 'opacity'> {
     const opacity = opacityOf(color)
-    return { fill: solidColor(color), ...(opacity < 1 && { opacity }) }
+    return opacity < 1 ? { opacity } : {}
+}
+
+function fillShape(color: string): Pick<PathShape, 'fill' | 'opacity'> {
+    return { fill: solidColor(color), ...opacityShape(color) }
+}
+
+function gridLines(grid: Grid, color: string): PathShape {
+    return {
+        type: 'path',
+        path: gridLinesPath(grid, EXPORT_TILE_SIZE),
+        stroke: { color: solidColor(color), width: 1 },
+        ...opacityShape(color),
+    }
 }
 
 function zoneLines({ color, outline, lines }: ZoneDrawing): PathShape[] {
@@ -98,7 +112,7 @@ function zoneLines({ color, outline, lines }: ZoneDrawing): PathShape[] {
     ]
 }
 
-/** Everything in an exported image except its black background, in the page's own layer order */
+/** Everything in an exported image except its background, in the page's own layer order */
 export function mapDrawing(
     map: MapContent,
     layers: ExportLayers,
@@ -130,15 +144,7 @@ export function mapDrawing(
             path: outlinePath(grid, cells, EXPORT_TILE_SIZE),
             ...fillShape(color),
         })),
-        ...(layers.gridLines
-            ? [
-                  {
-                      type: 'path',
-                      path: gridLinesPath(grid, EXPORT_TILE_SIZE),
-                      stroke: { color: GRID_LINE_COLOR, width: 1 },
-                  } as const,
-              ]
-            : []),
+        ...(layers.gridLines ? [gridLines(grid, map.colors.grid)] : []),
         // Under every number and outline, since they can be solid
         ...zones.map(({ outline, color, opacity }): PathShape => ({
             type: 'path',

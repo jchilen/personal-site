@@ -74,6 +74,17 @@ async function pixels(
     type: string,
     points: [number, number][],
 ): Promise<string[]> {
+    const colors = await pixelsWithOpacity(page, bytes, type, points)
+    return colors.map((color) => color.split(',').slice(0, 3).join())
+}
+
+/** The same, with the opacity from 0 to 255 at the end */
+async function pixelsWithOpacity(
+    page: Page,
+    bytes: Buffer,
+    type: string,
+    points: [number, number][],
+): Promise<string[]> {
     return page.evaluate(
         async ({ url, spots }) => {
             const image = new Image()
@@ -85,7 +96,7 @@ async function pixels(
             const context = canvas.getContext('2d')
             context?.drawImage(image, 0, 0)
             return spots.map(([x, y]) =>
-                context?.getImageData(x, y, 1, 1).data.slice(0, 3).join(),
+                context?.getImageData(x, y, 1, 1).data.join(),
             )
         },
         {
@@ -221,6 +232,99 @@ test('an SVG has the layers that are on, and its own fonts', async ({
     await expect(layer(page, 'Labels')).toBeChecked()
     await expect(layer(page, 'Zones')).not.toBeChecked()
     await expect(layer(page, 'Grid lines')).not.toBeChecked()
+})
+
+test('every kind of file has the map’s colors, or no background', async ({
+    page,
+    isMobile,
+}) => {
+    await openMap(page, {
+        ...mapOf('square', 3, 2),
+        version: 6,
+        name: '',
+        colors: { background: '#f5f0e6', grid: '#ff0000' },
+        tiles: [['0,0', { color: BLUE, height: 1, lastNumber: 1 }]],
+        zones: [],
+    })
+    const background = layer(page, 'Transparent background')
+    // An object, the bare map, and the grid line above the last row
+    const points: [number, number][] = [
+        [50, 50],
+        [150, 50],
+        [250, 99],
+    ]
+    const channelsOf = async (name: string): Promise<number[][]> => {
+        const { bytes } = await download(page)
+        const type = name === 'SVG' ? 'svg+xml' : name.toLowerCase()
+        const seen = await pixelsWithOpacity(
+            page,
+            bytes,
+            `image/${type}`,
+            points,
+        )
+        return seen.map((color) => color.split(',').map(Number))
+    }
+    function expectNear(seen: number[], wanted: number[]): void {
+        for (const [i, channel] of seen.entries())
+            expect(Math.abs(channel - wanted[i])).toBeLessThanOrEqual(4)
+    }
+
+    for (const name of isMobile ? ['PNG', 'SVG'] : ['PNG', 'WebP', 'SVG']) {
+        await test.step(name, async () => {
+            await openExport(page, isMobile)
+            await format(page, name).click()
+            await expect(background).not.toBeChecked()
+            const [object, bare, line] = await channelsOf(name)
+            expectNear(object, [19, 126, 206, 255])
+            expectNear(bare, [245, 240, 230, 255])
+            // Red, over half of the pixel
+            expect(line[0]).toBeGreaterThan(line[1] + 60)
+
+            await openExport(page, isMobile)
+            await background.click()
+            const [stays, gone, lineStays] = await channelsOf(name)
+            expectNear(stays, [19, 126, 206, 255])
+            expect(gone[3]).toBe(0)
+            expect(lineStays[3]).toBeGreaterThan(60)
+
+            // Remembered, like the other switches
+            await openExport(page, isMobile)
+            await expect(background).toBeChecked()
+            await background.click()
+            await page.keyboard.press('Escape')
+        })
+    }
+})
+
+test('a see-through background is see-through in every kind of file', async ({
+    page,
+    isMobile,
+}) => {
+    await openMap(page, {
+        ...mapOf('square', 3, 2),
+        version: 6,
+        name: '',
+        colors: { background: '#ff000080', grid: '#00ff0000' },
+        tiles: [],
+        zones: [],
+    })
+    for (const name of isMobile ? ['PNG', 'SVG'] : ['PNG', 'WebP', 'SVG']) {
+        await openExport(page, isMobile)
+        await format(page, name).click()
+        const { bytes } = await download(page)
+        const type = name === 'SVG' ? 'svg+xml' : name.toLowerCase()
+        // The bare map, and the last pixel
+        const seen = await pixelsWithOpacity(page, bytes, `image/${type}`, [
+            [150, 50],
+            [299, 199],
+        ])
+        for (const color of seen) {
+            const [red, green, blue, opacity] = color.split(',').map(Number)
+            expect(red).toBeGreaterThan(245)
+            expect(Math.max(green, blue)).toBeLessThan(8)
+            expect(Math.abs(opacity - 128)).toBeLessThanOrEqual(2)
+        }
+    }
 })
 
 test('a height below zero is exported with a true minus sign', async ({

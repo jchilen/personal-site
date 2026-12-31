@@ -406,6 +406,8 @@ const CHAPTERS: Chapter[] = [
                     You can choose whether to include the grid lines, zones,
                     labels, and object names. Labels are the height numbers and
                     zone names. Labels and object names are off to start with.
+                    Turn on <Name>Transparent background</Name> to leave the
+                    background out of the export.
                 </p>
             </>
         ),

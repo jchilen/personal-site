@@ -1,7 +1,7 @@
 import type { Size } from '@/lib/grid/types'
 import type { PathShape, Shape, TextShape } from './map-drawing'
 import { MAP_FONT, MAP_FONT_WEIGHT } from './measure-label'
-import { MAP_BACKGROUND } from './palette'
+import { opacityOf, solidColor } from './palette'
 
 type Attributes = Record<string, string | number | undefined>
 
@@ -68,6 +68,8 @@ function textElement(shape: TextShape): string {
 /** A whole SVG file. `fontCss` holds the fonts its text needs, so it looks the same anywhere */
 export function mapSvg(
     { width, height }: Size,
+    /** Null leaves it out */
+    background: string | null,
     shapes: readonly Shape[],
     fontCss: string,
 ): string {
@@ -109,8 +111,19 @@ export function mapSvg(
         [
             fontCss && element('style', {}, fontCss),
             definitions && element('defs', {}, definitions),
-            element('rect', { width, height, fill: MAP_BACKGROUND }),
+            background !== null &&
+                element('rect', {
+                    width,
+                    height,
+                    fill: solidColor(background),
+                    'fill-opacity':
+                        opacityOf(background) < 1
+                            ? opacityOf(background)
+                            : undefined,
+                }),
             drawn,
-        ].join(''),
+        ]
+            .filter(Boolean)
+            .join(''),
     )
 }

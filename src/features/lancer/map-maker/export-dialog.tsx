@@ -145,6 +145,15 @@ function ExportForm({ open, onClose, doc, onRename }: ExportFormProps) {
                     onChange={(gridLines) => change({ gridLines })}
                 />
                 <SettingRow
+                    label="Transparent background"
+                    hint="Leaves the background out of the export"
+                    checked={settings.transparentBackground}
+                    lockedReason={lockedReason}
+                    onChange={(transparentBackground) =>
+                        change({ transparentBackground })
+                    }
+                />
+                <SettingRow
                     label="Zones"
                     checked={settings.zones}
                     lockedReason={lockedReason}

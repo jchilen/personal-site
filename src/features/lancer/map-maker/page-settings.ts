@@ -31,7 +31,11 @@ export type ExportLayers = {
 }
 
 /** What the Export dialog starts with: the last choices made in it */
-export type ExportSettings = ExportLayers & { format: ImageFormat }
+export type ExportSettings = ExportLayers & {
+    format: ImageFormat
+    /** Leaves out the background, whatever its color */
+    transparentBackground: boolean
+}
 
 const DEFAULT_LENGTH = 25
 
@@ -63,9 +67,10 @@ export function restoreMapSettings(saved: unknown): MapSettings {
 export function restoreExportSettings(saved: unknown): ExportSettings {
     return {
         format: oneOf(field(saved, 'format'), IMAGE_FORMATS, 'png'),
-        // On unless turned off, except for the text
+        // The grid and zones are on unless turned off. The rest is off until it's turned on
         gridLines: field(saved, 'gridLines') !== false,
         zones: field(saved, 'zones') !== false,
+        transparentBackground: field(saved, 'transparentBackground') === true,
         labels: field(saved, 'labels') === true,
         objectNames: field(saved, 'objectNames') === true,
     }

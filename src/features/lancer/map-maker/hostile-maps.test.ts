@@ -130,6 +130,7 @@ describe('names that look like code', () => {
         }
         const svg = mapSvg(
             { width: 650, height: 462 },
+            doc.colors.background,
             mapDrawing(doc, layers, () => 10, 0),
             '',
         )

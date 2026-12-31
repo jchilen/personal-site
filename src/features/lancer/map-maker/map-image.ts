@@ -15,7 +15,7 @@ function textIn(shapes: readonly Shape[]): string {
 /** An image of the whole map, without anything only the page shows. Fails if it can't be made */
 export async function mapImage(
     map: MapContent,
-    { format, ...layers }: ExportSettings,
+    { format, transparentBackground, ...layers }: ExportSettings,
     tileSize: number,
     signal: AbortSignal,
 ): Promise<Blob> {
@@ -23,10 +23,23 @@ export async function mapImage(
     if (layers.labels || layers.objectNames) await loadMapFont()
     signal.throwIfAborted()
     const shapes = mapDrawing(map, layers, measureLabel, baselineOffset())
+    const background = transparentBackground ? null : map.colors.background
     const size = gridFor(map.grid).pixelSize(tileSize)
     if (format === 'svg') {
-        const svg = mapSvg(size, shapes, await exportFontCss(textIn(shapes)))
+        const svg = mapSvg(
+            size,
+            background,
+            shapes,
+            await exportFontCss(textIn(shapes)),
+        )
         return new Blob([svg], { type: 'image/svg+xml' })
     }
-    return mapBitmap(size, shapes, tileSize, `image/${format}`, signal)
+    return mapBitmap(
+        size,
+        background,
+        shapes,
+        tileSize,
+        `image/${format}`,
+        signal,
+    )
 }

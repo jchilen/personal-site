@@ -113,6 +113,10 @@ test.describe('with a mouse', () => {
         const names = dialog.getByRole('switch', { name: 'Object names' })
         for (const [label, says] of [
             ['Grid lines', "Turn off to use Foundry's grid instead"],
+            [
+                'Transparent background',
+                'Leaves the background out of the export',
+            ],
             ['Labels', 'Height numbers and zone names'],
             ['Object names', "Names you've typed for object types"],
         ]) {
