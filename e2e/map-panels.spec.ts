@@ -2,14 +2,18 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
     brush,
     COLS,
+    expectAutoName,
     expectNoAxeViolations,
     expectSays,
     expectTiles,
+    nameField,
     openMap,
+    placedNote,
     ROWS,
     savedMap,
     spot,
     tool,
+    typeNote,
 } from './map-helpers'
 import { DEFAULT_LEGEND } from './seed-map'
 
@@ -53,12 +57,10 @@ const DEFAULT_MAP = {
     legend: DEFAULT_LEGEND,
 }
 
-const button = (page: Page, name: string): Locator =>
+const button = (page: Page, name: string | RegExp): Locator =>
     page.getByRole('button', { name, exact: true })
 const heading = (page: Page, name: string): Locator =>
     page.getByRole('heading', { name, exact: true })
-const nameField = (page: Page): Locator =>
-    page.getByRole('textbox', { name: 'Name' })
 const heightField = (page: Page): Locator =>
     page.getByRole('textbox', { name: 'Height' })
 const infinite = (page: Page): Locator => button(page, 'Infinite height')
@@ -125,7 +127,7 @@ test.describe('in the desktop layout', () => {
             for (const color of ['#1ab6a7', '#a855a7', '#d2a408']) {
                 await button(page, 'Add type').click()
                 await expect(colorButton(page)).toHaveText(color)
-                await expect(nameField(page)).toHaveValue('Size 1')
+                await expectAutoName(page, 'Size 1')
             }
             await expect(brush(page, 'Size 1').last()).toBeChecked()
         })
@@ -137,10 +139,10 @@ test.describe('in the desktop layout', () => {
             await brush(page, 'Size 2').click()
             const name = nameField(page)
             await button(page, 'Raise height').click()
-            await expect(name).toHaveValue('Height 3')
+            await expectAutoName(page, 'Height 3')
             await expect(brush(page, 'Height 3')).toBeChecked()
             await footprint(page, '7 hexes').click()
-            await expect(name).toHaveValue('Size 3')
+            await expectAutoName(page, 'Size 3')
 
             await name.fill('Tower')
             await button(page, 'Raise height').click()
@@ -148,10 +150,9 @@ test.describe('in the desktop layout', () => {
             await expect(brush(page, 'Tower')).toBeChecked()
 
             await name.fill('')
+            await name.press('Enter')
             await expect(brush(page, 'Height 4')).toBeChecked()
-            await expect(name).toHaveValue('')
-            await name.blur()
-            await expect(name).toHaveValue('Height 4')
+            await expectAutoName(page, 'Height 4')
             await name.fill('x'.repeat(40))
             await expect(name).toHaveValue('x'.repeat(30))
         })
@@ -164,7 +165,7 @@ test.describe('in the desktop layout', () => {
             await brush(page, 'Size ½').click()
             await footprint(page, '3 hexes').click()
             await expect(footprint(page, '3 hexes')).toBeChecked()
-            await expect(nameField(page)).toHaveValue('Height ½')
+            await expectAutoName(page, 'Height ½')
             await expect(brush(page, 'Height ½')).toBeChecked()
             await flip.click()
             await expect(flip).toHaveAttribute('aria-pressed', 'true')
@@ -172,7 +173,7 @@ test.describe('in the desktop layout', () => {
             await expectSays(page, 'Placed height ½')
 
             await footprint(page, '1 hex').click()
-            await expect(nameField(page)).toHaveValue('Size ½')
+            await expectAutoName(page, 'Size ½')
             await flip.hover()
             await expect(page.getByRole('tooltip')).toHaveText(
                 'Flip (Only the 3-hex triangle flips)',
@@ -195,12 +196,12 @@ test.describe('in the desktop layout', () => {
 
             await tool(page, 'Select').click()
             await page.mouse.click(...(await spot(area, 3, 2)))
-            await expect(nameField(page)).toHaveValue('Size 1')
+            await expectAutoName(page, 'Size 1')
             // It isn't size 1 at another height
             await button(page, 'Raise height').click()
-            await expect(nameField(page)).toHaveValue('Height 2')
+            await expectAutoName(page, 'Height 2')
             await page.mouse.click(...(await spot(area, 7, 7)))
-            await expect(nameField(page)).toHaveValue('Height 1')
+            await expectAutoName(page, 'Height 1')
         })
 
         test('changing a type leaves what’s on the map alone', async ({
@@ -285,9 +286,9 @@ test.describe('in the desktop layout', () => {
         await tool(page, 'Select').click()
         await page.mouse.click(...(await spot(area, 5, 5)))
         await button(page, 'Raise height').click()
-        await expect(nameField(page)).toHaveValue('Size 2')
+        await expectAutoName(page, 'Size 2')
         await button(page, 'Lower height').click()
-        await expect(nameField(page)).toHaveValue('Height 1')
+        await expectAutoName(page, 'Height 1')
     })
 
     test('Draw copies a name you typed', async ({ page }) => {
@@ -335,7 +336,13 @@ test.describe('in the desktop layout', () => {
         })
         await expect(brush(page, 'Height ∞')).toBeVisible()
         // The browser only downloads a font once something on the page uses it. The badge is bold, and
-        // the name in its field is regular
+        // the right-click menu is regular
+        const area = page.getByRole('application')
+        await page.mouse.click(...(await spot(area, 5, 5)))
+        await page.mouse.click(...(await spot(area, 5, 5)), { button: 'right' })
+        await expect(
+            page.getByRole('menuitem', { name: 'Height ∞', exact: true }),
+        ).toBeVisible()
         await expect
             .poll(() =>
                 page.evaluate(() =>
@@ -441,7 +448,7 @@ test.describe('in the desktop layout', () => {
             await page.mouse.click(...(await spot(area, 5, 5)))
             await infinite(page).click()
             await expect(heightField(page)).toHaveValue('3')
-            await expect(nameField(page)).toHaveValue('Size 3')
+            await expectAutoName(page, 'Size 3')
             await brush(page, 'Height ∞').click()
             await button(page, 'Lower height').click()
             await expect(brush(page, 'Size 3')).toBeChecked()
@@ -483,6 +490,7 @@ test.describe('in the desktop layout', () => {
             await button(page, 'Add custom zone').click()
             await expect(nameField(page)).toBeFocused()
             await page.keyboard.type('Smoke')
+            await page.keyboard.press('Enter')
             await expect(brush(page, 'Smoke')).toBeChecked()
             await footprint(page, '4 squares').click()
             await page.mouse.click(...(await spot(area, 5, 7)))
@@ -513,9 +521,10 @@ test.describe('in the desktop layout', () => {
             const area = await openMap(page, MAP)
             await tool(page, 'Select').click()
             await page.mouse.click(...(await spot(area, 8, 3)))
-            await expect(heading(page, 'Fire')).toBeVisible()
+            await expect(nameField(page)).toHaveValue('Fire')
             await nameField(page).fill('Lava')
-            await expect(heading(page, 'Lava')).toBeVisible()
+            await nameField(page).press('Enter')
+            await expect(nameField(page)).toHaveValue('Lava')
             await expect(page.getByTestId('selection')).toBeVisible()
 
             const add = button(page, 'Add to zones')
@@ -525,9 +534,9 @@ test.describe('in the desktop layout', () => {
 
             // Typing a whole name is one step, and the zone stays selected
             await add.press('Control+z')
-            await expect(heading(page, 'Fire')).toBeVisible()
+            await expect(nameField(page)).toHaveValue('Fire')
             await add.press('Control+Shift+Z')
-            await expect(heading(page, 'Lava')).toBeVisible()
+            await expect(nameField(page)).toHaveValue('Lava')
             await button(page, 'Delete zone').click()
             await expectSays(page, 'Deleted Lava')
         })
@@ -535,9 +544,15 @@ test.describe('in the desktop layout', () => {
         test('built-in zones only have a footprint', async ({ page }) => {
             await openMap(page, MAP)
             await brush(page, 'EZ, Extraction Zone').click()
-            await expect(heading(page, 'Extraction Zone')).toBeVisible()
+            const title = heading(page, 'Extraction Zone').getByRole('button')
+            await expect(title).toHaveAttribute('aria-disabled', 'true')
+            await title.hover()
+            await expect(page.getByRole('tooltip')).toHaveText(
+                'Only custom zones can be renamed',
+            )
             await expect(footprint(page, '1 square')).toBeChecked()
             await expect(nameField(page)).toHaveCount(0)
+            await expect(button(page, /^Rename /)).toHaveCount(0)
             await expect(button(page, 'Delete type')).toHaveCount(0)
         })
     })
@@ -547,16 +562,16 @@ test.describe('in the desktop layout', () => {
             page,
         }) => {
             const area = await openMap(page, MAP)
-            await expect(heading(page, 'Object type')).toBeVisible()
+            await expect(typeNote(page)).toBeVisible()
             await tool(page, 'Select').click()
             await expect(page.getByText('Nothing selected')).toBeVisible()
             await page.mouse.click(...(await spot(area, 8, 6)))
-            await expect(heading(page, 'Placed object')).toBeVisible()
+            await expect(placedNote(page)).toBeVisible()
             await button(page, 'Delete object').click()
             await expect(button(page, 'Delete type')).toHaveCount(0)
             // Even the row that's already lit brings up its type
             await brush(page, 'Crates').click()
-            await expect(heading(page, 'Object type')).toBeVisible()
+            await expect(typeNote(page)).toBeVisible()
             await expect(nameField(page)).toHaveValue('Crates')
         })
 
@@ -575,14 +590,14 @@ test.describe('in the desktop layout', () => {
             await expect(colorButton(page)).toHaveText('#e66e6a')
 
             await raise.click()
-            await expect(heading(page, 'Placed object')).toBeVisible()
+            await expect(placedNote(page)).toBeVisible()
             await expect(nameField(page)).toHaveValue('Crates')
             await raise.click()
             await expectHeights(page, { '1,1': 3, '2,1': 3, '3,1': 2 })
             // Both clicks are one step
             await raise.press('Control+z')
             await expectHeights(page, { '1,1': 1, '3,1': 2 })
-            await expect(heading(page, 'Placed object')).toBeVisible()
+            await expect(placedNote(page)).toBeVisible()
         })
 
         test('Ctrl + click and Shift + click pick several things', async ({
@@ -779,6 +794,115 @@ test.describe('in the desktop layout', () => {
         })
     })
 
+    test.describe('the name in the title', () => {
+        const pencil = (page: Page): Locator => button(page, /^Rename /)
+
+        test('Enter and clicking away save it, and Esc puts it back', async ({
+            page,
+        }) => {
+            const area = await openMap(page, MAP)
+            await tool(page, 'Select').click()
+            await page.mouse.click(...(await spot(area, 8, 6)))
+            const name = nameField(page)
+            await name.click()
+            await name.fill('Tower')
+            // Nothing changes until it's saved
+            await expectTiles(page, 'Hab block', ['3,1', '4,1', '8,6'])
+            await name.press('Enter')
+            await expect(name).not.toBeFocused()
+            await expectTiles(page, 'Tower', ['8,6'])
+
+            await name.click()
+            await page.keyboard.type('Oops')
+            await page.keyboard.press('Escape')
+            await expect(name).toHaveValue('Tower')
+            await expect(name).not.toBeFocused()
+            // Esc only left the field
+            await expect(placedNote(page)).toBeVisible()
+            await expectTiles(page, 'Tower', ['8,6'])
+
+            // Clicking away saves it to what was selected, not to what the click selects
+            await pencil(page).click()
+            await expect(name).toBeFocused()
+            await page.keyboard.type('Keep')
+            await page.mouse.click(...(await spot(area, 1, 1)))
+            await expect(name).toHaveValue('Crates')
+            await expectTiles(page, 'Keep', ['8,6'])
+            await expectTiles(page, 'Crates', ['1,1', '2,1'])
+            // Each name is one step
+            await area.press('Control+z')
+            await expectTiles(page, 'Tower', ['8,6'])
+            await area.press('Control+z')
+            await expectTiles(page, 'Hab block', ['3,1', '4,1', '8,6'])
+        })
+
+        test('an empty one goes back to the automatic name', async ({
+            page,
+        }) => {
+            const area = await openMap(page, MAP)
+            await tool(page, 'Select').click()
+            await page.mouse.click(...(await spot(area, 8, 6)))
+            const name = nameField(page)
+            await expect(pencil(page)).toHaveAccessibleName('Rename Hab block')
+            await name.fill('  ')
+            await name.press('Enter')
+            await expectAutoName(page, 'Height 2')
+            await expect(pencil(page)).toHaveAccessibleName('Rename Height 2')
+            await expectTiles(page, 'Hab block', ['3,1', '4,1'])
+            // Typing the automatic name isn't a name of its own
+            await name.fill('Height 2')
+            await name.press('Enter')
+            await button(page, 'Raise height').click()
+            await expectAutoName(page, 'Height 3')
+        })
+
+        test('a type paints with a name that was still being typed', async ({
+            page,
+        }) => {
+            const area = await openMap(page, MAP)
+            await brush(page, 'Crates').click()
+            await pencil(page).click()
+            await page.keyboard.type('Barrels')
+            await page.mouse.click(...(await spot(area, 5, 8)))
+            await expectTiles(page, 'Barrels', ['5,8'])
+            await expect(brush(page, 'Barrels')).toBeChecked()
+        })
+
+        test('a long one wraps inside the panel, and counts keep their title', async ({
+            page,
+        }) => {
+            const area = await openMap(page, MAP)
+            await brush(page, 'Crates').click()
+            const name = nameField(page)
+            const oneLine = await name.evaluate((e) => e.clientHeight)
+            await name.fill('W'.repeat(40))
+            await name.press('Enter')
+            await expect(name).toHaveValue('W'.repeat(30))
+            const fits = await name.evaluate((element) => {
+                const panel = element.closest('.overflow-y-auto')
+                return {
+                    height: element.clientHeight,
+                    isWhole:
+                        element.scrollHeight <= element.clientHeight &&
+                        element.scrollWidth <= element.clientWidth,
+                    panelFits:
+                        panel !== null &&
+                        panel.scrollWidth <= panel.clientWidth,
+                }
+            })
+            expect(fits.height).toBeGreaterThan(oneLine)
+            expect(fits).toMatchObject({ isWhole: true, panelFits: true })
+
+            await tool(page, 'Select').click()
+            await dragBox(page, area, [1, 1], [3, 1])
+            await expect(
+                heading(page, '2 objects and 1 zone selected'),
+            ).toBeVisible()
+            await expect(name).toHaveCount(0)
+            await expect(pencil(page)).toHaveCount(0)
+        })
+    })
+
     test.describe('the color picker', () => {
         test('works with the keyboard, as one undo step', async ({ page }) => {
             const area = await openMap(page, MAP)
@@ -895,7 +1019,7 @@ test.describe('in the desktop layout', () => {
 
     test('passes an accessibility check in every state', async ({ page }) => {
         const area = await openMap(page, MAP)
-        await expect(heading(page, 'Object type')).toBeVisible()
+        await expect(typeNote(page)).toBeVisible()
         await expectNoAxeViolations(page)
         await colorButton(page).click()
         await expect(page.getByRole('dialog', { name: 'Color' })).toBeVisible()

@@ -4,11 +4,14 @@ import {
     COLS,
     expectNoAxeViolations,
     expectSays,
+    nameField,
     openMap,
+    placedNote,
     ROWS,
     savedMap,
     spot,
     tool,
+    typeNote,
 } from './map-helpers'
 
 const HAB = { color: '#e66e6a', height: 2, name: 'Hab block' }
@@ -104,9 +107,7 @@ test.describe('the phone drawer', () => {
         await expect(brush(page, 'EZ')).toBeVisible()
         await expectNoAxeViolations(page)
         await tab(page, 'Selected').click()
-        await expect(
-            page.getByRole('heading', { name: 'Object type' }),
-        ).toBeVisible()
+        await expect(typeNote(page)).toBeVisible()
         await expectNoAxeViolations(page)
 
         await page.keyboard.press('Escape')
@@ -167,12 +168,29 @@ test.describe('the phone drawer', () => {
         await bar(page, 'Crates Objects').click()
         await tab(page, 'Zones').click()
         await button(page, 'Add custom zone').click()
-        const name = page.getByRole('textbox', { name: 'Name' })
+        const name = nameField(page)
         await expect(name).toBeFocused()
         await name.fill('Lava')
         await button(page, 'Close').click()
         await bar(page, 'Lava Zones').click()
         await expect(brush(page, 'Lava')).toBeChecked()
+    })
+
+    test('the pencil renames an object, and Esc leaves only the field', async ({
+        page,
+    }) => {
+        const area = await openMap(page, MAP)
+        await selectHab(page, area)
+        await bar(page, 'Hab block Selected').click()
+        await button(page, 'Rename Hab block').click()
+        await expect(nameField(page)).toBeFocused()
+        await page.keyboard.type('Tower')
+        await page.keyboard.press('Escape')
+        await expect(drawer(page)).toBeVisible()
+        await expect(nameField(page)).toHaveValue('Hab block')
+        await nameField(page).fill('Tower')
+        await button(page, 'Close').click()
+        await expect(bar(page, 'Tower Selected')).toBeVisible()
     })
 
     test('selecting shows in the bar, which opens the Selected tab', async ({
@@ -343,9 +361,7 @@ test.describe('the phone layout with a mouse and keyboard', () => {
         await bar(page, 'Hab block Selected').click()
         await addToggle(page).click()
         await page.setViewportSize({ width: 1280, height: 800 })
-        await expect(
-            page.getByRole('heading', { name: 'Placed object' }),
-        ).toBeVisible()
+        await expect(placedNote(page)).toBeVisible()
         await expect(addToggle(page)).toHaveCount(0)
         // Fits the map to the new window
         await area.focus()

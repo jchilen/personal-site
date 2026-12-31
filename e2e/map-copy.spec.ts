@@ -7,11 +7,14 @@ import {
     expectTiles,
     expectZone,
     hexSpot,
+    nameField,
     openMap,
+    placedNote,
     ROWS,
     savedMap,
     spot,
     tool,
+    typeNote,
 } from './map-helpers'
 
 const HAB = { color: '#e66e6a', height: 2, name: 'Hab block' }
@@ -214,7 +217,7 @@ test.describe('with a mouse and keyboard', () => {
 
         await copyHab(page, area)
         await tool(page, 'Draw').click()
-        await expect(panelTitle(page, 'Object type')).toBeVisible()
+        await expect(typeNote(page)).toBeVisible()
         await page.keyboard.press('Control+v')
         await expectSays(page, 'Pasting Hab block')
         await expect(tool(page, 'Stamp')).toHaveAttribute(
@@ -225,7 +228,7 @@ test.describe('with a mouse and keyboard', () => {
         // Picking a type stops it, even the one from before
         await brush(page, 'Crates').click()
         await expect(brush(page, 'Crates')).toBeChecked()
-        await expect(panelTitle(page, 'Object type')).toBeVisible()
+        await expect(typeNote(page)).toBeVisible()
         await click(page, area, 5, 5)
         await expectTiles(page, 'Crates', ['8,1', '5,5'])
 
@@ -233,7 +236,7 @@ test.describe('with a mouse and keyboard', () => {
         await expect(area).toBeVisible()
         await page.keyboard.press('Control+v')
         await expect(page.getByRole('status')).toHaveText('')
-        await expect(panelTitle(page, 'Object type')).toBeVisible()
+        await expect(typeNote(page)).toBeVisible()
     })
 
     test('a zone the map has no room for is skipped, and the rest is placed', async ({
@@ -292,9 +295,9 @@ test.describe('with a mouse and keyboard', () => {
         await expect(
             page.getByRole('application', { name: '30 × 30 hex map' }),
         ).toBeFocused()
-        await expect(panelTitle(page, 'Object type')).toBeVisible()
+        await expect(typeNote(page)).toBeVisible()
         await page.keyboard.press('Control+v')
-        await expect(panelTitle(page, 'Object type')).toBeVisible()
+        await expect(typeNote(page)).toBeVisible()
     })
 
     test('copying text in a field, or with nothing selected, leaves the map alone', async ({
@@ -309,10 +312,10 @@ test.describe('with a mouse and keyboard', () => {
         )
         await click(page, area, 1, 1)
         await expectSays(page, 'Selected Hab block')
-        const name = page.getByRole('textbox', { name: 'Name' })
+        const name = nameField(page)
         await name.focus()
         await page.keyboard.press('Control+c')
-        await expect(panelTitle(page, 'Placed object')).toBeVisible()
+        await expect(placedNote(page)).toBeVisible()
         await expect(name).toBeFocused()
         await expect(tool(page, 'Select')).toHaveAttribute(
             'aria-pressed',
@@ -356,7 +359,7 @@ test.describe('with a mouse and keyboard', () => {
         })
         await page.getByRole('menuitem', { name: 'Crates' }).click()
         await expectSays(page, 'Selected Crates')
-        await expect(panelTitle(page, 'Placed object')).toBeVisible()
+        await expect(placedNote(page)).toBeVisible()
         await expect(ghost(page)).toHaveCount(0)
     })
 })

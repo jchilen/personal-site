@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openMap } from './map-helpers'
+import { expectAutoName, openMap } from './map-helpers'
 import { DEFAULT_LEGEND, seedMap } from './seed-map'
 
 const MAP = {
@@ -65,9 +65,7 @@ test('without the color picker, the rest of the map maker still works', async ({
     await expect(page.getByRole('application')).toBeVisible()
     await page.keyboard.press('Escape')
     await page.getByRole('radio', { name: 'Size 2' }).click()
-    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(
-        'Size 2',
-    )
+    await expectAutoName(page, 'Size 2')
 
     await page.unrouteAll()
     await color.click()

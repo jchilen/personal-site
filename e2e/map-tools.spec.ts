@@ -8,6 +8,7 @@ import {
     expectZone,
     hexSpot,
     openMap as openSeededMap,
+    placedNote,
     ROWS,
     spot,
     tool,
@@ -255,9 +256,7 @@ test.describe('with a mouse', () => {
         await tool(page, 'Select').click()
         await page.mouse.click(...(await spot(area, 2, 2)))
         await expectSays(page, 'Selected Hab block')
-        await expect(
-            page.getByRole('heading', { name: 'Placed object' }),
-        ).toBeVisible()
+        await expect(placedNote(page)).toBeVisible()
         await expect(page.getByTestId('selection')).toBeVisible()
 
         // With no object there, the topmost zone

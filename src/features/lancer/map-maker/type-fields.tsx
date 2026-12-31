@@ -1,19 +1,14 @@
-import { lazy, Suspense, useId, useState, type Ref } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { IconFlipVertical, IconPalette } from '@tabler/icons-react'
 import { ToggleGroup } from 'radix-ui'
 import { cn } from 'cn'
-import {
-    lockedClass,
-    turnsOffClass,
-    underlineInputClass,
-} from '@/components/field-styles'
+import { lockedClass, turnsOffClass } from '@/components/field-styles'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { Hint } from '@/components/hint'
 import { reducedMotionClass } from '@/components/motion-styles'
 import { ReloadButton } from '@/components/reload-button'
 import { eyebrowClass } from '@/components/text-styles'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
     Popover,
     PopoverContent,
@@ -21,12 +16,10 @@ import {
 } from '@/components/ui/popover'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { FOOTPRINT_SIZES, type FootprintSize } from '@/lib/grid/types'
-import { MAX_NAME_LENGTH, sharedValue } from './legend'
+import { sharedValue } from './legend'
 import { LOCK_REASONS } from './lock-reasons'
 import type { GridKind } from './map-state'
 import { footprintLabel } from './map-text'
-import { cleanName } from './names'
-import { notALogin } from './not-a-login'
 import { loadRecentColors, storeRecentColor } from './page-settings-storage'
 import { pictureClass } from './panel-styles'
 import { DESKTOP_QUERY } from './screen-sizes'
@@ -201,59 +194,6 @@ function PickerError() {
         <div role="alert" className="flex flex-col items-start gap-3 text-sm">
             The color picker didn't load.
             <ReloadButton />
-        </div>
-    )
-}
-
-type NameFieldProps = {
-    name: string
-    /** Never sent an empty name, unless `autoName` can take its place */
-    onChange: (name: string) => void
-    /** What it's called without a name of its own */
-    autoName?: string
-    inputRef?: Ref<HTMLInputElement>
-}
-
-export function NameField({
-    name,
-    onChange,
-    autoName,
-    inputRef,
-}: NameFieldProps) {
-    const id = useId()
-    const [nameBefore, setNameBefore] = useState(name)
-    // What's typed so far, which can be empty or end in a space. Null when nothing is being typed
-    const [draft, setDraft] = useState<string | null>(null)
-    return (
-        <div className="flex items-center gap-3">
-            <label htmlFor={id} className={eyebrowClass}>
-                Name
-            </label>
-            <Input
-                ref={inputRef}
-                id={id}
-                value={draft ?? name}
-                placeholder={autoName ?? nameBefore}
-                maxLength={MAX_NAME_LENGTH}
-                {...notALogin}
-                onFocus={(event) => {
-                    setNameBefore(name)
-                    // Ready to type over. A click puts the cursor where it lands instead
-                    event.currentTarget.select()
-                }}
-                onChange={(event) => {
-                    const text = event.target.value
-                    setDraft(text)
-                    const typed = cleanName(text, MAX_NAME_LENGTH).trim()
-                    const fallback = autoName === undefined ? nameBefore : ''
-                    onChange(typed === '' ? fallback : typed)
-                }}
-                onBlur={() => setDraft(null)}
-                className={cn(
-                    underlineInputClass,
-                    'text-sm short-desktop:py-0.5',
-                )}
-            />
         </div>
     )
 }

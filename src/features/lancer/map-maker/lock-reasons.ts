@@ -22,6 +22,7 @@ export const LOCK_REASONS = {
     defaultLegend: 'Already the default object types',
     nothingToResize: 'Adjust a value to resize',
     noShift: 'Pick a shift direction before resizing',
+    builtInZone: 'Only custom zones can be renamed',
     alreadyInZones: 'Already in zones',
     legendFull: `There can't be more than ${MAX_LEGEND_TYPES} object types`,
     mapZonesFull: `The map can't have more than ${MAX_PLACED_ZONES} different zones`,

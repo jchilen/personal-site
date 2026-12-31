@@ -4,8 +4,10 @@ import {
     COLS,
     expectNoAxeViolations,
     expectSays,
+    nameField,
     openMap,
     pickMapAction,
+    placedNote,
     ROWS,
     spot,
     tool,
@@ -190,7 +192,7 @@ const STATES: State[] = [
         open: async (page, map, isMobile) => {
             await select(page, map, [1, 1])
             if (isMobile) await openPanels(page, 'Hab block Selected')
-            await expectTitle(page, 'Placed object')
+            await expect(placedNote(page)).toBeVisible()
         },
     },
     {
@@ -198,7 +200,7 @@ const STATES: State[] = [
         open: async (page, map, isMobile) => {
             await select(page, map, [8, 3])
             if (isMobile) await openPanels(page, 'Fire Selected')
-            await expectTitle(page, 'Fire')
+            await expect(nameField(page)).toHaveValue('Fire')
         },
     },
     {

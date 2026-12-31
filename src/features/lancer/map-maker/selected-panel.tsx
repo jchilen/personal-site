@@ -1,8 +1,8 @@
-import type { ReactNode, Ref } from 'react'
+import type { ReactNode, Ref, RefObject } from 'react'
 import { IconCopy, IconPlus, IconTrash } from '@tabler/icons-react'
 import { cn } from 'cn'
 import { EffectToggle } from '@/components/effect-toggle'
-import { lockedButtonClass } from '@/components/field-styles'
+import { lockedButtonClass, lockedClass } from '@/components/field-styles'
 import { Hint } from '@/components/hint'
 import { reducedMotionClass } from '@/components/motion-styles'
 import { PanelHeader } from '@/components/panel-header'
@@ -22,7 +22,8 @@ import type { Selected } from './selection'
 import { SidePanel } from './side-panel'
 import { ObjectSwatch, ThingSwatch, ZoneSwatch } from './swatches'
 import { brushFootprint } from './tools'
-import { ColorField, FootprintField, NameField } from './type-fields'
+import { TitleField } from './title-field'
+import { ColorField, FootprintField } from './type-fields'
 import type { MapEditor } from './use-map-editor'
 import { PanPad, ZoomControls } from './view-controls'
 import type { Viewport } from './viewport-store'
@@ -37,7 +38,7 @@ import {
 export type SelectedDetailsProps = {
     doc: MapDoc
     editor: MapEditor
-    nameRef: Ref<HTMLInputElement>
+    nameRef: RefObject<HTMLTextAreaElement | null>
     deleteTypeRef: Ref<HTMLButtonElement>
     /** With "Add to selection", since phones have no Ctrl or Shift */
     phoneLayout?: boolean
@@ -134,9 +135,9 @@ function Details({ children }: { children: ReactNode }) {
 
 type HeadingProps = {
     swatch?: ReactNode
-    /** What kind of thing it is */
-    title: string
-    /** Which one, or something to know about it */
+    /** What it's called, as text or a field to change it in */
+    title: ReactNode
+    /** What it is, or something to know about it */
     note?: string
 }
 
@@ -145,9 +146,13 @@ function Heading({ swatch, title, note }: HeadingProps) {
         <div className="flex items-center gap-3">
             {swatch}
             <div className="min-w-0">
-                <h3 className="font-heading leading-tight font-semibold wrap-break-word">
-                    {title}
-                </h3>
+                {typeof title === 'string' ? (
+                    <h3 className="font-heading leading-tight font-semibold wrap-break-word">
+                        {title}
+                    </h3>
+                ) : (
+                    title
+                )}
                 {note && (
                     <p className="text-[11px] wrap-break-word text-muted-foreground">
                         {note}
@@ -155,6 +160,23 @@ function Heading({ swatch, title, note }: HeadingProps) {
                 )}
             </div>
         </div>
+    )
+}
+
+/** A built-in zone's name, which can't be changed */
+function LockedTitle({ children }: { children: string }) {
+    return (
+        <h3 className="font-heading leading-tight font-semibold wrap-break-word">
+            <Hint label={LOCK_REASONS.builtInZone}>
+                <button
+                    type="button"
+                    aria-disabled
+                    className={cn(lockedClass, 'px-1 text-left')}
+                >
+                    {children}
+                </button>
+            </Hint>
+        </h3>
     )
 }
 
@@ -237,7 +259,14 @@ function LegendTypeDetails({
         <Details>
             <Heading
                 swatch={<ObjectSwatch {...type} />}
-                title="Object type"
+                title={
+                    <TitleField
+                        inputRef={nameRef}
+                        name={type.name ?? ''}
+                        autoName={autoName(type)}
+                        onRename={(name) => edit({ name })}
+                    />
+                }
                 note="Changes apply to new objects only."
             />
             <HeightField
@@ -260,12 +289,6 @@ function LegendTypeDetails({
             <ColorField
                 colors={[type.color]}
                 onChange={(color) => edit({ color })}
-            />
-            <NameField
-                inputRef={nameRef}
-                name={titleOf(type)}
-                autoName={autoName(type)}
-                onChange={(name) => edit({ name })}
             />
             <DeleteButton
                 buttonRef={deleteTypeRef}
@@ -290,7 +313,19 @@ function ZoneTypeDetails({
         <Details>
             <Heading
                 swatch={<ZoneSwatch zone={zone} />}
-                title={zoneLook(zone).name}
+                title={
+                    custom ? (
+                        <TitleField
+                            inputRef={nameRef}
+                            name={custom.name}
+                            onRename={(name) =>
+                                editor.editCustomZone(custom, { name })
+                            }
+                        />
+                    ) : (
+                        <LockedTitle>{zoneLook(zone).name}</LockedTitle>
+                    )
+                }
             />
             <FootprintField
                 kind={doc.grid.kind}
@@ -308,13 +343,6 @@ function ZoneTypeDetails({
                         colors={[custom.color]}
                         onChange={(color) =>
                             editor.editCustomZone(custom, { color })
-                        }
-                    />
-                    <NameField
-                        inputRef={nameRef}
-                        name={custom.name}
-                        onChange={(name) =>
-                            editor.editCustomZone(custom, { name })
                         }
                     />
                     <DeleteButton
@@ -434,8 +462,16 @@ function WholeDetails(props: SelectionDetailsProps) {
             <Details>
                 <Heading
                     swatch={swatch}
-                    title="Placed object"
-                    note={titleOf(object)}
+                    title={
+                        <TitleField
+                            name={object.name ?? ''}
+                            autoName={autoName(object)}
+                            onRename={(name, run) =>
+                                editor.editSelected({ name }, run)
+                            }
+                        />
+                    }
+                    note="Placed object"
                 />
                 <AddToSelection {...props} />
                 <HeightField
@@ -447,11 +483,6 @@ function WholeDetails(props: SelectionDetailsProps) {
                     onChange={(color, run) =>
                         editor.editSelected({ color }, run)
                     }
-                />
-                <NameField
-                    name={titleOf(object)}
-                    autoName={autoName(object)}
-                    onChange={(name) => editor.editSelected({ name })}
                 />
                 <CopyButton {...props} />
                 <DeleteButton
@@ -466,7 +497,21 @@ function WholeDetails(props: SelectionDetailsProps) {
     const custom = parseCustomZoneKey(zone)
     return (
         <Details>
-            <Heading swatch={swatch} title={zoneLook(zone).name} />
+            <Heading
+                swatch={swatch}
+                title={
+                    custom ? (
+                        <TitleField
+                            name={custom.name}
+                            onRename={(name, run) =>
+                                editor.editSelected({ name }, run)
+                            }
+                        />
+                    ) : (
+                        <LockedTitle>{zoneLook(zone).name}</LockedTitle>
+                    )
+                }
+            />
             <AddToSelection {...props} />
             {custom && (
                 <>
@@ -475,10 +520,6 @@ function WholeDetails(props: SelectionDetailsProps) {
                         onChange={(color, run) =>
                             editor.editSelected({ color }, run)
                         }
-                    />
-                    <NameField
-                        name={custom.name}
-                        onChange={(name) => editor.editSelected({ name })}
                     />
                     <AddToZonesButton
                         lockedReason={addToZonesLockedReason(

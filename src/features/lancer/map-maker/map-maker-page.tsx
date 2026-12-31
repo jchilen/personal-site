@@ -108,7 +108,7 @@ export function MapMakerPage() {
     const filePickerRef = useRef<HTMLInputElement>(null)
     const mapRef = useRef<HTMLDivElement>(null)
     const formTitleRef = useRef<HTMLElement>(null)
-    const nameRef = useRef<HTMLInputElement>(null)
+    const nameRef = useRef<HTMLTextAreaElement>(null)
     const deleteTypeRef = useRef<HTMLButtonElement>(null)
     const brushBarRef = useRef<HTMLButtonElement>(null)
     const drawerTabRef = useRef<HTMLButtonElement>(null)

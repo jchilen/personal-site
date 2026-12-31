@@ -95,6 +95,21 @@ export async function savedMap(page: Page): Promise<Saved> {
     )
 }
 
+/** The panel's title when it's one that can be changed */
+export const nameField = (page: Page): Locator =>
+    page.getByRole('textbox', { name: 'Name' })
+
+/** Checks that the title shows an automatic name, with nothing typed */
+export async function expectAutoName(page: Page, name: string): Promise<void> {
+    await expect(nameField(page)).toHaveValue('')
+    await expect(nameField(page)).toHaveAttribute('placeholder', name)
+}
+
+export const typeNote = (page: Page): Locator =>
+    page.getByText('Changes apply to new objects only.')
+export const placedNote = (page: Page): Locator =>
+    page.getByText('Placed object', { exact: true })
+
 /** Checks which tiles hold an object with this name, once the page has saved */
 export async function expectTiles(
     page: Page,

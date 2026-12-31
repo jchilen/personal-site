@@ -335,6 +335,7 @@ test('invisible characters never get into a typed name', async ({
     await page
         .getByRole('textbox', { name: 'Name' })
         .fill('Ha\u202eb\u200b 👩\u200d👧')
+    await page.keyboard.press('Enter')
     await expect
         .poll(async () => JSON.parse((await autosave(page)) ?? '').legend[0])
         .toMatchObject({ name: 'Hab 👩\u200d👧' })

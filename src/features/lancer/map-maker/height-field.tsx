@@ -1,5 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { useId, useRef, useState } from 'react'
 import { cn } from 'cn'
 import { turnsOffClass, underlineInputClass } from '@/components/field-styles'
 import { Hint } from '@/components/hint'
@@ -12,6 +11,7 @@ import { MAX_HEIGHT, type Height } from './map-state'
 import { heightLabel, heightRangeLabel } from './map-text'
 import { notALogin } from './not-a-login'
 import { pictureClass } from './panel-styles'
+import { useFieldDraft } from './use-field-draft'
 
 type HeightFieldProps = {
     /** One for each thing that's selected */
@@ -35,28 +35,7 @@ export function HeightField({ heights, onEdit }: HeightFieldProps) {
         if (height !== null) onEdit({ to: height })
     }
 
-    // Stamp and Draw paint as soon as the map is pressed, which is before the press takes focus from
-    // this field. So a press anywhere else leaves the field first, and paints with what was typed
-    useEffect(() => {
-        if (!isTyping) return
-        function leave({ target }: PointerEvent): void {
-            if (target !== inputRef.current) {
-                flushSync(() => inputRef.current?.blur())
-            }
-        }
-        // On the window, so it comes before the phone layout's drawer, which would close
-        function undo(event: KeyboardEvent): void {
-            if (event.key !== 'Escape') return
-            event.preventDefault()
-            setDraft(null)
-        }
-        document.addEventListener('pointerdown', leave, true)
-        window.addEventListener('keydown', undo, true)
-        return () => {
-            document.removeEventListener('pointerdown', leave, true)
-            window.removeEventListener('keydown', undo, true)
-        }
-    }, [isTyping])
+    useFieldDraft(inputRef, isTyping, () => setDraft(null))
 
     function raiseLockedReason(): string | undefined {
         if (isInfinite) return LOCK_REASONS.alreadyInfinite
