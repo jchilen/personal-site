@@ -11,6 +11,7 @@ import type { Grid, Size } from '@/lib/grid/types'
 import { mapObjects, type MapObject } from './derive'
 import { MapBackground } from './map-background'
 import { ObjectFills, ZoneLines, ZoneTints } from './map-layers'
+import { MAP_LINE, MAP_LINE_EDGE, mapLineStyle } from './map-lines'
 import { gridFor, type MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { opacityOf, REMOVAL_COLOR, solidColor } from './palette'
@@ -78,7 +79,7 @@ export function ResizePicture({
                 area.width + 2 * margin,
                 area.height + 2 * margin,
             ].join(' ')}
-            style={zoneScale}
+            style={{ ...zoneScale, ...mapLineStyle(background) }}
             className="absolute inset-0 size-full"
         >
             {!after && (
@@ -86,7 +87,7 @@ export function ResizePicture({
                     <MapBackground size={newSize} color={background} />
                     <rect
                         {...newSize}
-                        fill="#ffffff"
+                        fill={MAP_LINE}
                         fillOpacity={ADDED_OPACITY}
                     />
                 </g>
@@ -113,7 +114,7 @@ export function ResizePicture({
                     <path
                         data-testid="added"
                         d={outlinePath(newGrid, added, EXPORT_TILE_SIZE)}
-                        fill="#ffffff"
+                        fill={MAP_LINE}
                         fillOpacity={ADDED_OPACITY}
                     />
                 </g>
@@ -137,8 +138,8 @@ export function ResizePicture({
                 >
                     {(
                         [
-                            ['#000000', EDGE_WIDTH + 2],
-                            ['#ffffff', EDGE_WIDTH],
+                            [MAP_LINE_EDGE, EDGE_WIDTH + 2],
+                            [MAP_LINE, EDGE_WIDTH],
                         ] as const
                     ).map(([color, width]) => (
                         <rect

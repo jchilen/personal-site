@@ -16,7 +16,7 @@ import type { MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { measureLabel } from './measure-label'
 import { tileUnder, type Move } from './move'
-import { LANDING_COLOR, REPLACE_COLOR } from './palette'
+import { REPLACE_COLOR } from './palette'
 import { DashedOutline, Floating } from './placement-preview'
 import type { Viewport } from './viewport-store'
 import { zoneDrawings } from './zone-outlines'
@@ -87,6 +87,7 @@ export function PastePreview({
                 <CopyGhost
                     {...shape}
                     grid={shape.held.grid}
+                    background={map.colors.background}
                     showNames={showNames}
                     viewport={viewport}
                 />
@@ -111,7 +112,7 @@ export function PastePreview({
                     <DashedOutline
                         grid={grid}
                         cells={new Set<CellId>(landed)}
-                        color={landing.replaces ? REPLACE_COLOR : LANDING_COLOR}
+                        color={landing.replaces ? REPLACE_COLOR : undefined}
                     />
                 </g>
             )}
@@ -136,7 +137,11 @@ export function MovePreview({ move, ...props }: MovePreviewProps) {
     return (
         <>
             <g opacity={MOVED_OPACITY} data-testid="move-start">
-                <CopyGhost content={started} {...props} />
+                <CopyGhost
+                    content={started}
+                    background={rest.colors.background}
+                    {...props}
+                />
             </g>
             <PastePreview
                 map={rest}
@@ -150,11 +155,18 @@ export function MovePreview({ move, ...props }: MovePreviewProps) {
 }
 
 type CopyGhostProps = Pick<ReturnType<typeof copyShape>, 'content' | 'grid'> & {
+    background: string
     showNames: boolean
     viewport: Viewport
 }
 
-function CopyGhost({ content, grid, showNames, viewport }: CopyGhostProps) {
+function CopyGhost({
+    content,
+    grid,
+    background,
+    showNames,
+    viewport,
+}: CopyGhostProps) {
     const { objects, zones, labels } = useMemo(() => {
         const objects = mapObjects(content)
         return {
@@ -162,13 +174,13 @@ function CopyGhost({ content, grid, showNames, viewport }: CopyGhostProps) {
             zones: zoneDrawings(grid, content.zones, EXPORT_TILE_SIZE),
             labels: mapLabels(
                 grid,
-                { objects, areas: zoneAreas(content) },
+                { objects, areas: zoneAreas(content), background },
                 EXPORT_TILE_SIZE,
                 measureLabel,
                 { labels: true, objectNames: showNames },
             ),
         }
-    }, [content, grid, showNames])
+    }, [content, grid, background, showNames])
     return (
         <>
             <ObjectFills grid={grid} objects={objects} />

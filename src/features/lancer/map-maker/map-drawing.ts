@@ -128,7 +128,7 @@ export function mapDrawing(
         : []
     const labels = mapLabels(
         grid,
-        { objects, areas },
+        { objects, areas, background: map.colors.background },
         EXPORT_TILE_SIZE,
         measure,
         layers,

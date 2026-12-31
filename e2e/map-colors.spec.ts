@@ -9,6 +9,7 @@ import {
     ROWS,
     savedMap,
     spot,
+    tool,
 } from './map-helpers'
 
 const DEFAULTS = { background: '#000000', grid: '#5b5f66' }
@@ -252,4 +253,80 @@ test('the eyedropper takes only the color, and both windows stay open', async ({
     await expect(picker(page, 'Background')).toBeInViewport()
     await expect(mapWindow(page)).toBeInViewport()
     expect((await savedMap(page)).tiles).toHaveLength(1)
+})
+
+const WHITE = 'rgb(255, 255, 255)'
+const BLACK = 'rgb(0, 0, 0)'
+
+for (const [what, background, line, edge] of [
+    ['black on a light background', '#f5f0e6', BLACK, WHITE],
+    ['white on a dark one', '#1a2b3c', WHITE, BLACK],
+    ['white on a see-through one', '#f5f0e6cc', WHITE, BLACK],
+] as const) {
+    test(`lines over the map are ${what}`, async ({ page, isMobile }) => {
+        test.skip(isMobile, 'needs a mouse')
+        const area = await openMap(page, mapWith({ ...DEFAULTS, background }))
+        async function expectLines(
+            name: string,
+            color: string = line,
+            under: string = edge,
+        ) {
+            const paths = page.getByTestId(name).first().locator('path')
+            await expect(paths.first()).toHaveCSS('stroke', under)
+            await expect(paths.last()).toHaveCSS('stroke', color)
+        }
+
+        await test.step('where a stamp will land', async () => {
+            await page.mouse.move(...(await spot(area, 5, 5)))
+            await expectLines('landing')
+        })
+        await test.step('the center marker and the guide', async () => {
+            await page.getByRole('button', { name: 'Guide' }).click()
+            await page.mouse.move(...(await spot(area, 5, 5)))
+            await expectLines('center-marker')
+            await expectLines('guide')
+            await page.mouse.click(...(await spot(area, 5, 5)))
+            await expect(page.getByTestId('center-marker')).toHaveCount(0)
+            await expectLines('guide')
+        })
+        await test.step('a selection', async () => {
+            await tool(page, 'Select').click()
+            await page.mouse.click(...(await spot(area, 10, 8)))
+            await expectLines('selection')
+        })
+        await test.step('a ruler line, which stays gold while pointed at', async () => {
+            const gold = await page.evaluate(() => {
+                const sample = document.createElement('i')
+                sample.style.color = 'var(--primary)'
+                document.body.append(sample)
+                const { color } = getComputedStyle(sample)
+                sample.remove()
+                return color
+            })
+            const number = page.getByRole('button', {
+                name: 'Draw a line at column 3',
+            })
+            await number.hover()
+            await expectLines('ruler-preview', gold, BLACK)
+            await number.click()
+            await expectLines('ruler-line', gold, BLACK)
+            await page.mouse.move(...(await spot(area, 5, 5)), { steps: 5 })
+            await expectLines('ruler-line')
+        })
+    })
+}
+
+test('lines switch as soon as the background does', async ({ page }) => {
+    await openMap(page, mapWith(PAPER))
+    // The keyboard's own tile
+    await page.getByRole('application').focus()
+    await page.keyboard.press('ArrowRight')
+    const line = page.getByTestId('map-cursor').locator('path').last()
+    await expect(line).toHaveCSS('stroke', BLACK)
+    await label(page).click()
+    await reset(page).click()
+    await closeWindow(page)
+    await page.getByRole('application').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(line).toHaveCSS('stroke', WHITE)
 })

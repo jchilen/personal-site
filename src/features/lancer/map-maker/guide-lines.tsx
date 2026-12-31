@@ -3,6 +3,7 @@ import type { Grid, LatticePoint, PixelPoint } from '@/lib/grid/types'
 import { cn } from 'cn'
 import { clamp } from '@/lib/grid/cells'
 import { guideLabel, isDeadCenter } from './guide'
+import { MAP_LINE, MAP_LINE_EDGE } from './map-lines'
 import type { MapPointer } from './map-pointer'
 import { EXPORT_TILE_SIZE } from './map-text'
 import type { Viewport } from './viewport-store'
@@ -20,12 +21,12 @@ export function GuideLines({
     const lines = [`M${x} 0V${height}`, `M0 ${y}H${width}`]
     return (
         <g fill="none" data-testid="guide">
-            {/* Both dark edges first, so neither one crosses the other line's white */}
+            {/* Both edges first, so neither one crosses the other line */}
             {lines.map((line) => (
                 <path
                     key={line}
                     d={line}
-                    stroke="#000000"
+                    stroke={MAP_LINE_EDGE}
                     strokeWidth={6}
                     vectorEffect="non-scaling-stroke"
                 />
@@ -34,7 +35,7 @@ export function GuideLines({
                 <path
                     key={line}
                     d={line}
-                    stroke="#ffffff"
+                    stroke={MAP_LINE}
                     strokeWidth={3}
                     vectorEffect="non-scaling-stroke"
                 />
@@ -56,16 +57,16 @@ export function CenterMarker({ grid }: { grid: Grid }) {
     ].join('')
     return (
         <g fill="none" opacity={0.65} data-testid="center-marker">
-            {/* Darkened underneath, so it shows over any fill */}
+            {/* An edge underneath, so it shows over any fill */}
             <path
                 d={arms}
-                stroke="#000000"
+                stroke={MAP_LINE_EDGE}
                 strokeWidth={4}
                 vectorEffect="non-scaling-stroke"
             />
             <path
                 d={arms}
-                stroke="#ffffff"
+                stroke={MAP_LINE}
                 strokeWidth={2}
                 strokeDasharray="4 3"
                 vectorEffect="non-scaling-stroke"

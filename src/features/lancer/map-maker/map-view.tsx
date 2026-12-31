@@ -26,6 +26,7 @@ import {
     PlacingGuideLabel,
 } from './guide-lines'
 import { MapLayers } from './map-layers'
+import { MAP_LINE, MAP_LINE_EDGE, mapLineStyle } from './map-lines'
 import { MapPointer } from './map-pointer'
 import { gridFor, type MapDoc } from './map-state'
 import { describeTile, EXPORT_TILE_SIZE, mapSizeLabel } from './map-text'
@@ -279,7 +280,10 @@ export function MapView({
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-0 size-full"
                     >
-                        <g ref={drawingRef}>
+                        <g
+                            ref={drawingRef}
+                            style={mapLineStyle(colors.background)}
+                        >
                             <MapLayers
                                 grid={grid}
                                 content={moving?.rest ?? content}
@@ -487,13 +491,13 @@ function CursorTile({ grid, cell }: { grid: Grid; cell: Cell }) {
         <g fill="none" data-testid="map-cursor">
             <path
                 d={path}
-                stroke="#000000"
+                stroke={MAP_LINE_EDGE}
                 strokeWidth={6}
                 vectorEffect="non-scaling-stroke"
             />
             <path
                 d={path}
-                stroke="#ffffff"
+                stroke={MAP_LINE}
                 strokeWidth={2.5}
                 vectorEffect="non-scaling-stroke"
             />

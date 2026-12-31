@@ -5,6 +5,7 @@ import {
     isHexColor,
     MAX_RECENT_COLORS,
     nextColor,
+    lineColor,
     numberColor,
     OBJECT_PALETTE,
     opacityOf,
@@ -114,4 +115,24 @@ test('recent colors: newest first, once each, without the palette’s own', () =
         (_, i) => `#00000${i}`,
     )
     expect(addRecentColor(full, '#ffffff')).toHaveLength(MAX_RECENT_COLORS)
+})
+
+describe('on a map with its own background', () => {
+    test('a number on a see-through object goes by what shows through it', () => {
+        expect(numberColor('#137ece1a')).toBe('#ffffff')
+        expect(numberColor('#137ece1a', [], '#ffffff')).toBe('#000000')
+        // A solid one covers it
+        expect(numberColor('#000000', [], '#ffffff')).toBe('#ffffff')
+        // Nobody knows what's behind a see-through background, so it counts as black
+        expect(numberColor('#137ece1a', [], '#ffffffe6')).toBe('#ffffff')
+    })
+
+    test('lines are black on a light background, and white on a dark or see-through one', () => {
+        expect(lineColor('#000000')).toBe('#ffffff')
+        // The same two grays numbers change at
+        expect(lineColor('#757575')).toBe('#ffffff')
+        expect(lineColor('#767676')).toBe('#000000')
+        expect(lineColor('#ffffff')).toBe('#000000')
+        expect(lineColor('#fffffffc')).toBe('#ffffff')
+    })
 })

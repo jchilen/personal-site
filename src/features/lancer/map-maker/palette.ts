@@ -130,13 +130,16 @@ const READABLE_CONTRAST = 3
 
 /**
  * Black or white, whichever has more contrast on an object of this color. The zones over it, lowest
- * first, only change that if the number would be hard to read, so a faint one never does
+ * first, only change that if the number would be hard to read, so a faint one never does. A see-through
+ * object shows the map's background, which counts as black if it's see-through too
  */
 export function numberColor(
     fill: string,
     zones: readonly string[] = [],
+    background: string = MAP_BACKGROUND,
 ): '#000000' | '#ffffff' {
-    const object = over(rgbOf(MAP_BACKGROUND), fill)
+    const behind = opacityOf(background) < 1 ? MAP_BACKGROUND : background
+    const object = over(rgbOf(behind), fill)
     const shown = contrasts(zones.reduce(over, object))
     const { black, white } = contrasts(object)
     const best = black >= white ? 'black' : 'white'
@@ -145,11 +148,14 @@ export function numberColor(
     return pick === 'black' ? '#000000' : '#ffffff'
 }
 
+/** The same for lines over the map's background. A see-through one counts as dark */
+export function lineColor(background: string): '#000000' | '#ffffff' {
+    return opacityOf(background) < 1 ? '#ffffff' : numberColor(background)
+}
+
 // The map's own colors, the same in light and dark mode
 
-/** Around where a stamp or copy will land */
-export const LANDING_COLOR = '#ffffff'
-/** The same when it would cover part of something else, and for tiles that would be off the map */
+/** Around where a stamp or copy would cover part of something else, and for tiles that would be off the map */
 export const REPLACE_COLOR = '#ffb020'
 /** Whatever is about to be erased, deleted, or cut off by a resize */
 export const REMOVAL_COLOR = '#ff4d4d'

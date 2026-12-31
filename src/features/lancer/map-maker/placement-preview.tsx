@@ -9,11 +9,12 @@ import type {
 } from '@/lib/grid/types'
 import { mapLabels } from './map-labels'
 import { Labels, ObjectFills, ZoneLines, ZoneTints } from './map-layers'
+import { MAP_LINE, MAP_LINE_EDGE } from './map-lines'
 import type { MapPointer } from './map-pointer'
 import type { MapDoc } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { measureLabel } from './measure-label'
-import { LANDING_COLOR, REMOVAL_COLOR, REPLACE_COLOR } from './palette'
+import { REMOVAL_COLOR, REPLACE_COLOR } from './palette'
 import { RemovalHatch } from './removal-hatch'
 import {
     brushFootprint,
@@ -78,6 +79,7 @@ export function PlacementPreview({
                     <BrushGhost
                         shape={shape}
                         brush={brush}
+                        background={doc.colors.background}
                         showNames={showNames}
                         viewport={viewport}
                     />
@@ -149,11 +151,13 @@ export function Floating({
 function BrushGhost({
     shape: { grid, cells },
     brush,
+    background,
     showNames,
     viewport,
 }: {
     shape: FootprintShape
     brush: Brush
+    background: string
     showNames: boolean
     viewport: Viewport
 }) {
@@ -169,7 +173,7 @@ function BrushGhost({
     )
     const labels = mapLabels(
         grid,
-        { objects, areas },
+        { objects, areas, background },
         EXPORT_TILE_SIZE,
         measureLabel,
         { labels: true, objectNames: showNames },
@@ -229,7 +233,7 @@ function LandingOutline({
     const cells = landing.split(' ').filter(isCellId)
     const replaces =
         brush?.layer === 'object' && wouldReplace(tiles, cells, brush.type)
-    const placeColor = replaces ? REPLACE_COLOR : LANDING_COLOR
+    const placeColor = replaces ? REPLACE_COLOR : undefined
     return (
         <g data-testid="landing" data-replaces={replaces || undefined}>
             <DashedOutline
@@ -245,21 +249,24 @@ export function DashedOutline({
     grid,
     cells,
     color,
-}: TilesProps & { color: string }) {
+}: TilesProps & {
+    /** Left out, it's the map's usual line */
+    color?: string
+}) {
     const path = outlinePath(grid, cells, EXPORT_TILE_SIZE)
     return (
         <g fill="none">
-            {/* Darkened underneath, so it shows over any fill */}
+            {/* An edge underneath, so it shows over any fill */}
             <path
                 d={path}
-                stroke="#000000"
+                stroke={color ? '#000000' : MAP_LINE_EDGE}
                 strokeOpacity={0.5}
                 strokeWidth={4}
                 vectorEffect="non-scaling-stroke"
             />
             <path
                 d={path}
-                stroke={color}
+                stroke={color ?? MAP_LINE}
                 strokeOpacity={0.85}
                 strokeWidth={2}
                 strokeDasharray="6 4"

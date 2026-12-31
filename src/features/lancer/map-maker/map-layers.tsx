@@ -64,13 +64,13 @@ export const MapLayers = memo(function MapLayers({
             fontReady
                 ? mapLabels(
                       grid,
-                      { objects, areas },
+                      { objects, areas, background: colors.background },
                       EXPORT_TILE_SIZE,
                       measureLabel,
                       { labels: true, objectNames: showNames },
                   )
                 : [],
-        [fontReady, grid, objects, areas, showNames],
+        [fontReady, grid, objects, areas, colors.background, showNames],
     )
     const zones = useMemo(
         () => zoneDrawings(grid, content.zones, EXPORT_TILE_SIZE),

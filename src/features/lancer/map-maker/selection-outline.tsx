@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { outlinePath } from '@/lib/grid/outline'
 import type { CellId, Grid, LatticePoint } from '@/lib/grid/types'
+import { MAP_LINE, MAP_LINE_EDGE } from './map-lines'
 import type { MapPointer } from './map-pointer'
 import { EXPORT_TILE_SIZE } from './map-text'
 
@@ -17,13 +18,13 @@ export function SelectionOutline({
         <g fill="none" data-testid="selection">
             <path
                 d={path}
-                stroke="#000000"
+                stroke={MAP_LINE_EDGE}
                 strokeWidth={4}
                 vectorEffect="non-scaling-stroke"
             />
             <path
                 d={path}
-                stroke="#ffffff"
+                stroke={MAP_LINE}
                 strokeWidth={2.5}
                 strokeDasharray="6 6"
                 vectorEffect="non-scaling-stroke"
@@ -62,17 +63,17 @@ export function SelectionBox({
 
     return (
         <g ref={ref} data-testid="selection-box">
-            {/* Dark underneath, so it shows over the page beside the map too */}
+            {/* An edge underneath, so it shows over the page beside the map too */}
             <path
-                fill="#ffffff"
+                fill={MAP_LINE}
                 fillOpacity={0.15}
-                stroke="#000000"
+                stroke={MAP_LINE_EDGE}
                 strokeWidth={3.5}
                 vectorEffect="non-scaling-stroke"
             />
             <path
                 fill="none"
-                stroke="#ffffff"
+                stroke={MAP_LINE}
                 strokeWidth={1.5}
                 vectorEffect="non-scaling-stroke"
             />

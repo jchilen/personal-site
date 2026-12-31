@@ -3,7 +3,7 @@ import type { Cell, CellId, Grid } from '@/lib/grid/types'
 import { labelCells, type MapObject, type ZoneArea } from './derive'
 import { TEXT_OUTLINE } from './layer-styles'
 import { heightLabel } from './map-text'
-import { numberColor, solidColor } from './palette'
+import { MAP_BACKGROUND, numberColor, solidColor } from './palette'
 import { PlacedText, type TextBox } from './placed-text'
 import { zoneDrawingOrder, zoneLook } from './zones'
 
@@ -75,6 +75,7 @@ function objectLines(
     grid: Grid,
     { cells, height, color, name }: MapObject,
     zoneColors: ReadonlyMap<CellId, readonly string[]>,
+    background: string,
     { labels, objectNames }: ShownText,
 ): Line[] {
     const [cell] = labelCells(grid, cells)
@@ -84,7 +85,7 @@ function objectLines(
             kind: 'number',
             text: heightLabel(height),
             size: NUMBER_SIZE,
-            color: numberColor(color, zoneColors.get(cellId(cell))),
+            color: numberColor(color, zoneColors.get(cellId(cell)), background),
             cell,
             offset: 0,
         })
@@ -155,7 +156,13 @@ export function mapLabels(
     {
         objects,
         areas,
-    }: { objects: readonly MapObject[]; areas: readonly ZoneArea[] },
+        background = MAP_BACKGROUND,
+    }: {
+        objects: readonly MapObject[]
+        areas: readonly ZoneArea[]
+        /** The map's own color, which shows through some objects */
+        background?: string
+    },
     tileSize: number,
     measure: MeasureLabel,
     shown: ShownText,
@@ -206,7 +213,7 @@ export function mapLabels(
     const objectText = new PlacedText(tileSize)
     const allText = new PlacedText(tileSize)
     const ofObjects = objects.flatMap((object) =>
-        objectLines(grid, object, zoneColors, shown).map((line) => {
+        objectLines(grid, object, zoneColors, background, shown).map((line) => {
             const { label, box } = place(
                 line,
                 `${cellId(line.cell)} ${line.kind}`,

@@ -11,6 +11,7 @@ import { ToggleGroup } from 'radix-ui'
 import { cn } from 'cn'
 import { Hint } from '@/components/hint'
 import type { Grid } from '@/lib/grid/types'
+import { MAP_LINE, MAP_LINE_EDGE } from './map-lines'
 import { EXPORT_TILE_SIZE, tileNumber } from './map-text'
 import { rulerMarks, RULER_BUTTON_SIZE } from './ruler-numbers'
 import { useViewport } from './use-viewport'
@@ -267,6 +268,7 @@ export function RulerLines({
     )
     return [...new Set([...lit, ...pointed])].map((path) => {
         const isPreview = !lit.includes(path)
+        const isPointed = pointed.has(path)
         return (
             <g
                 key={path}
@@ -274,10 +276,10 @@ export function RulerLines({
                 data-testid={isPreview ? 'ruler-preview' : 'ruler-line'}
                 className={cn(isPreview && 'opacity-55')}
             >
-                {/* Darkened underneath, so the line shows over any fill */}
+                {/* An edge underneath, so the line shows over any fill */}
                 <path
                     d={path}
-                    stroke="#000000"
+                    stroke={isPointed ? '#000000' : MAP_LINE_EDGE}
                     strokeWidth={4}
                     vectorEffect="non-scaling-stroke"
                 />
@@ -286,9 +288,7 @@ export function RulerLines({
                     strokeWidth={1.6}
                     strokeDasharray="7 5"
                     vectorEffect="non-scaling-stroke"
-                    className={
-                        pointed.has(path) ? 'stroke-primary' : 'stroke-white'
-                    }
+                    stroke={isPointed ? 'var(--primary)' : MAP_LINE}
                 />
             </g>
         )
