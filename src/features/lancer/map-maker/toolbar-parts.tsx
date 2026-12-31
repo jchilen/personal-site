@@ -20,8 +20,7 @@ import { Hint } from '@/components/hint'
 import { Button } from '@/components/ui/button'
 import { shortcutLabel } from './input-mapping'
 import { LOCK_REASONS } from './lock-reasons'
-import type { GridSize } from './map-state'
-import { exportSizeLabel, footprintLabel, mapSizeLabel } from './map-text'
+import { footprintLabel } from './map-text'
 import { FootprintIcon } from './swatches'
 import { ERASER_SIZES } from './tools'
 import type { MapEditor } from './use-map-editor'
@@ -112,20 +111,6 @@ export function UndoRedo({
                 onClick={onRedo}
             />
         </>
-    )
-}
-
-/** The map's size, always in view. It can take focus so its tooltip works from the keyboard too */
-export function SizeLabel({ size }: { size: GridSize }) {
-    return (
-        <Hint label={`Exports at ${exportSizeLabel(size)}`}>
-            <span
-                tabIndex={0}
-                className="flex h-9 shrink-0 items-center border border-primary px-3 font-heading text-xs font-semibold tracking-widest whitespace-nowrap text-primary uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring/30 max-[359px]:px-2 max-[359px]:tracking-normal max-sm:px-2.5 max-sm:text-[11px] max-md:sideways:px-1.5 max-md:sideways:text-[10px] max-md:sideways:tracking-normal"
-            >
-                {mapSizeLabel(size)}
-            </span>
-        </Hint>
     )
 }
 

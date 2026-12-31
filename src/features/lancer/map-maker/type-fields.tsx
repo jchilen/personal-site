@@ -17,7 +17,7 @@ import {
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { FOOTPRINT_SIZES, type FootprintSize } from '@/lib/grid/types'
 import { checkered } from './checkered'
-import type { Eyedropper, TakenColor } from './eyedropper'
+import type { ColorUse, Eyedropper } from './eyedropper'
 import { sharedValue } from './legend'
 import { LOCK_REASONS } from './lock-reasons'
 import type { GridKind } from './map-state'
@@ -40,7 +40,7 @@ function preloadColorPicker(): void {
     loadColorPicker().catch(() => {})
 }
 
-// The Selected panel's controls. Labels sit beside their fields, to save height.
+// The Selected panel's controls, some shared with the Map window. Labels sit beside their fields, to save height.
 
 type FootprintFieldProps = {
     kind: GridKind
@@ -118,20 +118,32 @@ export function FootprintField({
     )
 }
 
+// Never the same twice, even if a field goes away and comes back, since undo steps go by it
+let lastRun = 0
+function nextRun(): number {
+    lastRun += 1
+    return lastRun
+}
+
 type ColorFieldProps = {
+    label?: string
     /** One for each thing that's selected */
     colors: readonly string[]
     /** What the color is for */
-    layer: TakenColor['layer']
+    layer: ColorUse
     eyedropper: Eyedropper
+    /** Where the picker opens on desktop */
+    side?: 'left' | 'right'
     /** `run` goes up each time the picker opens, so everything tried in it is one undo step */
     onChange: (change: ColorChange, run: number) => void
 }
 
 export function ColorField({
+    label = 'Color',
     colors,
     layer,
     eyedropper,
+    side = 'left',
     onChange,
 }: ColorFieldProps) {
     const color = sharedValue(colors)
@@ -146,7 +158,7 @@ export function ColorField({
 
     function changeOpen(open: boolean): void {
         if (open) {
-            setRun(run + 1)
+            setRun(nextRun())
             picked.current = {}
             setColorAtOpen(color)
             setRecent(loadRecentColors())
@@ -157,7 +169,7 @@ export function ColorField({
 
     return (
         <div className="flex items-center justify-between gap-3">
-            <span className={eyebrowClass}>Color</span>
+            <span className={eyebrowClass}>{label}</span>
             <Popover onOpenChange={changeOpen}>
                 <PopoverTrigger asChild>
                     <Button
@@ -165,7 +177,7 @@ export function ColorField({
                         variant="outline"
                         onPointerEnter={preloadColorPicker}
                         onFocus={preloadColorPicker}
-                        aria-label={`${color ?? 'Mixed'}, color`}
+                        aria-label={`${color ?? 'Mixed'}, ${label.toLowerCase()}`}
                         className="h-8 gap-2 px-2 font-mono font-normal tracking-normal normal-case short-desktop:h-7"
                     >
                         {color === null ? (
@@ -183,18 +195,13 @@ export function ColorField({
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent
-                    side={isDesktop ? 'left' : 'top'}
+                    side={isDesktop ? side : 'top'}
                     align="start"
-                    aria-label="Color"
+                    aria-label={label}
                     collisionPadding={8}
                     onInteractOutside={(event) => {
-                        if (
-                            eyedropper.ownsPress() &&
-                            event.target instanceof Element &&
-                            event.target.closest('[role="application"]')
-                        ) {
+                        if (eyedropper.keepsOpen(event.target))
                             event.preventDefault()
-                        }
                     }}
                     onEscapeKeyDown={(event) => {
                         if (!isPickingColor) return

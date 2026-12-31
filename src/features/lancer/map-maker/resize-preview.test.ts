@@ -3,6 +3,7 @@ import { cellId } from '@/lib/grid/cells'
 import type { CellId, ResizeChange } from '@/lib/grid/types'
 import { mapObjects, zoneAreas } from './derive'
 import {
+    DEFAULT_MAP_COLORS,
     gridFor,
     type GridKind,
     type MapContent,
@@ -25,6 +26,7 @@ function mapWith(
 ): MapContent {
     return {
         grid: { kind: 'hex', ...size },
+        colors: DEFAULT_MAP_COLORS,
         tiles: new Map(tiles.map((id) => [id, RED])),
         zones: new Map(zone.length > 0 ? [['OZ', new Set(zone)]] : []),
     }

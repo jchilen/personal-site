@@ -19,12 +19,12 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useModeSwitch } from '@/hooks/use-mode-switch'
 import { ActionMenu, type MenuAction } from './action-menu'
 import { LOCK_REASONS } from './lock-reasons'
-import type { GridSize } from './map-state'
+import type { MapContent } from './map-state'
+import { MapWindow } from './map-window'
 import { TIGHT_DESKTOP_QUERY } from './screen-sizes'
 import {
     Divider,
     IconButton,
-    SizeLabel,
     ToolButtons,
     UndoRedo,
     type HistoryControls,
@@ -33,7 +33,7 @@ import type { MapEditor } from './use-map-editor'
 
 export type MapToolbarProps = HistoryControls & {
     /** Null while there's no map */
-    size: GridSize | null
+    map: Pick<MapContent, 'grid' | 'colors'> | null
     editor: MapEditor
     onNewMap: () => void
     onResize: () => void
@@ -51,7 +51,7 @@ type MapActions = Record<
 
 // Every action a menu can hold. Which ones it does depends on the layout
 function mapActions({
-    size,
+    map,
     onNewMap,
     onResize,
     onLoad,
@@ -60,7 +60,7 @@ function mapActions({
     onOpenHelp,
     onOpenSettings,
 }: MapToolbarProps): MapActions {
-    const noMap = size ? undefined : LOCK_REASONS.noMap
+    const noMap = map ? undefined : LOCK_REASONS.noMap
     return {
         newMap: { label: 'New map', icon: IconFilePlus, onSelect: onNewMap },
         resize: {
@@ -113,7 +113,7 @@ function HelpButton({ onClick }: { onClick: () => void }) {
 
 /** The desktop toolbar: always one row */
 export function DesktopToolbar(props: MapToolbarProps) {
-    const { size, onOpenSettings } = props
+    const { map, onOpenSettings } = props
     const actions = mapActions(props)
     const exportLocked = actions.export.lockedReason
 
@@ -133,13 +133,13 @@ export function DesktopToolbar(props: MapToolbarProps) {
                     <IconChevronDown data-icon="inline-end" />
                 </Button>
             </ActionMenu>
-            {size && <SizeLabel size={size} />}
+            {map && <MapWindow map={map} editor={props.editor} />}
             <Divider />
-            <UndoRedo {...props} hasMap={size !== null} />
+            <UndoRedo {...props} hasMap={map !== null} />
             <Divider />
             <ToolButtons
                 editor={props.editor}
-                lockedReason={size ? undefined : LOCK_REASONS.noMap}
+                lockedReason={map ? undefined : LOCK_REASONS.noMap}
             />
             <div className="ml-auto flex items-center gap-2 tight-desktop:gap-1.5">
                 <HelpButton onClick={props.onOpenHelp} />
@@ -177,7 +177,7 @@ export function PhoneToolbar({
     /** The tools and zoom, when the phone is sideways and has no row for them */
     tools?: ReactNode
 }) {
-    const { size, onNewMap } = props
+    const { map, onNewMap } = props
     const actions = mapActions(props)
     const { label, icon, switchMode } = useModeSwitch()
 
@@ -189,10 +189,10 @@ export function PhoneToolbar({
                 variant="framed"
                 onClick={onNewMap}
             />
-            {size && <SizeLabel size={size} />}
+            {map && <MapWindow map={map} editor={props.editor} />}
             {tools}
             <div className="ml-auto flex items-center gap-1.5 max-md:sideways:gap-1">
-                <UndoRedo {...props} hasMap={size !== null} />
+                <UndoRedo {...props} hasMap={map !== null} />
                 <ActionMenu
                     align="end"
                     actions={[

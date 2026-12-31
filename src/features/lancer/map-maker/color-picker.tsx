@@ -18,7 +18,7 @@ import { cn } from 'cn'
 import { turnsOffClass } from '@/components/field-styles'
 import { Hint } from '@/components/hint'
 import { eyebrowClass } from '@/components/text-styles'
-import type { Eyedropper, TakenColor } from './eyedropper'
+import type { ColorUse, Eyedropper, TakenColor } from './eyedropper'
 import { notALogin } from './not-a-login'
 import {
     cleanColor,
@@ -41,7 +41,7 @@ type ColorPickerProps = {
     color: string
     recent: readonly string[]
     /** What the color is for */
-    layer: TakenColor['layer']
+    layer: ColorUse
     eyedropper: Eyedropper
     /**
      * Only what was picked, since the selected objects can differ in the rest. Also sent when it's what
@@ -93,7 +93,8 @@ export function ColorPicker({
 
     const takeColor = useEffectEvent((taken: TakenColor) => {
         const { color, opacity } = bothOf(taken.color)
-        // Zones are usually faint and objects solid, so an opacity only suits its own kind
+        // Zones are usually faint and objects solid, so an opacity only suits its own kind. The map
+        // itself never takes one
         pick(taken.layer === layer ? { color, opacity } : { color })
     })
     useEffect(

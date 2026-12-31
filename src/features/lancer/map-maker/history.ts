@@ -1,7 +1,9 @@
 import type { CellId } from '@/lib/grid/types'
 import {
     sameFill,
+    sameMapColors,
     type GridSize,
+    type MapColors,
     type MapContent,
     type TileFill,
 } from './map-state'
@@ -21,6 +23,7 @@ export type StepKind =
     | 'edit'
     | 'delete'
     | 'resize'
+    | 'map colors'
 
 type BeforeAfter<T> = { before: T; after: T }
 
@@ -33,6 +36,7 @@ export type ChangeRecord = {
     /** Edits in a row with the same group are one step */
     group?: string
     grid?: BeforeAfter<GridSize>
+    colors?: BeforeAfter<MapColors>
     tiles: ReadonlyMap<CellId, BeforeAfter<TileFill | undefined>>
     /** For each zone type, the tiles it gained (true) or lost (false) */
     zones: ReadonlyMap<ZoneKey, ReadonlyMap<CellId, boolean>>
@@ -101,10 +105,15 @@ export function recordChanges(
     const sameSize =
         before.grid.cols === after.grid.cols &&
         before.grid.rows === after.grid.rows
-    if (sameSize && tiles.size === 0 && zones.size === 0) return null
+    const recolored = !sameMapColors(before.colors, after.colors)
+    if (sameSize && !recolored && tiles.size === 0 && zones.size === 0)
+        return null
     return {
         kind,
         ...(resized && { grid: { before: before.grid, after: after.grid } }),
+        ...(recolored && {
+            colors: { before: before.colors, after: after.colors },
+        }),
         tiles,
         zones,
     }
@@ -133,7 +142,13 @@ function applyRecord<T extends MapContent>(
         else zones.delete(key)
     }
 
-    return { ...map, grid: record.grid?.[side] ?? map.grid, tiles, zones }
+    return {
+        ...map,
+        grid: record.grid?.[side] ?? map.grid,
+        colors: record.colors?.[side] ?? map.colors,
+        tiles,
+        zones,
+    }
 }
 
 /** Adds a step, dropping the oldest past the limit. New steps clear anything left to redo. */

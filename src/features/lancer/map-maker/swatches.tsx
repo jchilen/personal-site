@@ -2,10 +2,11 @@ import { useId } from 'react'
 import { cn } from 'cn'
 import { cellId, parseCellId } from '@/lib/grid/cells'
 import type { FootprintSize } from '@/lib/grid/types'
+import { CheckerPattern } from './checker-pattern'
 import { CHECKER_SIZE } from './checkered'
 import type { GridKind, TileFill } from './map-state'
 import { heightLabel } from './map-text'
-import { CHECKER_COLORS, numberColor, opacityOf, solidColor } from './palette'
+import { numberColor, opacityOf, solidColor } from './palette'
 import type { Thing } from './selection'
 import { footprintShape } from './tools'
 import { zoneLook, type ZoneKey } from './zones'
@@ -19,21 +20,12 @@ const TILE_POINTS: Record<GridKind, string> = {
 function TileFillShape({ kind, color }: { kind: GridKind; color: string }) {
     const checker = useId()
     const opacity = opacityOf(color)
-    const [dark, light] = CHECKER_COLORS
     const points = TILE_POINTS[kind]
     return (
         <>
             {opacity < 1 && (
                 <>
-                    <pattern
-                        id={checker}
-                        width={2 * CHECKER_SIZE}
-                        height={2 * CHECKER_SIZE}
-                        patternUnits="userSpaceOnUse"
-                    >
-                        <path d="M0 0H8V8H0Z" fill={dark} />
-                        <path d="M4 0H8V4H4ZM0 4H4V8H0Z" fill={light} />
-                    </pattern>
+                    <CheckerPattern id={checker} size={CHECKER_SIZE} />
                     <polygon points={points} fill={`url(#${checker})`} />
                 </>
             )}

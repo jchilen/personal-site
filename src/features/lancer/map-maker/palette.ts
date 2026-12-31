@@ -154,6 +154,7 @@ export const REPLACE_COLOR = '#ffb020'
 /** Whatever is about to be erased, deleted, or cut off by a resize */
 export const REMOVAL_COLOR = '#ff4d4d'
 
+/** What a map's background and grid start out as. Each map can have its own */
 export const MAP_BACKGROUND = '#000000'
 export const GRID_LINE_COLOR = '#5b5f66'
 

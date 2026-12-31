@@ -1,7 +1,7 @@
 import { hexRowsEvenGrid } from '@/lib/grid/hex-rows-even'
 import { squareGrid } from '@/lib/grid/square'
 import type { CellId, FootprintSize, Grid } from '@/lib/grid/types'
-import { OBJECT_PALETTE } from './palette'
+import { GRID_LINE_COLOR, MAP_BACKGROUND, OBJECT_PALETTE } from './palette'
 import type { BuiltInZoneId, CustomZone, ZoneKey } from './zones'
 
 export const GRID_KINDS = ['hex', 'square'] as const
@@ -61,9 +61,22 @@ export type CustomZoneType = CustomZone & {
     stampSize: FootprintSize
 }
 
+/** What the map is drawn on. Both can be see-through */
+export type MapColors = { background: string; grid: string }
+
+export const DEFAULT_MAP_COLORS: MapColors = {
+    background: MAP_BACKGROUND,
+    grid: GRID_LINE_COLOR,
+}
+
+export function sameMapColors(a: MapColors, b: MapColors): boolean {
+    return a.background === b.background && a.grid === b.grid
+}
+
 /** The map itself: what's painted, without the legend. This is what undo covers. */
 export type MapContent = {
     grid: GridSize
+    colors: MapColors
     tiles: ReadonlyMap<CellId, TileFill>
     /** Each zone type's tiles. A type with none isn't listed. */
     zones: ReadonlyMap<ZoneKey, ReadonlySet<CellId>>
@@ -120,7 +133,7 @@ export const DEFAULT_TEMPLATES: MapTemplates = {
     zoneStampSizes: {},
 }
 
-/** An empty map with no name. Without templates, it gets the default legend and no custom zones. */
+/** An empty map with no name, in the default colors. Without templates, it gets the default legend and no custom zones. */
 export function newMapDoc(
     grid: GridSize,
     {
@@ -132,6 +145,7 @@ export function newMapDoc(
     return {
         name: '',
         grid,
+        colors: DEFAULT_MAP_COLORS,
         tiles: new Map(),
         zones: new Map(),
         legend,

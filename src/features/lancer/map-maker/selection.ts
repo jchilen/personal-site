@@ -233,7 +233,8 @@ export function followStep(
     }
     return selection.map((part) => {
         // The map changed shape, so an edited part is no longer sure to be a thing of its own
-        if (kind !== 'edit') return { ...part, isEdited: false }
+        if (kind !== 'edit' && kind !== 'map colors')
+            return { ...part, isEdited: false }
         if (part.layer === 'object') return part
         const [first] = part.cells
         // The record says which tiles each zone gained, going forward

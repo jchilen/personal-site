@@ -85,6 +85,7 @@ export async function expectSays(
 }
 
 type Saved = {
+    colors: { background: string; grid: string }
     tiles: [string, { name?: string; color: string; height: number | string }][]
     zones: [string, string[]][]
     legend: { color: string }[]

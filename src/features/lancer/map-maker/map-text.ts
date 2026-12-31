@@ -22,8 +22,13 @@ import { zoneLook, type ZoneKey } from './zones'
 export const EXPORT_TILE_SIZE = 100
 
 /** "30 × 30 hex map" */
-export function mapSizeLabel({ kind, cols, rows }: GridSize): string {
-    return `${cols} × ${rows} ${kind} map`
+export function mapSizeLabel(size: GridSize): string {
+    return mapSizeWords(size).join(' ')
+}
+
+/** The same in its two halves, for where it takes two lines */
+export function mapSizeWords({ kind, cols, rows }: GridSize): [string, string] {
+    return [`${cols} × ${rows}`, `${kind} map`]
 }
 
 /** "3,050 × 2,627 px" */

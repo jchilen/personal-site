@@ -21,6 +21,7 @@ import {
     type CustomZoneType,
     type GridSize,
     type LegendType,
+    type MapColors,
     type MapContent,
     type MapDoc,
     type TileFill,
@@ -79,6 +80,12 @@ export type ContentAction =
       }
     | { type: 'deleteZone'; zone: ZoneKey; cells: Cells }
     | { type: 'resize'; change: ResizeChange }
+    // The background and grid. `group` works like it does for tiles
+    | {
+          type: 'editMapColors'
+          changes: Partial<Record<keyof MapColors, ColorChange>>
+          group?: string
+      }
 
 /** Changes to the legend and zone types. Undo doesn't cover these, and they never touch the map. */
 export type TemplateAction =
@@ -145,6 +152,7 @@ const STEP_KINDS: Record<ContentAction['type'], StepKind> = {
     editZone: 'edit',
     deleteZone: 'delete',
     resize: 'resize',
+    editMapColors: 'map colors',
 }
 
 // Colors are compared as text, so each has only one way to be written, and an empty name is none
@@ -268,7 +276,7 @@ export function resizeContent(
         const moved = new Set([...cells].flatMap((id) => moveId(id) ?? []))
         if (moved.size > 0) zones.set(zone, moved)
     }
-    return { grid: size, tiles, zones }
+    return { ...map, grid: size, tiles, zones }
 }
 
 function changeContent(map: MapContent, action: ContentAction): MapContent {
@@ -321,6 +329,16 @@ function changeContent(map: MapContent, action: ContentAction): MapContent {
             return editZone(map, action.zone, action.cells, action.changes)
         case 'resize':
             return resizeContent(map, action.change)
+        case 'editMapColors': {
+            const { background = {}, grid = {} } = action.changes
+            return {
+                ...map,
+                colors: {
+                    background: recolor(map.colors.background, background),
+                    grid: recolor(map.colors.grid, grid),
+                },
+            }
+        }
     }
 }
 
@@ -474,14 +492,18 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
         case 'eraseZone':
         case 'editZone':
         case 'deleteZone':
-        case 'resize': {
+        case 'resize':
+        case 'editMapColors': {
             const kind = STEP_KINDS[action.type]
             const group = 'group' in action ? action.group : undefined
             const start = startOfChange(doc, history, step ? undefined : group)
             const content = changeContent(start.map, action)
             if (!recordChanges(kind, doc, content)) return state
-            const { grid, tiles, zones } = content
-            const next = { ...state, doc: { ...doc, grid, tiles, zones } }
+            const { grid, colors, tiles, zones } = content
+            const next = {
+                ...state,
+                doc: { ...doc, grid, colors, tiles, zones },
+            }
             if (step) return next
             const record = recordChanges(kind, start.map, content)
             // Without one, the edits have come back around to where they started

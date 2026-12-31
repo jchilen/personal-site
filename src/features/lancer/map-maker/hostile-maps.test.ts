@@ -217,11 +217,14 @@ const isList = (value: unknown): value is unknown[] => Array.isArray(value)
 const isPair = (entry: unknown): entry is [unknown, unknown] =>
     isList(entry) && entry.length === 2
 function followsTheRules(save: unknown): boolean {
-    if (!isObject(save) || save.version !== 5) return false
+    if (!isObject(save) || save.version !== 6) return false
     if (/"(__proto__|constructor|prototype)":/.test(JSON.stringify(save)))
         return false
-    const { grid, tiles, zones, legend, customZoneTypes, zoneStampSizes } = save
+    const { grid, colors, tiles, zones, legend } = save
+    const { customZoneTypes, zoneStampSizes } = save
     if (!goodName(save.name, 40, true) || !isObject(grid)) return false
+    if (!isObject(colors)) return false
+    if (!goodColor(colors.background) || !goodColor(colors.grid)) return false
     const { kind, cols, rows } = grid
     if (kind !== 'hex' && kind !== 'square') return false
     if (!whole(cols, 1, 50) || !whole(rows, 1, 50)) return false
@@ -431,7 +434,7 @@ describe('thousands of random changes', () => {
             const { doc } = parseMap(text)
             const input: unknown = JSON.parse(text)
             // An older version has its own rules, so only what comes out of it is checked
-            const isOlder = isObject(input) && whole(input.version, 1, 4)
+            const isOlder = isObject(input) && whole(input.version, 1, 5)
             if (!isOlder && (doc !== undefined) !== followsTheRules(input))
                 throw new Error(`${doc ? 'Accepted' : 'Rejected'}: ${text}`)
             if (!doc) continue
@@ -605,6 +608,15 @@ describe('what the page makes itself', () => {
                     () => ({
                         type: 'addCustomZoneType',
                         zoneType: { ...custom(), id, stampSize: 4 },
+                    }),
+                    () => ({
+                        type: 'editMapColors',
+                        changes: {
+                            [pick(['background', 'grid'])]: {
+                                color: color(),
+                                opacity: pick([0, 0.33, 1]),
+                            },
+                        },
                     }),
                     () => ({
                         type: 'renameMap',

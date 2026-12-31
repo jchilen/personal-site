@@ -9,10 +9,11 @@ import {
 import { gridLinesPath, outlinePath } from '@/lib/grid/outline'
 import type { Grid, Size } from '@/lib/grid/types'
 import { mapObjects, type MapObject } from './derive'
+import { MapBackground } from './map-background'
 import { ObjectFills, ZoneLines, ZoneTints } from './map-layers'
 import { gridFor, type MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
-import { GRID_LINE_COLOR, MAP_BACKGROUND, REMOVAL_COLOR } from './palette'
+import { opacityOf, REMOVAL_COLOR, solidColor } from './palette'
 import { RemovalHatch } from './removal-hatch'
 import { previewArea, type ResizePreview } from './resize-preview'
 import { zoneDrawings } from './zone-outlines'
@@ -44,6 +45,7 @@ export function ResizePicture({
     const clip = useId()
     const grid = gridFor(map.grid)
     const newGrid = gridFor(preview.size)
+    const { background } = map.colors
     const { origin, after, added, removed, losing } = preview
     const area = previewArea(grid, preview)
     const svgRef = useRef<SVGSVGElement>(null)
@@ -81,7 +83,7 @@ export function ResizePicture({
         >
             {!after && (
                 <g transform={`translate(${origin.x} ${origin.y})`}>
-                    <rect {...newSize} fill={MAP_BACKGROUND} />
+                    <MapBackground size={newSize} color={background} />
                     <rect
                         {...newSize}
                         fill="#ffffff"
@@ -90,7 +92,10 @@ export function ResizePicture({
                 </g>
             )}
             {/* Behind the halves cut off tiles that stay, which aren't drawn */}
-            <rect {...grid.pixelSize(EXPORT_TILE_SIZE)} fill={MAP_BACKGROUND} />
+            <MapBackground
+                size={grid.pixelSize(EXPORT_TILE_SIZE)}
+                color={background}
+            />
             {/* Once the new map is drawn, only the part that falls off is left to show */}
             <clipPath id={clip}>
                 <path d={removedPath} />
@@ -200,15 +205,20 @@ function Shapes({
     content: MapContent
     objects: readonly MapObject[]
 }) {
+    const { colors } = content
     const zones = zoneDrawings(grid, content.zones, EXPORT_TILE_SIZE)
     return (
         <>
-            <rect {...grid.pixelSize(EXPORT_TILE_SIZE)} fill={MAP_BACKGROUND} />
+            <MapBackground
+                size={grid.pixelSize(EXPORT_TILE_SIZE)}
+                color={colors.background}
+            />
             <ObjectFills grid={grid} objects={objects} />
             <path
                 d={gridLinesPath(grid, EXPORT_TILE_SIZE)}
                 fill="none"
-                stroke={GRID_LINE_COLOR}
+                stroke={solidColor(colors.grid)}
+                strokeOpacity={opacityOf(colors.grid)}
                 strokeWidth={0.5}
                 vectorEffect="non-scaling-stroke"
             />

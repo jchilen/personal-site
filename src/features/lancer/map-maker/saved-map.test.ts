@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { cellId } from '@/lib/grid/cells'
 import type { CellId } from '@/lib/grid/types'
 import {
+    DEFAULT_MAP_COLORS,
     gridFor,
     MAX_CUSTOM_ZONE_TYPES,
     MAX_LEGEND_TYPES,
@@ -21,6 +22,7 @@ const EMPTY_HEX = newMapDoc({ kind: 'hex', cols: 4, rows: 3 })
 const FULL: MapDoc = {
     name: 'Frontiers: Ep. 3',
     grid: { kind: 'hex', cols: 4, rows: 3 },
+    colors: { background: '#f5f0e680', grid: '#d0c8b8' },
     tiles: new Map([
         [
             '0,0',
@@ -157,6 +159,7 @@ describe('parseMap', () => {
         const largest: MapDoc = {
             name: '火'.repeat(MAX_MAP_NAME_LENGTH),
             grid,
+            colors: { background: color(0), grid: color(1) },
             tiles: new Map([...cells].map((cell, i) => [cell, fill(i)])),
             zones: new Map(
                 [...BUILT_IN_ZONE_IDS, ...customs].map((zone) => [zone, cells]),
@@ -288,7 +291,8 @@ describe('parseMap', () => {
         expect(doc.tiles.get('0,0')?.name).toBe('Hab')
         expect(JSON.parse(JSON.stringify(toSaved(doc)))).toEqual({
             ...file,
-            version: 5,
+            version: 6,
+            colors: { background: '#000000', grid: '#5b5f66' },
         })
     })
 
@@ -328,6 +332,7 @@ describe('parseMap', () => {
             expect(doc).toEqual({
                 ...FULL,
                 name,
+                colors: DEFAULT_MAP_COLORS,
                 zones: new Map(
                     [...FULL.zones].map(([zone, cells]) => [
                         zone === FIRE_KEY ? faintKey : zone,
@@ -342,6 +347,17 @@ describe('parseMap', () => {
             expect(FULL.zones.has(FIRE_KEY)).toBe(true)
         },
     )
+
+    test('a file from before maps had colors gets the usual ones', () => {
+        const { colors, ...rest } = toSaved(FULL)
+        expect(colors).not.toEqual(DEFAULT_MAP_COLORS)
+        for (const old of [rest, { ...rest, colors }]) {
+            const { doc } = parseMap(JSON.stringify({ ...old, version: 5 }))
+            expect(doc).toEqual({ ...FULL, colors: DEFAULT_MAP_COLORS })
+        }
+        // One that says it has them has to
+        expect(parseMap(JSON.stringify(rest)).problem).toBe('notAMap')
+    })
 
     test('opacity comes back exactly, for objects and zones', () => {
         const hazy = customZoneKey({ name: 'Smoke', color: '#88888880' })

@@ -11,6 +11,7 @@ import {
     ZONE_GLOW_OPACITY,
     ZONE_LINE,
 } from './layer-styles'
+import { MapBackground } from './map-background'
 import { mapLabels, type MapLabel } from './map-labels'
 import type { MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
@@ -19,12 +20,7 @@ import {
     measureLabel,
     ZONE_LETTER_SPACING,
 } from './measure-label'
-import {
-    GRID_LINE_COLOR,
-    MAP_BACKGROUND,
-    opacityOf,
-    solidColor,
-} from './palette'
+import { opacityOf, solidColor } from './palette'
 import { useMapFont } from './use-map-font'
 import { useViewport } from './use-viewport'
 import type { Viewport } from './viewport-store'
@@ -56,7 +52,7 @@ export const MapLayers = memo(function MapLayers({
     showNames,
     viewport,
 }: MapLayersProps) {
-    const { width, height } = grid.pixelSize(EXPORT_TILE_SIZE)
+    const { colors } = content
     const gridLines = useMemo(
         () => gridLinesPath(grid, EXPORT_TILE_SIZE),
         [grid],
@@ -83,13 +79,18 @@ export const MapLayers = memo(function MapLayers({
 
     return (
         <>
-            <rect width={width} height={height} fill={MAP_BACKGROUND} />
+            <MapBackground
+                size={grid.pixelSize(EXPORT_TILE_SIZE)}
+                color={colors.background}
+            />
             <ObjectFills grid={grid} objects={objects} />
             <path
                 d={gridLines}
                 fill="none"
-                stroke={GRID_LINE_COLOR}
+                stroke={solidColor(colors.grid)}
+                strokeOpacity={opacityOf(colors.grid)}
                 vectorEffect="non-scaling-stroke"
+                data-testid="grid-lines"
             />
             <ZoneTints zones={zones} />
             <Labels

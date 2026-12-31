@@ -10,6 +10,7 @@ import {
 } from './map-reducer'
 import {
     DEFAULT_LEGEND,
+    DEFAULT_MAP_COLORS,
     hasContent,
     isDefaultLegend,
     type GridSize,
@@ -20,6 +21,7 @@ import {
     type TileFill,
 } from './map-state'
 import { titleOf } from './map-text'
+import type { ColorChange } from './palette'
 import { customZoneKey } from './zones'
 
 const RED: TileFill = {
@@ -58,8 +60,8 @@ function docOf({ doc }: MapState): MapDoc {
 
 // Just what's on the map, for comparing before and after an undo
 function content(state: MapState) {
-    const { grid, tiles, zones } = docOf(state)
-    return { grid, tiles, zones }
+    const { grid, colors, tiles, zones } = docOf(state)
+    return { grid, colors, tiles, zones }
 }
 
 const paint = (fill: TileFill, ...cells: CellId[]): MapAction => ({
@@ -535,6 +537,17 @@ describe('undo and redo', () => {
             },
         ],
         [
+            'changing the background',
+            {
+                type: 'editMapColors',
+                changes: { background: { color: '#ffffff', opacity: 0.5 } },
+            },
+        ],
+        [
+            'changing the grid color',
+            { type: 'editMapColors', changes: { grid: { color: '#ff0000' } } },
+        ],
+        [
             'growing the map',
             { type: 'resize', change: { ...none, left: 2, top: 2 } },
         ],
@@ -590,6 +603,59 @@ describe('undo and redo', () => {
         expect(after(base, paint(RED, '1,1'))).toBe(base)
         expect(after(base, { type: 'eraseTiles', cells: ['5,5'] })).toBe(base)
         expect(after(base, { type: 'resize', change: none })).toBe(base)
+    })
+
+    describe('map colors', () => {
+        const background = (
+            change: ColorChange,
+            group = 'background 1',
+        ): MapAction => ({
+            type: 'editMapColors',
+            changes: { background: change },
+            group,
+        })
+
+        test('everything tried in one go is one step, and the next go is another', () => {
+            const tried = after(
+                base,
+                background({ color: '#112233' }),
+                background({ color: '#445566' }),
+                background({ color: '#445566', opacity: 0.5 }),
+            )
+            expect(docOf(tried).colors).toEqual({
+                background: '#44556680',
+                grid: '#5b5f66',
+            })
+            expect(content(after(tried, { type: 'undo' }))).toEqual(
+                content(base),
+            )
+            const again = after(
+                tried,
+                background({ color: '#ffffff' }, 'background 2'),
+            )
+            expect(docOf(again).colors.background).toBe('#ffffff80')
+            expect(content(after(again, { type: 'undo' }))).toEqual(
+                content(tried),
+            )
+        })
+
+        test('coming back around to the old color leaves no step', () => {
+            const back = after(
+                base,
+                background({ color: '#112233' }),
+                background({ color: '#000000' }),
+            )
+            expect(back.history.past).toEqual(base.history.past)
+            expect(docOf(back).colors).toEqual(docOf(base).colors)
+        })
+
+        test('a new map starts in the default colors', () => {
+            const { doc } = after(base, background({ color: '#ffffff' }), {
+                type: 'newMap',
+                grid: { kind: 'hex', cols: 3, rows: 3 },
+            })
+            expect(doc?.colors).toEqual(DEFAULT_MAP_COLORS)
+        })
     })
 
     describe('edits in a row', () => {

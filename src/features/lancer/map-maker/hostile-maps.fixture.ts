@@ -9,9 +9,10 @@ const ZONE_TYPE = { id: 'z', ...CUSTOM_ZONE }
 
 /** A save with some of everything, which loads */
 export const VALID_SAVE = {
-    version: 5,
+    version: 6,
     name: 'Frontiers',
     grid: { kind: 'hex', cols: 6, rows: 5 },
+    colors: { background: '#f5f0e6', grid: '#5b5f6680' },
     tiles: [
         ['0,0', { ...TILE, name: 'Crate', footprint: 1 }],
         [
@@ -36,6 +37,8 @@ export function saveWith(changes: Changes): string {
 }
 const withGrid = (changes: Changes): string =>
     saveWith({ grid: { ...VALID_SAVE.grid, ...changes }, tiles: [], zones: [] })
+const withColors = (changes: Changes): string =>
+    saveWith({ colors: { ...VALID_SAVE.colors, ...changes } })
 const withTile = (changes: Changes): string =>
     saveWith({ tiles: [['0,0', { ...TILE, ...changes }]] })
 const withTileAt = (id: unknown): string => saveWith({ tiles: [[id, TILE]] })
@@ -75,6 +78,11 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
             [
                 ['the map', '{"version"', `{"${key}":{"a":1},"version"`],
                 ['the grid', '{"kind"', `{"${key}":{"a":1},"kind"`],
+                [
+                    'the colors',
+                    '{"background"',
+                    `{"${key}":{"a":1},"background"`,
+                ],
                 ['a tile', '{"color"', `{"${key}":{"a":1},"color"`],
                 ['the stamp sizes', '{"EZ"', `{"${key}":4,"EZ"`],
                 [
@@ -144,6 +152,17 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
     ['a width as text', withGrid({ cols: '6' })],
     ['an unknown grid', withGrid({ kind: 'triangle' })],
     ['a grid named after a built-in', withGrid({ kind: 'toString' })],
+
+    // The background and grid
+    ...['background', 'grid'].flatMap((part) =>
+        [URL_COLOR, '#fff', '#137eceff', '#137ece81', 7, null, undefined].map(
+            (color) =>
+                [
+                    `${part} color ${JSON.stringify(color)}`,
+                    withColors({ [part]: color }),
+                ] as const,
+        ),
+    ),
 
     // Where tiles are
     ...[

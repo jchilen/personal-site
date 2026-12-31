@@ -20,6 +20,7 @@ export const LOCK_REASONS = {
     alreadyInfinite: 'Already ∞',
     onlyTriangleFlips: 'Only the 3-hex triangle flips',
     defaultLegend: 'Already the default object types',
+    defaultMapColors: 'Already the default colors',
     nothingToResize: 'Adjust a value to resize',
     noShift: 'Pick a shift direction before resizing',
     builtInZone: 'Only custom zones can be renamed',

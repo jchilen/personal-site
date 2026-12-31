@@ -2,7 +2,12 @@ import { describe, expect, test } from 'vitest'
 import type { CellId } from '@/lib/grid/types'
 import { mapObjects, zoneAreas } from './derive'
 import { recordChanges } from './history'
-import type { GridSize, MapContent, TileFill } from './map-state'
+import {
+    DEFAULT_MAP_COLORS,
+    type GridSize,
+    type MapContent,
+    type TileFill,
+} from './map-state'
 import {
     addBox,
     findSelected,
@@ -35,6 +40,7 @@ function mapWith(
 ): TestMap {
     const content: MapContent = {
         grid,
+        colors: DEFAULT_MAP_COLORS,
         tiles: new Map(
             objects.flatMap(([fill, ids]) => ids.map((id) => [id, fill])),
         ),
@@ -241,6 +247,13 @@ describe('undo and redo', () => {
         expect(findSelected(before, undone, before.tiles)).toHaveLength(1)
         const redone = followStep(undone, record, 'redo')
         expect(findSelected(after, redone, after.tiles)).toHaveLength(1)
+    })
+
+    test('undoing a change to the map’s colors leaves the selection as it is', () => {
+        const colors = { background: '#ffffff', grid: '#000000' }
+        const record = recordChanges('map colors', after, { ...after, colors })
+        if (!record) throw new Error('Nothing changed')
+        expect(followStep(renamed, record, 'undo')).toEqual(renamed)
     })
 
     test('anything but an edit ends the edited tiles’ own identity', () => {

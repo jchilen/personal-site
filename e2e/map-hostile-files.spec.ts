@@ -115,7 +115,7 @@ test('hostile files are refused, and the map stays as it was', async ({
         await expectRefused(page, 'That file is too large to be a map.')
     })
     await test.step('a newer version', async () => {
-        await load(page, saveWith({ version: 6 }))
+        await load(page, saveWith({ version: 7 }))
         await expectRefused(
             page,
             'That map was saved by a newer version of this page.',

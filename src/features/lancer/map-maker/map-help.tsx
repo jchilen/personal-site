@@ -183,6 +183,10 @@ const CHAPTERS: Chapter[] = [
                     hexagonal formats. A map can be up to {MAX_MAP_SIZE} tiles
                     in either direction and lets you place objects or zones.
                 </p>
+                <p>
+                    Click the map size label above the map to change the
+                    background and grid colors.
+                </p>
                 <Heading>Moving around</Heading>
                 <List>
                     <li>

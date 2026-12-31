@@ -22,8 +22,10 @@ import { resizeContent, type MapAction, type MapState } from './map-reducer'
 import { LOCK_REASONS } from './lock-reasons'
 import {
     canPlaceZone,
+    DEFAULT_MAP_COLORS,
     gridFor,
     type GridKind,
+    type MapColors,
     type MapDoc,
     type TileFill,
 } from './map-state'
@@ -180,6 +182,14 @@ export type MapEditor = BrushControls & {
     isMidStroke: () => boolean
 
     resize: (change: ResizeChange) => void
+
+    /** Changes to one color are one undo step, unless `run` is different */
+    editMapColor: (
+        part: keyof MapColors,
+        change: ColorChange,
+        run: number,
+    ) => void
+    resetMapColors: () => void
 
     undo: () => void
     redo: () => void
@@ -754,6 +764,23 @@ export function useMapEditor(
         isMidStroke: () => stroke.current !== null,
 
         resize,
+        editMapColor: (part, change, run) =>
+            dispatch({
+                type: 'editMapColors',
+                changes: { [part]: change },
+                group: `${part} ${run}`,
+            }),
+        resetMapColors: () => {
+            const { background, grid } = DEFAULT_MAP_COLORS
+            dispatch({
+                type: 'editMapColors',
+                changes: {
+                    background: { color: background, opacity: 1 },
+                    grid: { color: grid, opacity: 1 },
+                },
+            })
+            announce('Reset map colors')
+        },
         undo: () => travel('undo'),
         redo: () => travel('redo'),
         cancel: () => {

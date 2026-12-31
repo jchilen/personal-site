@@ -125,7 +125,7 @@ export function landCopy(map: MapContent, copy: MapCopy, to: Cell): Landing {
 
 /** A copy on a map of its own, with room for all of it, for the ghost */
 export type CopyShape = {
-    content: MapContent
+    content: Omit<MapContent, 'colors'>
     grid: Grid
     /** Its anchor on that map */
     anchor: Cell

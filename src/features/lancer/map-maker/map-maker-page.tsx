@@ -336,7 +336,7 @@ export function MapMakerPage() {
     }
 
     const toolbar = {
-        size: doc?.grid ?? null,
+        map: doc,
         canUndo: history.past.length > 0,
         canRedo: history.future.length > 0,
         onUndo: editor.undo,

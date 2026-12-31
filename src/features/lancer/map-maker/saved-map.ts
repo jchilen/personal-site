@@ -3,6 +3,7 @@ import { FOOTPRINT_SIZES, type CellId } from '@/lib/grid/types'
 import { isOneOf } from '@/lib/one-of'
 import { MAX_NAME_LENGTH } from './legend'
 import {
+    DEFAULT_MAP_COLORS,
     GRID_KINDS,
     gridFor,
     isHeight,
@@ -14,6 +15,7 @@ import {
     type CustomZoneType,
     type GridSize,
     type LegendType,
+    type MapColors,
     type MapDoc,
     type MapTemplates,
     type TileFill,
@@ -38,13 +40,15 @@ import {
  * - 3: the map has a name, for its files
  * - 4: heights can be below zero, which a page from before would call a broken file
  * - 5: colors can have an opacity. Before, every object was solid and every zone faint
+ * - 6: the map has its own background and grid colors
  */
-export const SAVE_VERSION = 5
+export const SAVE_VERSION = 6
 
 export type SavedMap = MapTemplates & {
     version: number
     name: string
     grid: GridSize
+    colors: MapColors
     tiles: [CellId, TileFill][]
     zones: [ZoneKey, CellId[]][]
 }
@@ -55,6 +59,7 @@ export function toSaved(doc: MapDoc): SavedMap {
         version: SAVE_VERSION,
         name: doc.name,
         grid: doc.grid,
+        colors: doc.colors,
         tiles: [...doc.tiles],
         zones: [...doc.zones].map(([zone, cells]) => [zone, [...cells]]),
         legend: doc.legend,
@@ -299,6 +304,16 @@ function fromVersion4(save: Fields): Fields {
     }
 }
 
+// Every map looked the same
+function fromVersion5(save: Fields): Fields {
+    return {
+        ...commonFields(save),
+        version: 6,
+        name: field(save, 'name'),
+        colors: DEFAULT_MAP_COLORS,
+    }
+}
+
 /** Each step only knows the next version, so an old save goes through them all */
 function toCurrentVersion(save: Fields): Fields {
     let current = save
@@ -306,6 +321,7 @@ function toCurrentVersion(save: Fields): Fields {
     if (field(current, 'version') === 2) current = fromVersion2(current)
     if (field(current, 'version') === 3) current = fromVersion3(current)
     if (field(current, 'version') === 4) current = fromVersion4(current)
+    if (field(current, 'version') === 5) current = fromVersion5(current)
     return current
 }
 
@@ -356,6 +372,14 @@ function readGrid(value: unknown): GridSize {
     const rows = field(grid, 'rows')
     check(isOneOf(kind, GRID_KINDS) && isMapLength(cols) && isMapLength(rows))
     return { kind, cols, rows }
+}
+
+function readMapColors(value: unknown): MapColors {
+    const colors = readFields(value)
+    return {
+        background: readColor(field(colors, 'background')),
+        grid: readColor(field(colors, 'grid')),
+    }
 }
 
 function readFill(fill: Fields): TileFill {
@@ -481,6 +505,7 @@ function readMap(save: Fields): MapDoc {
     return {
         name: readName(field(save, 'name'), MAX_MAP_NAME_LENGTH),
         grid,
+        colors: readMapColors(field(save, 'colors')),
         tiles: readTiles(field(save, 'tiles'), known),
         zones: readZones(field(save, 'zones'), known),
         legend: readLegend(field(save, 'legend')),

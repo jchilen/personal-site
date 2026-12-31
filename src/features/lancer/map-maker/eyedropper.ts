@@ -5,6 +5,9 @@ import { zoneDrawingOrder, zoneLook } from './zones'
 /** A color from the map, and whether it was an object's or a zone's */
 export type TakenColor = { color: string; layer: 'object' | 'zone' }
 
+/** What a picked color is for: something on the map, or the map's own background or grid */
+export type ColorUse = TakenColor['layer'] | 'map'
+
 /** The color to take from a tile: its object's, or its top zone's. Null if it's empty */
 export function colorAt(
     { tiles, zones }: Pick<MapContent, 'tiles' | 'zones'>,
@@ -77,4 +80,10 @@ export class Eyedropper {
 
     /** True until the next press on the map, even once this one has picked a color. It must not close the picker */
     ownsPress = (): boolean => this.#ownsPress
+
+    /** Whether a press outside the picker was only the eyedropper's, on the map */
+    keepsOpen = (target: EventTarget | null): boolean =>
+        this.#ownsPress &&
+        target instanceof Element &&
+        target.closest('[role="application"]') !== null
 }

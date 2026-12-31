@@ -76,11 +76,11 @@ export function MapView({
     drawerShare = 0,
     editor,
 }: MapViewProps) {
-    const { grid: size, tiles, zones } = doc
+    const { grid: size, colors, tiles, zones } = doc
     const grid = useMemo(() => gridFor(size), [size])
     const content = useMemo(
-        () => ({ grid: size, tiles, zones }),
-        [size, tiles, zones],
+        () => ({ grid: size, colors, tiles, zones }),
+        [size, colors, tiles, zones],
     )
     const { objects, areas, tool, brush, placing, selected, moving } = editor
     const { eyedropper } = editor
