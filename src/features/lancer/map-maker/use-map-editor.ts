@@ -373,17 +373,12 @@ export function useMapEditor(
         changeSelected([pick(thing, isDouble ? new Set([id]) : undefined)])
     }
 
-    /** On the brush's layer, like everything a drag selects */
-    function thingsOn(tiles: ReadonlySet<CellId>): Thing[] {
-        return thingsTouching(things, brush?.layer ?? 'object', tiles)
-    }
-
     function selectBox(
         grid: Grid,
         { from, last, adds }: Extract<Stroke, { type: 'box' }>,
     ): void {
         const tiles = cellsInBox(grid, from, last)
-        const touched = thingsOn(tiles)
+        const touched = thingsTouching(things, tiles)
         changeSelected(
             adds
                 ? addBox(selected, touched, tiles)
@@ -437,7 +432,9 @@ export function useMapEditor(
                 current.cells.add(id)
             }
             const { before, cells } = current
-            return setSelected(addBox(before, thingsOn(cells), cells))
+            return setSelected(
+                addBox(before, thingsTouching(things, cells), cells),
+            )
         }
         const isErasing = current.tool === 'erase'
         const { size, options } = isErasing
@@ -493,11 +490,13 @@ export function useMapEditor(
         if (!first) return
         const group = `${Object.keys(changes).join()} ${selection.id} ${run}`
 
-        if (first.thing.layer === 'object') {
-            const cells = selected.flatMap((part) => [...part.cells])
+        const objects = selected.filter(({ thing }) => thing.layer === 'object')
+        if (objects.length > 0) {
+            const cells = objects.flatMap((part) => [...part.cells])
             dispatch({ type: 'editTiles', cells, changes, group })
             return keepSelected(selected)
         }
+        if (first.thing.layer !== 'zone') return
         // The key is the zone's name and color, so editing either one changes it
         const continues = history.past.at(-1)?.group === group
         const last = zoneEdit.current

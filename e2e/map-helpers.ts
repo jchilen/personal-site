@@ -85,7 +85,7 @@ export async function expectSays(
 }
 
 type Saved = {
-    tiles: [string, { name?: string; height: number | string }][]
+    tiles: [string, { name?: string; color: string; height: number | string }][]
     zones: [string, string[]][]
 }
 

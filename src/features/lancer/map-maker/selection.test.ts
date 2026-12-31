@@ -86,13 +86,22 @@ describe('what a click finds', () => {
         expect(found('5,5', false)).toEqual([])
     })
 
-    test('a box finds only its own layer', () => {
-        const box = new Set<CellId>(['1,1', '1,2'])
-        expect(thingsTouching(map, 'object', box)).toEqual([top(map, '1,1')])
-        expect(
-            thingsTouching(map, 'zone', box).map(({ cells }) => cells.size),
-        ).toHaveLength(2)
-        expect(thingsTouching(map, 'object', new Set(['4,4']))).toEqual([])
+    const inBox = (on: TestMap, ...ids: CellId[]): string[] =>
+        thingsTouching(on, new Set(ids)).map((thing) =>
+            thing.layer === 'object' ? 'object' : thing.zone,
+        )
+
+    test('a box finds an object and the zone over it', () => {
+        const zoned = mapWith([[RED, ['1,1', '2,1']]], [['OZ', ['1,1', '2,1']]])
+        expect(inBox(zoned, '1,1', '1,2')).toEqual(['object', 'OZ'])
+    })
+
+    test('a box finds an object partly covered by several zones, and all of them', () => {
+        expect(inBox(map, '1,1', '2,1').sort()).toEqual(['CZ', 'EZ', 'object'])
+        // Each thing only where it is
+        expect(inBox(map, '2,1')).toEqual(['object'])
+        expect(inBox(map, '4,4')).toEqual(['CZ'])
+        expect(inBox(map, '5,5')).toEqual([])
     })
 })
 
@@ -189,7 +198,7 @@ describe('Ctrl or Shift + drag', () => {
     ])
     const drag = (selected: Selected[], ...ids: CellId[]): Selected[] => {
         const box = new Set(ids)
-        return addBox(selected, thingsTouching(map, 'object', box), box)
+        return addBox(selected, thingsTouching(map, box), box)
     }
 
     test('adds what the box touches, once each', () => {

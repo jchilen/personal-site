@@ -58,14 +58,12 @@ export function thingsAt(
         : [...objectThings, ...zoneThings]
 }
 
-/** Everything on one layer with a tile among these */
+/** Every object and zone with a tile among these */
 export function thingsTouching(
     { objects, areas }: MapThings,
-    layer: Thing['layer'],
     tiles: ReadonlySet<CellId>,
 ): Thing[] {
-    const things =
-        layer === 'object' ? objects.map(objectThing) : areas.map(zoneThing)
+    const things = [...objects.map(objectThing), ...areas.map(zoneThing)]
     return things.filter(({ cells }) => [...tiles].some((id) => cells.has(id)))
 }
 

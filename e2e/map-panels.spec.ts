@@ -607,7 +607,6 @@ test.describe('in the desktop layout', () => {
             await expect(
                 heading(page, '2 objects and 1 zone selected'),
             ).toBeVisible()
-            await expect(button(page, 'Raise height')).toHaveCount(0)
             await button(page, 'Delete all').click()
             await expectTiles(page, 'Crates', [])
             await expectTiles(page, 'Hab block', ['3,1', '4,1'])
@@ -616,13 +615,13 @@ test.describe('in the desktop layout', () => {
             await expectTiles(page, 'Hab block', ['3,1', '4,1', '8,6'])
         })
 
-        test('dragging selects what the box touches, on the brush’s layer', async ({
+        test('dragging selects every object and zone the box touches', async ({
             page,
         }) => {
             const area = await openMap(page, MAP)
             await tool(page, 'Select').click()
-            // From on top of an object, over a zone too
-            await dragBox(page, area, [2, 1], [3, 3])
+            // From on top of an object
+            await dragBox(page, area, [2, 1], [3, 2])
             await expect(heading(page, '2 objects selected')).toBeVisible()
             await page.keyboard.down('Shift')
             await dragBox(page, area, [7, 5], [8, 6])
@@ -654,9 +653,56 @@ test.describe('in the desktop layout', () => {
             await dragBox(page, area, [6, 8], [7, 9])
             await expectSays(page, 'Nothing selected')
 
-            await brush(page, 'EZ, Extraction Zone').click()
+            // The same things, whether an object or a zone was picked last
+            for (const name of ['Crates', 'EZ, Extraction Zone']) {
+                await brush(page, name).click()
+                await tool(page, 'Select').click()
+                await dragBox(page, area, [0, 0], [9, 4])
+                await expect(
+                    heading(page, '2 objects and 2 zones selected'),
+                ).toBeVisible()
+            }
+        })
+
+        test('height and color change only the objects in a mixed selection', async ({
+            page,
+        }) => {
+            const area = await openMap(page, MAP)
+            const { zones } = await savedMap(page)
+            await tool(page, 'Select').click()
             await dragBox(page, area, [0, 0], [9, 4])
-            await expect(heading(page, '2 zones selected')).toBeVisible()
+            await expect(heightField(page)).toHaveValue('1–2')
+            await button(page, 'Raise height').click()
+            await expectHeights(page, { '1,1': 2, '3,1': 3, '8,6': 2 })
+            await colorButton(page).click()
+            await page.getByRole('textbox', { name: 'Hex' }).fill('#bbea7a')
+            await page.keyboard.press('Enter')
+            await page.keyboard.press('Escape')
+            await expect(colorButton(page)).toHaveText('#bbea7a')
+            await expect
+                .poll(async () =>
+                    (await savedMap(page)).tiles.map(([id, tile]) => [
+                        id,
+                        tile.color,
+                    ]),
+                )
+                .toEqual([
+                    ['1,1', '#bbea7a'],
+                    ['2,1', '#bbea7a'],
+                    ['3,1', '#bbea7a'],
+                    ['4,1', '#bbea7a'],
+                    ['8,6', HAB.color],
+                ])
+            expect((await savedMap(page)).zones).toEqual(zones)
+            // Everything is still selected
+            await expect(
+                heading(page, '2 objects and 2 zones selected'),
+            ).toBeVisible()
+            await area.press('Delete')
+            await expectTiles(page, 'Hab block', ['8,6'])
+            await expect
+                .poll(async () => (await savedMap(page)).zones)
+                .toEqual([])
         })
 
         test('Esc drops the box', async ({ page }) => {
@@ -860,7 +906,9 @@ test.describe('in the desktop layout', () => {
         await brush(page, 'Crates').click()
         await tool(page, 'Select').click()
         await dragBox(page, area, [0, 0], [9, 7])
-        await expect(heading(page, '3 objects selected')).toBeVisible()
+        await expect(
+            heading(page, '3 objects and 2 zones selected'),
+        ).toBeVisible()
         await expectNoAxeViolations(page)
     })
 })
@@ -890,6 +938,6 @@ test.describe('with one finger', () => {
         await touch('touchMove', await spot(area, 4, 2))
         await expect(page.getByTestId('selection-box')).toBeVisible()
         await touch('touchEnd')
-        await expectSays(page, 'Selected 2 objects')
+        await expectSays(page, 'Selected 2 objects and 1 zone')
     })
 })

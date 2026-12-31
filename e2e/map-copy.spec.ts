@@ -67,6 +67,30 @@ test.describe('with a mouse and keyboard', () => {
         test.skip(isMobile, 'needs a mouse')
     })
 
+    test('a box over an object and a zone copies both', async ({ page }) => {
+        const area = await openMap(page, MAP)
+        await tool(page, 'Select').click()
+        await page.mouse.move(...(await spot(area, 1, 1)))
+        await page.mouse.down()
+        await page.mouse.move(...(await spot(area, 2, 2)), { steps: 4 })
+        await page.mouse.up()
+        await expect(
+            panelTitle(page, '1 object and 1 zone selected'),
+        ).toBeVisible()
+        await page.keyboard.press('ControlOrMeta+c')
+        await expectSays(page, 'Copied 1 object and 1 zone')
+        // Held by the object's middle tile, so everything lands 4 to the right and 4 down
+        await click(page, area, 6, 5)
+        await expectSays(page, 'Placed 1 object and 1 zone')
+        await expectTiles(page, 'Hab block', [
+            ...HAB_TILES,
+            '5,5',
+            '6,5',
+            '7,5',
+        ])
+        await expectZone(page, 'EZ', ['2,2', '6,6'])
+    })
+
     test('Ctrl + C switches to Stamp, and each click places a copy until Esc', async ({
         page,
     }) => {

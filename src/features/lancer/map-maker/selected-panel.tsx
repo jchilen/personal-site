@@ -363,32 +363,30 @@ function AddToSelection({
 
 function SeveralDetails(props: SelectionDetailsProps) {
     const { editor, selected, onDeleteSelected } = props
-    const wholeObjects = selected.flatMap(({ thing, isWhole }) =>
-        isWhole && thing.layer === 'object' ? thing.object : [],
+    const objects = selected.flatMap(({ thing }) =>
+        thing.layer === 'object' ? thing.object : [],
     )
     const text = severalInText(selected)
-    const onlyObjects = wholeObjects.length === selected.length
-    const onlyZones = selected.every(({ thing }) => thing.layer === 'zone')
     const areWhole = selected.every(({ isWhole }) => isWhole)
 
     function deleteLabel(): string {
         if (!areWhole) return 'Delete tiles'
-        if (onlyObjects) return 'Delete objects'
-        return onlyZones ? 'Delete zones' : 'Delete all'
+        if (objects.length === selected.length) return 'Delete objects'
+        return objects.length === 0 ? 'Delete zones' : 'Delete all'
     }
 
     return (
         <Details>
             <Heading title={`${text} selected`} />
             <AddToSelection {...props} />
-            {onlyObjects && (
+            {areWhole && objects.length > 0 && (
                 <>
                     <HeightField
-                        heights={wholeObjects.map(({ height }) => height)}
+                        heights={objects.map(({ height }) => height)}
                         onEdit={editor.editSelectedHeights}
                     />
                     <ColorField
-                        colors={wholeObjects.map(({ color }) => color)}
+                        colors={objects.map(({ color }) => color)}
                         onChange={(color, run) =>
                             editor.editSelected({ color }, run)
                         }
