@@ -42,6 +42,7 @@ type Cells = Iterable<CellId>
 export type ContentAction =
     // Stamping and drawing. Whatever was on these tiles is replaced
     | { type: 'paintTiles'; cells: Cells; fill: TileFill }
+    // Everything on these tiles, zones included
     | { type: 'eraseTiles'; cells: Cells }
     // Placing a copy, like stamping all of it at once. Zones past the most a map can have are left out
     | ({ type: 'paste' } & Pick<MapContent, 'tiles' | 'zones'>)
@@ -66,7 +67,7 @@ export type ContentAction =
           edits: readonly ({ cells: Cells } & Heights)[]
           group?: string
       }
-    // Deleting a selection. It's the same as erasing, but undo announces it differently
+    // Deleting selected objects. Zones over them stay
     | { type: 'deleteTiles'; cells: Cells }
     | { type: 'paintZone'; zone: ZoneKey; cells: Cells }
     | { type: 'eraseZone'; zone: ZoneKey; cells: Cells }
@@ -294,7 +295,13 @@ function changeContent(map: MapContent, action: ContentAction): MapContent {
             return withCopy(map, action)
         case 'move':
             return withCopy(withoutParts(map, action.parts), action)
-        case 'eraseTiles':
+        case 'eraseTiles': {
+            const cells = [...action.cells]
+            return [...map.zones.keys()].reduce(
+                (next, zone) => removeFromZone(next, zone, cells),
+                withoutTiles(map, cells),
+            )
+        }
         case 'deleteTiles':
             return withoutTiles(map, action.cells)
         case 'editTiles': {

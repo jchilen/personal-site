@@ -225,8 +225,8 @@ const CHAPTERS: Chapter[] = [
                         long as you drag.
                     </li>
                     <li>
-                        <Name>Erase</Name> removes tiles as you drag. Its three
-                        sizes show up beside it while it's on.
+                        <Name>Erase</Name> removes objects and zones as you
+                        drag. Its three sizes show up beside it while it's on.
                     </li>
                 </List>
                 <p>

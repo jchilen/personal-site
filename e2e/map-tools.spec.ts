@@ -186,14 +186,31 @@ test.describe('with a mouse', () => {
         await expectZone(page, 'EZ', ['2,3'])
         await expectZone(page, 'DZ', ['2,2', '9,2', '10,2'])
         await expectTiles(page, 'Hab block', HAB_TILES)
+    })
 
-        // With an object as the brush, it erases any object, and no zones
+    test('with an object type as the brush, erasing removes everything, in one undo step', async ({
+        page,
+    }) => {
+        const area = await openMap(page)
         await brush(page, 'Crates').click()
-        await page.mouse.click(...(await spot(area, 2, 3)))
-        await expectSays(page, 'Erased 1 tile')
+        await tool(page, 'Erase').click()
+        // Over two zones and an object, then two zones on their own
+        await page.mouse.move(...(await spot(area, 1, 2)))
+        await page.mouse.down()
+        await page.mouse.move(...(await spot(area, 9, 2)))
+        await page.mouse.up()
+        await expectSays(page, 'Erased 5 tiles')
+        await expectTiles(page, 'Hab block', ['2,3', '3,3', '4,3'])
         await expectZone(page, 'EZ', ['2,3'])
-        await page.mouse.click(...(await spot(area, 2, 3)))
+        await expectZone(page, 'DZ', ['10,2'])
+        await page.mouse.click(...(await spot(area, 9, 2)))
         await expectSays(page, 'Nothing to erase')
+
+        await page.keyboard.press('Control+z')
+        await expectSays(page, 'Undid erase')
+        await expectTiles(page, 'Hab block', HAB_TILES)
+        await expectZone(page, 'EZ', ['2,2', '2,3', '8,2', '9,2'])
+        await expectZone(page, 'DZ', ['2,2', '9,2', '10,2'])
     })
 
     test('[ and ] change the eraser size, but only while erasing', async ({
@@ -1014,6 +1031,10 @@ test.describe('in the phone layout', () => {
         await largest.tap()
         await expect(largest).toBeChecked()
         await expectNoAxeViolations(page)
+        await page.touchscreen.tap(...(await spot(area, 9, 2)))
+        await expectSays(page, 'Erased 3 tiles')
+        await expectZone(page, 'EZ', ['2,2', '2,3'])
+        await expectZone(page, 'DZ', ['2,2'])
         await tool(page, 'Stamp').tap()
         await expect(sizes).toHaveCount(0)
     })

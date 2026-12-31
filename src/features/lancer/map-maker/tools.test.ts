@@ -235,7 +235,7 @@ describe('what a tool affects', () => {
         expect(on('#e66e6a', 1)).toBe(true)
     })
 
-    test('the eraser clears any object, or only the brush’s zone', () => {
+    test('the eraser clears anything, or only the brush’s zone', () => {
         const map: MapDoc = {
             ...doc,
             tiles: new Map([
@@ -247,7 +247,7 @@ describe('what a tool affects', () => {
             ]),
         }
         expect(erasable(map, { layer: 'object', type: CRATES }, cells)).toEqual(
-            ['1,1'],
+            ['1,1', '2,1'],
         )
         expect(erasable(map, { layer: 'zone', zone: 'EZ' }, cells)).toEqual([
             '2,1',

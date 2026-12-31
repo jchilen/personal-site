@@ -200,13 +200,14 @@ describe('painting', () => {
 })
 
 describe('erasing', () => {
-    test('objects: removes any object, and leaves zones', () => {
+    test('everything: removes any object and every zone, only on those tiles', () => {
         const { tiles, zones } = docOf(
             after(
                 start(),
                 paint(RED, '0,0'),
                 paint(BLUE, '1,0'),
-                zone('OZ', '0,0'),
+                zone('OZ', '0,0', '5,5'),
+                zone(FIRE_KEY, '0,0', '1,0'),
                 {
                     type: 'eraseTiles',
                     cells: ['0,0', '1,0'],
@@ -214,7 +215,7 @@ describe('erasing', () => {
             ),
         )
         expect(tiles.size).toBe(0)
-        expect(zones.get('OZ')?.size).toBe(1)
+        expect([...zones]).toEqual([['OZ', new Set(['5,5'])]])
     })
 
     test('zones: removes only that type, and leaves objects', () => {
@@ -504,7 +505,7 @@ describe('undo and redo', () => {
 
     const steps: [string, MapAction][] = [
         ['stamping', paint(BLUE, '2,1', '3,1')],
-        ['erasing objects', { type: 'eraseTiles', cells: ['1,1'] }],
+        ['erasing everything', { type: 'eraseTiles', cells: ['1,1'] }],
         [
             'editing an object',
             {

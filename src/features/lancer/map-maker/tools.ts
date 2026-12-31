@@ -209,12 +209,15 @@ export function wouldReplace(
     })
 }
 
-/** How many of these tiles the eraser would clear: any object's, or only the brush's zone */
+/** Which of these tiles the eraser would clear: any with something on them, or only the brush's zone */
 export function erasable(
     { tiles, zones }: MapContent,
     brush: Brush,
     cells: Iterable<CellId>,
 ): CellId[] {
-    const layer = brush.layer === 'zone' ? zones.get(brush.zone) : tiles
-    return [...cells].filter((id) => layer?.has(id) ?? false)
+    const layers =
+        brush.layer === 'zone'
+            ? [zones.get(brush.zone)]
+            : [tiles, ...zones.values()]
+    return [...cells].filter((id) => layers.some((layer) => layer?.has(id)))
 }
