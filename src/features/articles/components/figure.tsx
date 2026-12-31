@@ -21,11 +21,13 @@ type FigureProps = {
 }
 
 export function Figure({ src, alt, width, height, float }: FigureProps) {
-    const [isZoomed, setIsZoomed] = useState(false)
+    // How wide the picture is while zoomed in, or null when it fits the window
+    const [zoomedWidth, setZoomedWidth] = useState<number | null>(null)
+    const isZoomed = zoomedWidth !== null
 
     function handleZoomClick(event: MouseEvent<HTMLButtonElement>) {
         if (isZoomed) {
-            setIsZoomed(false)
+            setZoomedWidth(null)
             return
         }
 
@@ -38,8 +40,9 @@ export function Figure({ src, alt, width, height, float }: FigureProps) {
         const x = (event.clientX - rect.left) / rect.width
         const y = (event.clientY - rect.top) / rect.height
 
-        // Render the zoomed image right away, then scroll that spot to the center
-        flushSync(() => setIsZoomed(true))
+        // A small picture can already be at full size, so zooming at least doubles it. Rendered right
+        // away, to scroll that spot to the center
+        flushSync(() => setZoomedWidth(Math.max(width, image.offsetWidth * 2)))
         scroller.scrollTo({
             left: x * scroller.scrollWidth - scroller.clientWidth / 2,
             top: y * scroller.scrollHeight - scroller.clientHeight / 2,
@@ -60,7 +63,7 @@ export function Figure({ src, alt, width, height, float }: FigureProps) {
                     : 'clear-both',
             )}
         >
-            <Dialog onOpenChange={() => setIsZoomed(false)}>
+            <Dialog onOpenChange={() => setZoomedWidth(null)}>
                 <DialogTrigger asChild>
                     <button
                         type="button"
@@ -95,11 +98,12 @@ export function Figure({ src, alt, width, height, float }: FigureProps) {
                             <img
                                 src={src}
                                 alt={alt}
+                                style={{ width: zoomedWidth ?? undefined }}
                                 className={cn(
-                                    'block',
+                                    'mx-auto block',
                                     isZoomed
                                         ? 'max-w-none'
-                                        : 'mx-auto max-h-[85svh] w-auto object-contain',
+                                        : 'max-h-[85svh] w-auto object-contain',
                                 )}
                             />
                             <span className="sr-only">
