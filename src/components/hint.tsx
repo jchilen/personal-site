@@ -61,15 +61,30 @@ type HintProps = {
 
 /**
  * A tooltip for one control, shown on hover and on keyboard focus. Tooltips only add to what's on
- * the page: touch screens never show them, so anything a person needs must be available another way
+ * the page: touch screens never show them, so anything a person needs must be available another way.
+ * The mouse goes right through them, to whatever they cover (see index.css)
  */
 export function Hint({ label, reason, side = 'top', children }: HintProps) {
     // Controlled, so a label coming and going never changes the elements rendered. A different
     // tree would remount the control, and a focused control would lose focus
     const [open, setOpen] = useState(false)
     const controlRef = useRef<HTMLButtonElement>(null)
+    // Set by a click, which hides the tooltip until the mouse leaves, or focus moves away and back.
+    // Otherwise a click that changes the label, like one that locks the control, would bring it back
+    const isDismissed = useRef(false)
+
+    function dismiss(): void {
+        isDismissed.current = true
+        setOpen(false)
+        if (openHint.setOpen === setOpen) openHint.setOpen = null
+    }
+
+    function allowAgain(): void {
+        isDismissed.current = false
+    }
 
     function changeOpen(next: boolean): void {
+        if (next && isDismissed.current) return
         // Radix closes a tooltip when its control scrolls. But moving focus to a control can be what
         // scrolls it into view, so a focused one keeps its tooltip. Radix doesn't say why it's closing,
         // and window.event is the only way to tell
@@ -89,6 +104,8 @@ export function Hint({ label, reason, side = 'top', children }: HintProps) {
     // on its way into it, and no other tooltip can open. A control close by, like the next row's
     // button, can be on that path, so reaching one settles it: the open tooltip hands over to this one
     function takeOver({ pointerType }: PointerEvent): void {
+        // It was somewhere else, even if a key press is what hid the tooltip
+        allowAgain()
         const closeOther = openHint.setOpen
         if (pointerType === 'touch' || !closeOther || closeOther === setOpen) {
             return
@@ -99,7 +116,15 @@ export function Hint({ label, reason, side = 'top', children }: HintProps) {
 
     return (
         <Tooltip open={open && label !== null} onOpenChange={changeOpen}>
-            <TooltipTrigger ref={controlRef} asChild onPointerEnter={takeOver}>
+            <TooltipTrigger
+                ref={controlRef}
+                asChild
+                onPointerEnter={takeOver}
+                onPointerDown={dismiss}
+                onClick={dismiss}
+                onPointerLeave={allowAgain}
+                onBlur={allowAgain}
+            >
                 <WithoutTooltipState>{children}</WithoutTooltipState>
             </TooltipTrigger>
             {label !== null && (

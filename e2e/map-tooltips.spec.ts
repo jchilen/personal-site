@@ -82,6 +82,91 @@ test.describe('with a mouse', () => {
         await expectTooltip(page, 'Redo (Ctrl + Shift + Z)')
     })
 
+    test('a tooltip lets clicks through to whatever is under it', async ({
+        page,
+    }) => {
+        await openMap(page, MAP)
+        const select = tool(page, 'Select')
+        await select.hover()
+        const tooltip = page.locator('[data-slot="tooltip-content"]')
+        await expect(tooltip).toBeVisible()
+        const under = await tooltip.evaluate((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect()
+            const at = document.elementFromPoint(x + width / 2, y + height / 2)
+            return at?.closest('[data-radix-popper-content-wrapper]') === null
+        })
+        expect(under).toBe(true)
+    })
+
+    test('clicking a control hides its tooltip until the mouse comes back', async ({
+        page,
+    }) => {
+        const map = await openMap(page, MAP)
+        await map.click()
+        await map.click({ position: { x: 5, y: 5 }, force: true })
+        const undo = button(page, 'Undo')
+        await undo.hover()
+        await expectTooltip(page, 'Undo (Ctrl + Z)')
+        // Until it locks, which gives it another tooltip
+        while ((await undo.getAttribute('aria-disabled')) !== 'true') {
+            await undo.click()
+        }
+        await expectNoTooltip(page)
+        const box = await undo.boundingBox()
+        if (!box) throw new Error('Not on the page')
+        await page.mouse.move(box.x + 5, box.y + 5, { steps: 3 })
+        await page.mouse.move(box.x + 20, box.y + 20, { steps: 3 })
+        await expectNoTooltip(page)
+
+        await page.mouse.move(0, 0, { steps: 10 })
+        await undo.hover()
+        await expectTooltip(page, 'Nothing to undo')
+    })
+
+    test('a press that locks a control doesn’t bring up the reason until later', async ({
+        page,
+    }) => {
+        await openMap(page, MAP)
+        await page.getByRole('button', { name: /colors and size$/ }).click()
+        const mapWindow = page.getByRole('dialog', { name: 'Map', exact: true })
+        await mapWindow.getByRole('button', { name: /, background$/ }).click()
+        const hex = page.getByRole('textbox', { name: 'Hex' })
+        await hex.fill('#ffffff')
+        await hex.press('Enter')
+        await hex.press('Escape')
+        const reset = mapWindow.getByRole('button', {
+            name: 'Reset to default',
+        })
+        await expect(reset).toHaveAttribute('aria-disabled', 'false')
+        // Focus from the keyboard brings up a tooltip right away, and a mouse only after a moment
+        await expect(hex).toHaveCount(0)
+        await page.keyboard.press('Tab')
+        await page.keyboard.press('Tab')
+        await expect(reset).toBeFocused()
+        await page.keyboard.press('Enter')
+        await expect(reset).toHaveAttribute('aria-disabled', 'true')
+        await expectNoTooltip(page)
+
+        await mapWindow.getByText('Exports at').hover()
+        await reset.hover()
+        await expectTooltip(page, 'Already the default colors')
+    })
+
+    test('a key press hides a control’s tooltip until focus comes back', async ({
+        page,
+    }) => {
+        await openMap(page, MAP)
+        await tool(page, 'Stamp').focus()
+        await page.keyboard.press('Tab')
+        await expectTooltip(page, 'Paint while you drag')
+        await page.keyboard.press('Enter')
+        await expect(tool(page, 'Draw')).toHaveAttribute('aria-pressed', 'true')
+        await expectNoTooltip(page)
+        await page.keyboard.press('Tab')
+        await page.keyboard.press('Shift+Tab')
+        await expectTooltip(page, 'Paint while you drag')
+    })
+
     test('ruler numbers say whether a click draws a line or removes it', async ({
         page,
     }) => {

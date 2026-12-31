@@ -324,6 +324,11 @@
     html {
         @apply scroll-smooth font-sans motion-reduce:scroll-auto;
     }
+    /* Clicks go through tooltips to whatever they cover. Radix puts each one in an element of its own,
+       which would still catch them and takes no classes */
+    [data-radix-popper-content-wrapper]:has(> [data-slot='tooltip-content']) {
+        pointer-events: none;
+    }
     /* A page that fills the window has nothing to scroll, so dragging it shouldn't bounce the page
        or pull to refresh. Only the root element controls that */
     html:has([data-full-window]) {
