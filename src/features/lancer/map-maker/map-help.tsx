@@ -421,7 +421,7 @@ const CHAPTERS: Chapter[] = [
                 </p>
                 <p>
                     <Name>Load</Name> opens one of those files. It will replace
-                    the map, objects, and custom zones you have open.
+                    the map, object types, and custom zones you have open.
                 </p>
                 <p>
                     The save and load buttons next to Objects and Zones handle
