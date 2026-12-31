@@ -28,6 +28,7 @@ import {
     type MapDoc,
 } from './map-state'
 import { footprintLabel, titleOf, zoneTitle } from './map-text'
+import { solidColor } from './palette'
 import { ObjectSwatch } from './swatches'
 import { IconButton } from './toolbar-parts'
 import type { Brush, BrushChoice } from './tools'
@@ -313,7 +314,10 @@ export function BrushPicker({
                                         <span
                                             aria-hidden="true"
                                             className="absolute inset-y-0 left-0 w-1"
-                                            style={{ backgroundColor: color }}
+                                            style={{
+                                                backgroundColor:
+                                                    solidColor(color),
+                                            }}
                                         />
                                         {label}
                                     </ToggleGroup.Item>

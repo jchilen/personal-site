@@ -122,7 +122,8 @@ test.describe('with a mouse and keyboard', () => {
             .poll(async () =>
                 (await savedMap(page)).tiles.map(([, { color }]) => color),
             )
-            .toEqual(['#ff8800', '#ff8800', '#ff8800'])
+            // As faint as zones are
+            .toEqual(['#ff88001a', '#ff88001a', '#ff88001a'])
     })
 
     test('works for a custom zone', async ({ page }) => {

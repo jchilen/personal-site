@@ -20,10 +20,11 @@ import {
 } from './map-state'
 import { autoName, heightTitle } from './map-text'
 import { hasHiddenCharacters } from './names'
-import { isHexColor } from './palette'
+import { cleanColor, isHexColor, withOpacity } from './palette'
 import {
     BUILT_IN_ZONE_IDS,
     customZoneKey,
+    DEFAULT_ZONE_OPACITY,
     isBuiltInZone,
     parseCustomZoneKey,
     type ZoneKey,
@@ -36,8 +37,9 @@ import {
  * - 2: every height has the number it goes back to from ∞, and stamped pieces have a footprint
  * - 3: the map has a name, for its files
  * - 4: heights can be below zero, which a page from before would call a broken file
+ * - 5: colors can have an opacity. Before, every object was solid and every zone faint
  */
-export const SAVE_VERSION = 4
+export const SAVE_VERSION = 5
 
 export type SavedMap = MapTemplates & {
     version: number
@@ -79,7 +81,7 @@ function check(isRight: boolean): asserts isRight {
     if (!isRight) throw new NotAMap()
 }
 
-/** An object from the file. Only `field` reads from it, and it's never copied whole */
+/** An object from the file. Only `field` reads from it, and only a migration copies it whole */
 type Fields = Readonly<Record<string, unknown>>
 
 function isFields(value: unknown): value is Fields {
@@ -190,12 +192,56 @@ function fromVersion3(save: Fields): Fields {
     return { ...commonFields(save), version: 4, name: field(save, 'name') }
 }
 
+/** From before colors had an opacity. One that has it anyway is wrong, and null stays wrong */
+function colorFromVersion4(color: unknown, opacity: number): string | null {
+    return isHexColor(color) && color.length === 7
+        ? withOpacity(color, opacity)
+        : null
+}
+
+function withColorFromVersion4(item: unknown, opacity: number): unknown {
+    if (!isFields(item)) return item
+    return { ...item, color: colorFromVersion4(field(item, 'color'), opacity) }
+}
+
+function tileFromVersion4(entry: unknown): unknown {
+    if (!Array.isArray(entry)) return entry
+    const [id, fill, ...rest]: unknown[] = entry
+    return [id, withColorFromVersion4(fill, 1), ...rest]
+}
+
+function zoneFromVersion4(entry: unknown): unknown {
+    if (!Array.isArray(entry)) return entry
+    const [key, ...rest]: unknown[] = entry
+    const custom = typeof key === 'string' ? parseCustomZoneKey(key) : null
+    if (!custom) return entry
+    const color = colorFromVersion4(custom.color, DEFAULT_ZONE_OPACITY)
+    return [color && customZoneKey({ ...custom, color }), ...rest]
+}
+
+function fromVersion4(save: Fields): Fields {
+    return {
+        ...commonFields(save),
+        version: 5,
+        name: field(save, 'name'),
+        tiles: changeEach(field(save, 'tiles'), tileFromVersion4),
+        zones: changeEach(field(save, 'zones'), zoneFromVersion4),
+        legend: changeEach(field(save, 'legend'), (type) =>
+            withColorFromVersion4(type, 1),
+        ),
+        customZoneTypes: changeEach(field(save, 'customZoneTypes'), (type) =>
+            withColorFromVersion4(type, DEFAULT_ZONE_OPACITY),
+        ),
+    }
+}
+
 /** Each step only knows the next version, so an old save goes through them all */
 function toCurrentVersion(save: Fields): Fields {
     let current = save
     if (field(current, 'version') === 1) current = fromVersion1(current)
     if (field(current, 'version') === 2) current = fromVersion2(current)
     if (field(current, 'version') === 3) current = fromVersion3(current)
+    if (field(current, 'version') === 4) current = fromVersion4(current)
     return current
 }
 
@@ -220,8 +266,10 @@ function readName(value: unknown, maxLength: number): string {
 
 function readColor(value: unknown): string {
     check(isHexColor(value))
-    // Colors are compared as text
-    return value.toLowerCase()
+    // Colors are compared as text, so only the one way to write each is right
+    const color = cleanColor(value)
+    check(color === value.toLowerCase())
+    return color
 }
 
 function readFootprint(value: unknown): LegendType['footprint'] {

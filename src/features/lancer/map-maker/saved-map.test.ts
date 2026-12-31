@@ -288,7 +288,7 @@ describe('parseMap', () => {
         expect(doc.tiles.get('0,0')?.name).toBe('Hab')
         expect(JSON.parse(JSON.stringify(toSaved(doc)))).toEqual({
             ...file,
-            version: 4,
+            version: 5,
         })
     })
 
@@ -311,10 +311,48 @@ describe('parseMap', () => {
         expect(parseMap(zero).problem).toBe('notAMap')
     })
 
-    test('version 2 keeps everything, and has no name', () => {
-        const { doc } = parseMap(
-            JSON.stringify({ ...toSaved(FULL), version: 2, name: undefined }),
-        )
-        expect(doc).toEqual({ ...FULL, name: '' })
+    test.each([
+        [2, ''],
+        [4, FULL.name],
+    ])(
+        'version %i keeps everything, with solid objects and faint zones',
+        (version, name) => {
+            const { doc } = parseMap(
+                JSON.stringify({
+                    ...toSaved(FULL),
+                    version,
+                    name: version === 2 ? undefined : name,
+                }),
+            )
+            const faintKey = customZoneKey({ name: 'Fire', color: '#ff88001a' })
+            expect(doc).toEqual({
+                ...FULL,
+                name,
+                zones: new Map(
+                    [...FULL.zones].map(([zone, cells]) => [
+                        zone === FIRE_KEY ? faintKey : zone,
+                        cells,
+                    ]),
+                ),
+                customZoneTypes: FULL.customZoneTypes.map((type) => ({
+                    ...type,
+                    color: `${type.color}1a`,
+                })),
+            })
+            expect(FULL.zones.has(FIRE_KEY)).toBe(true)
+        },
+    )
+
+    test('opacity comes back exactly, for objects and zones', () => {
+        const hazy = customZoneKey({ name: 'Smoke', color: '#88888880' })
+        const map: MapDoc = {
+            ...FULL,
+            tiles: new Map([
+                ['0,0', { color: '#ff000080', height: 2, lastNumber: 2 }],
+                ['1,0', { color: '#ff000000', height: 2, lastNumber: 2 }],
+            ]),
+            zones: new Map([[hazy, new Set<CellId>(['0,0'])]]),
+        }
+        expect(parseMap(JSON.stringify(toSaved(map))).doc).toEqual(map)
     })
 })

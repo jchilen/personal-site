@@ -10,7 +10,6 @@ import {
     ZONE_GLOW,
     ZONE_GLOW_OPACITY,
     ZONE_LINE,
-    ZONE_TINT_OPACITY,
 } from './layer-styles'
 import { mapLabels, type MapLabel } from './map-labels'
 import type { MapContent } from './map-state'
@@ -20,7 +19,12 @@ import {
     measureLabel,
     ZONE_LETTER_SPACING,
 } from './measure-label'
-import { GRID_LINE_COLOR, MAP_BACKGROUND } from './palette'
+import {
+    GRID_LINE_COLOR,
+    MAP_BACKGROUND,
+    opacityOf,
+    solidColor,
+} from './palette'
 import { useMapFont } from './use-map-font'
 import { useViewport } from './use-viewport'
 import type { Viewport } from './viewport-store'
@@ -87,13 +91,12 @@ export const MapLayers = memo(function MapLayers({
                 stroke={GRID_LINE_COLOR}
                 vectorEffect="non-scaling-stroke"
             />
+            <ZoneTints zones={zones} />
             <Labels
                 labels={labels.filter(({ kind }) => kind === 'number')}
                 viewport={viewport}
             />
-            {zones.map((zone) => (
-                <Zone key={zone.zone} drawing={zone} />
-            ))}
+            <ZoneLines zones={zones} />
             {/* After every zone, so the edges stay crisp over bright fills */}
             {zones.map(({ zone, outline }) => (
                 <path
@@ -144,7 +147,8 @@ const ObjectFill = memo(function ObjectFill({
     return (
         <path
             d={outlinePath(grid, cells, EXPORT_TILE_SIZE)}
-            fill={color}
+            fill={solidColor(color)}
+            fillOpacity={opacityOf(color)}
             fillRule="evenodd"
         />
     )
@@ -158,7 +162,29 @@ function dashStyle(dash: ZoneDash | null): CSSProperties {
     }
 }
 
-export function Zone({
+type ZonesProps = { zones: readonly ZoneDrawing[] }
+
+/** The insides of zones. They go under every number and outline, since they can be solid */
+export function ZoneTints({ zones }: ZonesProps) {
+    return zones.map(({ zone, color, opacity, outline }) => (
+        <path
+            key={zone}
+            d={outline}
+            fill={color}
+            fillOpacity={opacity}
+            fillRule="evenodd"
+        />
+    ))
+}
+
+/** The outlines of zones, with their glow */
+export function ZoneLines({ zones }: ZonesProps) {
+    return zones.map((drawing) => (
+        <ZoneLine key={drawing.zone} drawing={drawing} />
+    ))
+}
+
+function ZoneLine({
     drawing: { color, outline, lines },
 }: {
     drawing: ZoneDrawing
@@ -169,13 +195,6 @@ export function Zone({
             <clipPath id={clipId}>
                 <path d={outline} clipRule="evenodd" />
             </clipPath>
-            <path
-                d={outline}
-                fill={color}
-                fillOpacity={ZONE_TINT_OPACITY}
-                fillRule="evenodd"
-                stroke="none"
-            />
             <path
                 d={outline}
                 strokeOpacity={ZONE_GLOW_OPACITY}

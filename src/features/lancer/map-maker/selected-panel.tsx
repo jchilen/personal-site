@@ -23,6 +23,7 @@ import {
     type MapDoc,
 } from './map-state'
 import { autoName, titleOf, severalInText, tileCount } from './map-text'
+import { recolor } from './palette'
 import type { Selected } from './selection'
 import { SidePanel } from './side-panel'
 import { ObjectSwatch, ThingSwatch, ZoneSwatch } from './swatches'
@@ -314,7 +315,9 @@ function LegendTypeDetails({
             <ColorField
                 eyedropper={editor.eyedropper}
                 colors={[type.color]}
-                onChange={(color) => edit({ color })}
+                onChange={(change) =>
+                    edit({ color: recolor(type.color, change) })
+                }
             />
             <DeleteButton
                 buttonRef={deleteTypeRef}
@@ -368,8 +371,10 @@ function ZoneTypeDetails({
                     <ColorField
                         eyedropper={editor.eyedropper}
                         colors={[custom.color]}
-                        onChange={(color) =>
-                            editor.editCustomZone(custom, { color })
+                        onChange={(change) =>
+                            editor.editCustomZone(custom, {
+                                color: recolor(custom.color, change),
+                            })
                         }
                     />
                     <DeleteButton
@@ -443,8 +448,8 @@ function SeveralDetails(props: SelectionDetailsProps) {
                     <ColorField
                         eyedropper={editor.eyedropper}
                         colors={objects.map(({ color }) => color)}
-                        onChange={(color, run) =>
-                            editor.editSelected({ color }, run)
+                        onChange={(change, run) =>
+                            editor.editSelected(change, run)
                         }
                     />
                 </>
@@ -509,9 +514,7 @@ function WholeDetails(props: SelectionDetailsProps) {
                 <ColorField
                     eyedropper={editor.eyedropper}
                     colors={[object.color]}
-                    onChange={(color, run) =>
-                        editor.editSelected({ color }, run)
-                    }
+                    onChange={(change, run) => editor.editSelected(change, run)}
                 />
                 <CopyAndCut {...props} />
                 <DeleteButton
@@ -547,8 +550,8 @@ function WholeDetails(props: SelectionDetailsProps) {
                     <ColorField
                         eyedropper={editor.eyedropper}
                         colors={[custom.color]}
-                        onChange={(color, run) =>
-                            editor.editSelected({ color }, run)
+                        onChange={(change, run) =>
+                            editor.editSelected(change, run)
                         }
                     />
                     <AddToZonesButton

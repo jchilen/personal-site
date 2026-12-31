@@ -139,3 +139,55 @@ describe('mapSvg', () => {
         expect(mapSvg({ width: 1, height: 1 }, [], '')).not.toContain('<style')
     })
 })
+
+describe('opacity', () => {
+    const smoke = customZoneKey({ name: 'Smoke', color: '#88888880' })
+    const map: MapDoc = {
+        ...MAP,
+        tiles: new Map([
+            ['0,0', { color: '#137ece40', height: 2, lastNumber: 2 }],
+        ]),
+        zones: new Map([
+            ['EZ', new Set<CellId>(['0,0'])],
+            [smoke, new Set<CellId>(['0,0'])],
+        ]),
+    }
+    const shapes = mapDrawing(map, ALL, ({ text }) => text.length, 0)
+
+    test('only the insides of objects and zones have it', () => {
+        const fills = shapes.flatMap((shape) =>
+            shape.type === 'path' && shape.fill
+                ? [[shape.fill, shape.opacity]]
+                : [],
+        )
+        expect(fills).toEqual([
+            ['#137ece', 0.25],
+            ['#65ad61', 0.1],
+            ['#888888', 0.5],
+        ])
+        const text = shapes.flatMap((shape) =>
+            shape.type === 'text' ? [shape.color] : [],
+        )
+        expect(text.sort()).toEqual(['#65ad61', '#888888', '#ffffff'])
+    })
+
+    test('every fill is under every number and zone outline', () => {
+        const isFill = (shape: (typeof shapes)[number]): boolean =>
+            shape.type === 'path' && shape.fill !== undefined
+        const firstOther = shapes.findIndex(
+            (shape) =>
+                shape.type === 'text' ||
+                (shape.type === 'path' && shape.clip !== undefined),
+        )
+        expect(shapes.slice(firstOther).some(isFill)).toBe(false)
+    })
+
+    test('an SVG has it as fill-opacity, and none on what’s solid', () => {
+        const svg = mapSvg({ width: 400, height: 300 }, shapes, '')
+        expect(svg).toMatch(/fill="#137ece"[^>]* fill-opacity="0.25"/)
+        expect(svg).toMatch(/fill="#888888"[^>]* fill-opacity="0.5"/)
+        expect(svg).not.toMatch(/#[0-9a-f]{8}/)
+        const solid = mapSvg({ width: 400, height: 300 }, draw({}), '')
+        expect(solid).toMatch(/fill="#137ece" fill-rule="evenodd"\/>/)
+    })
+})

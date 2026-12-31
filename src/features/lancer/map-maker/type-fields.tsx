@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { IconFlipVertical, IconPalette } from '@tabler/icons-react'
 import { ToggleGroup } from 'radix-ui'
 import { cn } from 'cn'
@@ -16,12 +16,14 @@ import {
 } from '@/components/ui/popover'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { FOOTPRINT_SIZES, type FootprintSize } from '@/lib/grid/types'
+import { checkered } from './checkered'
 import type { Eyedropper } from './eyedropper'
 import { sharedValue } from './legend'
 import { LOCK_REASONS } from './lock-reasons'
 import type { GridKind } from './map-state'
 import { footprintLabel } from './map-text'
 import { loadRecentColors, storeRecentColor } from './page-settings-storage'
+import type { ColorChange } from './palette'
 import { pictureClass } from './panel-styles'
 import { DESKTOP_QUERY } from './screen-sizes'
 import { FootprintIcon } from './swatches'
@@ -121,7 +123,7 @@ type ColorFieldProps = {
     colors: readonly string[]
     eyedropper: Eyedropper
     /** `run` goes up each time the picker opens, so everything tried in it is one undo step */
-    onChange: (color: string, run: number) => void
+    onChange: (change: ColorChange, run: number) => void
 }
 
 export function ColorField({ colors, eyedropper, onChange }: ColorFieldProps) {
@@ -130,12 +132,15 @@ export function ColorField({ colors, eyedropper, onChange }: ColorFieldProps) {
     const isDesktop = useMediaQuery(DESKTOP_QUERY)
     const isPickingColor = useEyedropper(eyedropper)
     const [run, setRun] = useState(0)
+    // Each change replaces the last one from the same run, so it has everything picked in it so far
+    const picked = useRef<ColorChange>({})
     const [colorAtOpen, setColorAtOpen] = useState<string | null>(null)
     const [recent, setRecent] = useState<readonly string[]>([])
 
     function changeOpen(open: boolean): void {
         if (open) {
             setRun(run + 1)
+            picked.current = {}
             setColorAtOpen(color)
             setRecent(loadRecentColors())
         } else if (color !== null && color !== colorAtOpen) {
@@ -162,7 +167,7 @@ export function ColorField({ colors, eyedropper, onChange }: ColorFieldProps) {
                             <>
                                 <span
                                     className="size-4"
-                                    style={{ backgroundColor: color }}
+                                    style={checkered(color)}
                                 />
                                 {color}
                             </>
@@ -204,7 +209,13 @@ export function ColorField({ colors, eyedropper, onChange }: ColorFieldProps) {
                                 color={color ?? colors[0]}
                                 recent={recent}
                                 eyedropper={eyedropper}
-                                onChange={(next) => onChange(next, run)}
+                                onChange={(change) => {
+                                    picked.current = {
+                                        ...picked.current,
+                                        ...change,
+                                    }
+                                    onChange(picked.current, run)
+                                }}
                             />
                         </Suspense>
                     </ErrorBoundary>

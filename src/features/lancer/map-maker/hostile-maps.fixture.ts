@@ -3,20 +3,23 @@
 
 const TILE = { color: '#137ece', height: 2, lastNumber: 2 }
 const LEGEND_TYPE = { id: 'a', ...TILE, footprint: 2, flipped: false }
-const ZONE_TYPE = { id: 'z', name: 'Fire', color: '#ff8800', stampSize: 3 }
+const ZONE_TYPE = { id: 'z', name: 'Fire', color: '#ff88001a', stampSize: 3 }
 
 /** A save with some of everything, which loads */
 export const VALID_SAVE = {
-    version: 4,
+    version: 5,
     name: 'Frontiers',
     grid: { kind: 'hex', cols: 6, rows: 5 },
     tiles: [
         ['0,0', { ...TILE, name: 'Crate', footprint: 1 }],
-        ['-1,1', { color: '#00ff00', height: 'infinite', lastNumber: 'half' }],
+        [
+            '-1,1',
+            { color: '#00ff0080', height: 'infinite', lastNumber: 'half' },
+        ],
     ],
     zones: [
         ['EZ', ['0,0', '1,0']],
-        ['custom:#ff8800:Fire', ['2,2']],
+        ['custom:#ff88001a:Fire', ['2,2']],
     ],
     legend: [{ ...LEGEND_TYPE, name: 'Hab' }],
     customZoneTypes: [ZONE_TYPE],
@@ -85,6 +88,24 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
     ),
 
     // Versions
+    [
+        'a see-through object from before there were any',
+        saveWith({
+            version: 4,
+            tiles: [['0,0', { ...TILE, color: '#137ece80' }]],
+            zones: [],
+            customZoneTypes: [],
+        }),
+    ],
+    [
+        'a see-through zone from before they had an opacity',
+        saveWith({
+            version: 4,
+            tiles: [],
+            zones: [['custom:#ff880080:Fire', ['2,2']]],
+            customZoneTypes: [],
+        }),
+    ],
     ...['3', 0, -1, 2.5, null, undefined, [3]].map(
         (version) =>
             [
@@ -203,7 +224,10 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
         '#137ece;',
         '#137ece\n',
         ' #137ece',
-        '#137ece80',
+        // Solid, and 50.6%. The page writes neither like that
+        '#137eceff',
+        '#137ece81',
+        '#137ece8',
         'url(#a)',
         7,
         null,

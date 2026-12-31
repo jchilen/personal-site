@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'vitest'
 import {
     addRecentColor,
+    cleanColor,
     isHexColor,
     MAX_RECENT_COLORS,
     nextColor,
     numberColor,
     OBJECT_PALETTE,
+    opacityOf,
+    recolor,
+    withOpacity,
 } from './palette'
 
 describe('numberColor', () => {
@@ -21,14 +25,70 @@ describe('numberColor', () => {
         expect(numberColor('#757575')).toBe('#ffffff')
         expect(numberColor('#767676')).toBe('#000000')
     })
+
+    test('goes by what shows over the black map', () => {
+        expect(numberColor('#ffffff')).toBe('#000000')
+        expect(numberColor('#ffffff33')).toBe('#ffffff')
+        expect(numberColor('#ffffff00')).toBe('#ffffff')
+    })
+
+    test('stays readable under a solid zone, and a faint one never changes it', () => {
+        expect(numberColor('#ffffff', ['#000000'])).toBe('#ffffff')
+        expect(numberColor('#137ece1a', ['#ffffff'])).toBe('#000000')
+        // The top one counts
+        expect(numberColor('#ffffff', ['#000000', '#ffffff'])).toBe('#000000')
+        for (const color of OBJECT_PALETTE) {
+            const alone = numberColor(color)
+            for (const zone of ['#ffffff1a', '#0000001a', '#64f3d71a'])
+                expect(numberColor(color, [zone])).toBe(alone)
+        }
+    })
 })
 
 describe('isHexColor', () => {
-    test('accepts only six-digit hex colors', () => {
+    test('accepts only hex colors with six digits, or eight with an opacity', () => {
         expect(isHexColor('#137ECE')).toBe(true)
-        for (const value of ['#fff', 'red', '137ece', '#137ecez', 7, null]) {
+        expect(isHexColor('#137ECE80')).toBe(true)
+        for (const value of [
+            '#fff',
+            'red',
+            '137ece',
+            '#137ecez',
+            '#137ece8',
+            7,
+            null,
+        ]) {
             expect(isHexColor(value)).toBe(false)
         }
+    })
+})
+
+describe('opacity', () => {
+    test('every whole percent is written one way, and reads back the same', () => {
+        const all = Array.from({ length: 101 }, (_, percent) => {
+            const color = withOpacity('#137ece', percent / 100)
+            expect(opacityOf(color)).toBe(percent / 100)
+            expect(cleanColor(color)).toBe(color)
+            return color
+        })
+        expect(new Set(all).size).toBe(101)
+        expect(all[100]).toBe('#137ece')
+        expect(all[50]).toBe('#137ece80')
+        expect(all[0]).toBe('#137ece00')
+    })
+
+    test('cleaning gives the nearest percent, in lowercase', () => {
+        expect(cleanColor('#137ECEFF')).toBe('#137ece')
+        expect(cleanColor('#137ECE81')).toBe(withOpacity('#137ece', 0.51))
+    })
+
+    test('recoloring changes only what was picked', () => {
+        expect(recolor('#137ece80', { color: '#FF0000' })).toBe('#ff000080')
+        expect(recolor('#137ece80', { opacity: 1 })).toBe('#137ece')
+        expect(recolor('#137ece', { color: '#ff0000', opacity: 0 })).toBe(
+            '#ff000000',
+        )
+        expect(recolor('#137ece80', {})).toBe('#137ece80')
     })
 })
 

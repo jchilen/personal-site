@@ -37,6 +37,7 @@ import {
     titleInText,
 } from './map-text'
 import { landMove, startMove, tileUnder, type Move } from './move'
+import { recolor, type ColorChange } from './palette'
 import {
     addBox,
     addThing,
@@ -102,8 +103,8 @@ type PressOptions = {
     isDouble?: boolean
 }
 
-/** Changes to what's selected. Several objects can only change their color */
-export type SelectedChanges = Partial<Pick<TileFill, 'color' | 'name'>>
+/** Changes to what's selected. Several objects can only change their color and opacity */
+export type SelectedChanges = Partial<Pick<TileFill, 'name'>> & ColorChange
 
 export type MapEditor = BrushControls & {
     /** Takes colors from the map for the color picker */
@@ -540,7 +541,8 @@ export function useMapEditor(
     function editSelected(changes: SelectedChanges, run = 0): void {
         const [first] = selected
         if (!first) return
-        const group = `${Object.keys(changes).join()} ${selection.id} ${run}`
+        const field = 'name' in changes ? 'name' : 'color'
+        const group = `${field} ${selection.id} ${run}`
 
         const objects = selected.filter(({ thing }) => thing.layer === 'object')
         if (objects.length > 0) {
@@ -558,7 +560,8 @@ export function useMapEditor(
         if (!custom) return
         const { cells } = first
         zoneEdit.current = { group, zone }
-        const { name = custom.name, color = custom.color } = changes
+        const { name = custom.name } = changes
+        const color = recolor(custom.color, changes)
         dispatch({
             type: 'editZone',
             zone,

@@ -7,7 +7,6 @@ export const ZONE_GLOW = 12
 export const ZONE_EDGE = 1.4
 export const ZONE_DASH = 7
 
-export const ZONE_TINT_OPACITY = 0.1
 export const ZONE_GLOW_OPACITY = 0.3
 export const ZONE_EDGE_OPACITY = 0.8
 

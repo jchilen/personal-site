@@ -25,6 +25,7 @@ import {
     type MapDoc,
     type TileFill,
 } from './map-state'
+import { cleanColor, recolor, type ColorChange } from './palette'
 import type { Selection } from './selection'
 import {
     customZoneKey,
@@ -55,7 +56,7 @@ export type ContentAction =
     | {
           type: 'editTiles'
           cells: Cells
-          changes: Partial<Pick<TileFill, 'color' | 'name'>>
+          changes: Partial<Pick<TileFill, 'name'>> & ColorChange
           group?: string
       }
     // A new height for each of several objects, with `group` working the same way
@@ -143,10 +144,10 @@ const STEP_KINDS: Record<ContentAction['type'], StepKind> = {
     resize: 'resize',
 }
 
-// Colors are compared as text, so they're all kept in lowercase, and an empty name as none
+// Colors are compared as text, so each has only one way to be written, and an empty name is none
 function cleanFill({ color, name, footprint, ...heights }: TileFill): TileFill {
     return {
-        color: color.toLowerCase(),
+        color: cleanColor(color),
         ...heights,
         ...(name && { name }),
         ...(footprint && { footprint }),
@@ -287,10 +288,12 @@ function changeContent(map: MapContent, action: ContentAction): MapContent {
             return withoutTiles(map, action.cells)
         case 'editTiles': {
             const tiles = new Map(map.tiles)
+            const { color, opacity, ...rest } = action.changes
             for (const id of action.cells) {
                 const fill = tiles.get(id)
-                if (fill)
-                    tiles.set(id, cleanFill({ ...fill, ...action.changes }))
+                if (!fill) continue
+                const picked = recolor(fill.color, { color, opacity })
+                tiles.set(id, cleanFill({ ...fill, ...rest, color: picked }))
             }
             return { ...map, tiles }
         }

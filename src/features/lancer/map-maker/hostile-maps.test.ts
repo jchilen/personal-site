@@ -163,8 +163,16 @@ function goodName(value: unknown, max: number, canBeEmpty: boolean): boolean {
     const { length } = value.trim().normalize('NFC')
     return length <= max && (canBeEmpty || length > 0)
 }
+// How each whole percent under 100 is written
+const ALPHAS = Array.from({ length: 100 }, (_, percent) =>
+    Math.round((percent * 255) / 100)
+        .toString(16)
+        .padStart(2, '0'),
+)
 const goodColor = (value: unknown): boolean =>
-    typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value)
+    typeof value === 'string' &&
+    /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value) &&
+    (value.length === 7 || ALPHAS.includes(value.slice(7).toLowerCase()))
 const goodNumber = (value: unknown): boolean =>
     value === 'half' ||
     value === 'negativeHalf' ||
@@ -187,7 +195,7 @@ const isList = (value: unknown): value is unknown[] => Array.isArray(value)
 const isPair = (entry: unknown): entry is [unknown, unknown] =>
     isList(entry) && entry.length === 2
 function followsTheRules(save: unknown): boolean {
-    if (!isObject(save) || save.version !== 4) return false
+    if (!isObject(save) || save.version !== 5) return false
     if (/"(__proto__|constructor|prototype)":/.test(JSON.stringify(save)))
         return false
     const { grid, tiles, zones, legend, customZoneTypes, zoneStampSizes } = save
@@ -222,7 +230,7 @@ function followsTheRules(save: unknown): boolean {
     const sameWay = (key: unknown): string =>
         String(key)
             .normalize('NFC')
-            .replace(/^(custom:.{7}:)\s+/, '$1')
+            .replace(/^(custom:#[0-9a-f]+:)\s+/, '$1')
             .trimEnd()
     if (!isList(tiles) || !tiles.every(isPair)) return false
     if (!isList(zones) || !zones.every(isPair) || zones.length > 32)
@@ -234,10 +242,10 @@ function followsTheRules(save: unknown): boolean {
         allDifferent(tiles.map(([id]) => id)) &&
         zones.every(([key, cells]) => {
             if (typeof key !== 'string' || !isList(cells)) return false
-            const custom = /^custom:#[0-9a-f]{6}:([^]*)$/.exec(key)
+            const custom = /^custom:(#[0-9a-f]+):([^]*)$/.exec(key)
             return (
                 (custom
-                    ? goodName(custom[1], 30, false)
+                    ? goodColor(custom[1]) && goodName(custom[2], 30, false)
                     : BUILT_IN_ZONE_IDS.some((id) => id === key)) &&
                 cells.length > 0 &&
                 cells.every(isOnMap) &&
@@ -373,7 +381,7 @@ describe('thousands of random changes', () => {
             const { doc } = parseMap(text)
             const input: unknown = JSON.parse(text)
             // An older version has its own rules, so only what comes out of it is checked
-            const isOlder = isObject(input) && whole(input.version, 1, 3)
+            const isOlder = isObject(input) && whole(input.version, 1, 4)
             if (!isOlder && (doc !== undefined) !== followsTheRules(input))
                 throw new Error(`${doc ? 'Accepted' : 'Rejected'}: ${text}`)
             if (!doc) continue

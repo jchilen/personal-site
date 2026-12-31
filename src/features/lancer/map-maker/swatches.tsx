@@ -1,9 +1,11 @@
+import { useId } from 'react'
 import { cn } from 'cn'
 import { cellId, parseCellId } from '@/lib/grid/cells'
 import type { FootprintSize } from '@/lib/grid/types'
+import { CHECKER_SIZE } from './checkered'
 import type { GridKind, TileFill } from './map-state'
 import { heightLabel } from './map-text'
-import { numberColor } from './palette'
+import { CHECKER_COLORS, numberColor, opacityOf, solidColor } from './palette'
 import type { Thing } from './selection'
 import { footprintShape } from './tools'
 import { zoneLook, type ZoneKey } from './zones'
@@ -13,6 +15,37 @@ const TILE_POINTS: Record<GridKind, string> = {
     hex: '13,0 26,7.5 26,22.5 13,30 0,22.5 0,7.5',
     square: '0,2 26,2 26,28 0,28',
 }
+/** A tile filled with a color, over a checkerboard if it isn't solid */
+function TileFillShape({ kind, color }: { kind: GridKind; color: string }) {
+    const checker = useId()
+    const opacity = opacityOf(color)
+    const [dark, light] = CHECKER_COLORS
+    const points = TILE_POINTS[kind]
+    return (
+        <>
+            {opacity < 1 && (
+                <>
+                    <pattern
+                        id={checker}
+                        width={2 * CHECKER_SIZE}
+                        height={2 * CHECKER_SIZE}
+                        patternUnits="userSpaceOnUse"
+                    >
+                        <path d="M0 0H8V8H0Z" fill={dark} />
+                        <path d="M4 0H8V4H4ZM0 4H4V8H0Z" fill={light} />
+                    </pattern>
+                    <polygon points={points} fill={`url(#${checker})`} />
+                </>
+            )}
+            <polygon
+                points={points}
+                fill={solidColor(color)}
+                fillOpacity={opacity}
+            />
+        </>
+    )
+}
+
 const swatchClass = 'h-8 w-7 shrink-0'
 
 /** An object's color and height */
@@ -23,7 +56,7 @@ export function ObjectSwatch({
 }: Pick<TileFill, 'color' | 'height'> & { kind: GridKind }) {
     return (
         <svg viewBox="0 0 26 30" aria-hidden="true" className={swatchClass}>
-            <polygon points={TILE_POINTS[kind]} fill={color} />
+            <TileFillShape kind={kind} color={color} />
             <text
                 x={13}
                 y={15.5}
@@ -39,7 +72,7 @@ export function ObjectSwatch({
     )
 }
 
-/** A zone's color, outlined and tinted over black like it is on the map */
+/** A zone's color, outlined like it is on the map */
 export function ZoneSwatch({ kind, zone }: { kind: GridKind; zone: ZoneKey }) {
     const { color } = zoneLook(zone)
     return (
@@ -48,12 +81,11 @@ export function ZoneSwatch({ kind, zone }: { kind: GridKind; zone: ZoneKey }) {
             aria-hidden="true"
             className={cn(swatchClass, 'overflow-visible')}
         >
-            <polygon points={TILE_POINTS[kind]} fill="#000000" />
+            <TileFillShape kind={kind} color={color} />
             <polygon
                 points={TILE_POINTS[kind]}
-                fill={color}
-                fillOpacity={0.2}
-                stroke={color}
+                fill="none"
+                stroke={solidColor(color)}
                 strokeWidth={2.5}
             />
         </svg>

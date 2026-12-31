@@ -594,3 +594,49 @@ test('the dialog fits small screens and has no accessibility violations', async 
     await expectNoAxeViolations(page)
     expect((await savedMap(page)).tiles).toHaveLength(1)
 })
+
+test('opacity is in every kind of file', async ({ page, isMobile }) => {
+    const color = '#ff000080'
+    await openMap(page, {
+        version: 5,
+        name: '',
+        grid: { kind: 'square', cols: 3, rows: 2 },
+        tiles: [['0,0', { color, height: 1, lastNumber: 1 }]],
+        zones: [['custom:#0000ff80:Smoke', ['0,0', '1,0']]],
+        legend: [],
+        customZoneTypes: [],
+        zoneStampSizes: {},
+    })
+    // Between the number and the zone's glow, then the zone over the bare map
+    const points: [number, number][] = [
+        [30, 70],
+        [150, 50],
+    ]
+    for (const name of ['PNG', 'WebP']) {
+        if (name === 'WebP' && isMobile) continue
+        await openExport(page, isMobile)
+        await format(page, name).click()
+        const { bytes } = await download(page)
+        const seen = await pixels(
+            page,
+            bytes,
+            `image/${name.toLowerCase()}`,
+            points,
+        )
+        // Half red under half blue, then half blue, each to within a shade or two
+        for (const [i, expected] of [
+            [64, 0, 128],
+            [0, 0, 128],
+        ].entries()) {
+            const channels = seen[i].split(',').map(Number)
+            for (const [j, channel] of channels.entries())
+                expect(Math.abs(channel - expected[j])).toBeLessThanOrEqual(4)
+        }
+    }
+
+    await openExport(page, isMobile)
+    await format(page, 'SVG').click()
+    const svg = (await download(page)).bytes.toString()
+    expect(svg).toMatch(/fill="#ff0000"[^>]* fill-opacity="0.5"/)
+    expect(svg).toMatch(/fill="#0000ff"[^>]* fill-opacity="0.5"/)
+})

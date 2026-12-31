@@ -7,6 +7,7 @@ import {
 } from '@/lib/grid/outline'
 import type { Cell, Grid } from '@/lib/grid/types'
 import type { MapContent } from './map-state'
+import { opacityOf, solidColor } from './palette'
 import { zoneDrawingOrder, zoneLook, type ZoneKey } from './zones'
 
 /**
@@ -20,7 +21,9 @@ export type ZoneLine = { path: string; dash: ZoneDash | null }
 /** Everything drawn for one zone type, wherever it is on the map */
 export type ZoneDrawing = {
     zone: ZoneKey
+    /** Of its outline. The inside is the same color at `opacity` */
     color: string
+    opacity: number
     /** Around all of its tiles: the tint's shape, and what the glow and lines are clipped to */
     outline: string
     lines: ZoneLine[]
@@ -99,7 +102,8 @@ export function zoneDrawings(
         ]
         return {
             zone,
-            color: zoneLook(zone).color,
+            color: solidColor(zoneLook(zone).color),
+            opacity: opacityOf(zoneLook(zone).color),
             outline: outlinePath(grid, cells, tileSize),
             lines: lines.filter(({ path }) => path !== ''),
         }

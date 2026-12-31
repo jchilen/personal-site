@@ -8,7 +8,7 @@ import {
 } from './legend'
 import { DEFAULT_LEGEND, type NumberedHeight } from './map-state'
 import { titleOf } from './map-text'
-import { OBJECT_PALETTE } from './palette'
+import { OBJECT_PALETTE, opacityOf } from './palette'
 
 describe('changing a height', () => {
     const up = { by: 1 } as const
@@ -111,6 +111,8 @@ describe('new types', () => {
 
     test('custom zones never start out the same as another', () => {
         const first = newCustomZoneType([])
+        // As faint as the zones that are always there
+        expect(opacityOf(first.color)).toBe(0.1)
         const second = newCustomZoneType([first])
         expect([first.name, second.name]).toEqual(['Custom', 'Custom'])
         expect(second.color).not.toBe(first.color)

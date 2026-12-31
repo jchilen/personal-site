@@ -252,6 +252,56 @@ describe('erasing', () => {
 })
 
 describe('editing placed pieces', () => {
+    test('a picked opacity keeps each color, and a picked color keeps each opacity', () => {
+        const painted = after(
+            start(),
+            { type: 'paintTiles', cells: ['0,0'], fill: RED },
+            {
+                type: 'paintTiles',
+                cells: ['2,0'],
+                fill: { ...BLUE, color: '#0000ff33' },
+            },
+        )
+        const colors = (state: MapState): unknown[] =>
+            ['0,0', '2,0'].map(
+                (id) =>
+                    [...docOf(state).tiles].find(([tile]) => tile === id)?.[1]
+                        .color,
+            )
+        const cells: CellId[] = ['0,0', '2,0']
+        const faded = after(painted, {
+            type: 'editTiles',
+            cells,
+            changes: { opacity: 0.5 },
+        })
+        expect(colors(faded)).toEqual(['#ff000080', '#0000ff80'])
+        const recolored = after(painted, {
+            type: 'editTiles',
+            cells,
+            changes: { color: '#00ff00' },
+        })
+        expect(colors(recolored)).toEqual(['#00ff00', '#00ff0033'])
+    })
+
+    test('the same color at another opacity is another object', () => {
+        const state = after(
+            start(),
+            { type: 'paintTiles', cells: ['0,0', '1,0'], fill: RED },
+            {
+                type: 'editTiles',
+                cells: ['1,0'],
+                changes: { opacity: 0.5 },
+            },
+        )
+        expect(mapObjects(docOf(state))).toHaveLength(2)
+        const back = after(state, {
+            type: 'editTiles',
+            cells: ['1,0'],
+            changes: { opacity: 1 },
+        })
+        expect(mapObjects(docOf(back))).toHaveLength(1)
+    })
+
     test('matching a neighbor merges with it', () => {
         const state = after(
             start(),

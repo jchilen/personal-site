@@ -7,7 +7,8 @@ import {
     type NumberedHeight,
     type TileFill,
 } from './map-state'
-import { nextColor } from './palette'
+import { nextColor, solidColor, withOpacity } from './palette'
+import { DEFAULT_ZONE_OPACITY } from './zones'
 
 // Changes to the legend's types, custom zones, and what's selected, as plain decisions.
 
@@ -67,7 +68,7 @@ export function parseHeight(text: string): NumberedHeight | null {
 export function newLegendType(legend: readonly LegendType[]): LegendType {
     return {
         id: crypto.randomUUID(),
-        color: nextColor(legend.map(({ color }) => color)),
+        color: nextColor(legend.map(({ color }) => solidColor(color))),
         height: 1,
         lastNumber: 1,
         footprint: 1,
@@ -81,7 +82,10 @@ export function newCustomZoneType(
     return {
         id: crypto.randomUUID(),
         name: 'Custom',
-        color: nextColor(types.map(({ color }) => color)),
+        color: withOpacity(
+            nextColor(types.map(({ color }) => solidColor(color))),
+            DEFAULT_ZONE_OPACITY,
+        ),
         stampSize: 1,
     }
 }

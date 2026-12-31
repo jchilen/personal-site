@@ -9,7 +9,7 @@ import {
 import { gridLinesPath, outlinePath } from '@/lib/grid/outline'
 import type { Grid, Size } from '@/lib/grid/types'
 import { mapObjects, type MapObject } from './derive'
-import { ObjectFills, Zone } from './map-layers'
+import { ObjectFills, ZoneLines, ZoneTints } from './map-layers'
 import { gridFor, type MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { GRID_LINE_COLOR, MAP_BACKGROUND, REMOVAL_COLOR } from './palette'
@@ -200,6 +200,7 @@ function Shapes({
     content: MapContent
     objects: readonly MapObject[]
 }) {
+    const zones = zoneDrawings(grid, content.zones, EXPORT_TILE_SIZE)
     return (
         <>
             <rect {...grid.pixelSize(EXPORT_TILE_SIZE)} fill={MAP_BACKGROUND} />
@@ -211,11 +212,8 @@ function Shapes({
                 strokeWidth={0.5}
                 vectorEffect="non-scaling-stroke"
             />
-            {zoneDrawings(grid, content.zones, EXPORT_TILE_SIZE).map(
-                (drawing) => (
-                    <Zone key={drawing.zone} drawing={drawing} />
-                ),
-            )}
+            <ZoneTints zones={zones} />
+            <ZoneLines zones={zones} />
         </>
     )
 }

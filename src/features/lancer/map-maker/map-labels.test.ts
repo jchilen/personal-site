@@ -384,3 +384,22 @@ describe('zone labels', () => {
         ).toEqual(byKey(before))
     })
 })
+
+test('a number stays readable under a solid zone, which only counts on its own tile', () => {
+    const smoke = customZoneKey({ name: 'Smoke', color: '#000000' })
+    const numberIn = (...zoneCells: CellId[]): string | undefined =>
+        mapLabels(
+            squares,
+            {
+                objects: [object(['1,1', '2,1'])],
+                areas: [area(smoke, ...zoneCells)],
+            },
+            100,
+            measure,
+            ONLY_LABELS,
+        ).find(({ kind }) => kind === 'number')?.color
+    const [first, second] = ['1,1', '2,1'] as const
+    const colors = [numberIn(first), numberIn(second)]
+    expect(colors.sort()).toEqual(['#000000', '#ffffff'])
+    expect(numberIn(first, second)).toBe('#ffffff')
+})

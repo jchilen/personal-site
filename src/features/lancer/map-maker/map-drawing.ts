@@ -9,14 +9,13 @@ import {
     ZONE_GLOW,
     ZONE_GLOW_OPACITY,
     ZONE_LINE,
-    ZONE_TINT_OPACITY,
 } from './layer-styles'
 import { mapLabels, type MapLabel, type MeasureLabel } from './map-labels'
 import { gridFor, type MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { ZONE_LETTER_SPACING } from './measure-label'
 import type { ExportLayers } from './page-settings'
-import { GRID_LINE_COLOR } from './palette'
+import { GRID_LINE_COLOR, opacityOf, solidColor } from './palette'
 import { zoneDrawings, type ZoneDrawing } from './zone-outlines'
 
 // An exported map as a list of shapes, bottom to top, for a canvas or an SVG file to draw. All sizes
@@ -67,15 +66,14 @@ function textShape(
     }
 }
 
-function zoneShapes({ color, outline, lines }: ZoneDrawing): PathShape[] {
+function fillShape(color: string): Pick<PathShape, 'fill' | 'opacity'> {
+    const opacity = opacityOf(color)
+    return { fill: solidColor(color), ...(opacity < 1 && { opacity }) }
+}
+
+function zoneLines({ color, outline, lines }: ZoneDrawing): PathShape[] {
     const inside = { type: 'path', clip: outline } as const
     return [
-        {
-            type: 'path',
-            path: outline,
-            fill: color,
-            opacity: ZONE_TINT_OPACITY,
-        },
         {
             ...inside,
             path: outline,
@@ -130,7 +128,7 @@ export function mapDrawing(
         ...objects.map(({ cells, color }): PathShape => ({
             type: 'path',
             path: outlinePath(grid, cells, EXPORT_TILE_SIZE),
-            fill: color,
+            ...fillShape(color),
         })),
         ...(layers.gridLines
             ? [
@@ -141,8 +139,15 @@ export function mapDrawing(
                   } as const,
               ]
             : []),
+        // Under every number and outline, since they can be solid
+        ...zones.map(({ outline, color, opacity }): PathShape => ({
+            type: 'path',
+            path: outline,
+            fill: color,
+            opacity,
+        })),
         ...labelsOf('number'),
-        ...zones.flatMap(zoneShapes),
+        ...zones.flatMap(zoneLines),
         ...zones.map(({ outline }): PathShape => ({
             type: 'path',
             path: outline,

@@ -51,17 +51,68 @@ export function addRecentColor(
     )
 }
 
-const HEX_COLOR = /^#[0-9a-f]{6}$/i
+// A saved color is lowercase text, like #137ece. One that isn't solid ends with its opacity, as in
+// #137ece80, always a whole percent. So one color is only ever written one way, and comparing the text
+// compares both
 
-/** True for a color written like #137ece */
+const HEX_COLOR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i
+
+/** True for a color written like #137ece or #137ece80 */
 export function isHexColor(value: unknown): value is string {
     return typeof value === 'string' && HEX_COLOR.test(value)
 }
 
+/** From 0 to 1, in whole percents */
+export function opacityOf(color: string): number {
+    if (color.length < 9) return 1
+    return Math.round((parseInt(color.slice(7), 16) / 255) * 100) / 100
+}
+
+/** The color without its opacity */
+export function solidColor(color: string): string {
+    return color.slice(0, 7)
+}
+
+export function withOpacity(color: string, opacity: number): string {
+    const solid = solidColor(color)
+    if (opacity >= 1) return solid
+    const alpha = Math.round(opacity * 255)
+    return solid + alpha.toString(16).padStart(2, '0')
+}
+
+/** The one way a color is saved */
+export function cleanColor(color: string): string {
+    return withOpacity(color.toLowerCase(), opacityOf(color))
+}
+
+/** What was picked: a solid color, an opacity from 0 to 1, or both. The rest stays as it was */
+export type ColorChange = { color?: string; opacity?: number }
+
+export function recolor(
+    before: string,
+    { color = before, opacity = opacityOf(before) }: ColorChange,
+): string {
+    return cleanColor(withOpacity(color, opacity))
+}
+
+type Rgb = readonly number[]
+
+function rgbOf(color: string): Rgb {
+    return [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16))
+}
+
+/** What a color looks like over another */
+function over(below: Rgb, color: string): Rgb {
+    const opacity = opacityOf(color)
+    return rgbOf(color).map(
+        (channel, i) => channel * opacity + below[i] * (1 - opacity),
+    )
+}
+
 // WCAG's relative luminance: 0 for black, 1 for white
-function luminance(color: string): number {
-    const [red, green, blue] = [1, 3, 5].map((start) => {
-        const channel = parseInt(color.slice(start, start + 2), 16) / 255
+function luminance(color: Rgb): number {
+    const [red, green, blue] = color.map((value) => {
+        const channel = value / 255
         return channel <= 0.04045
             ? channel / 12.92
             : ((channel + 0.055) / 1.055) ** 2.4
@@ -69,12 +120,29 @@ function luminance(color: string): number {
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 }
 
-/** Black or white, whichever has more contrast on this color */
-export function numberColor(fill: string): '#000000' | '#ffffff' {
-    const light = luminance(fill)
-    const contrastWithBlack = (light + 0.05) / 0.05
-    const contrastWithWhite = 1.05 / (light + 0.05)
-    return contrastWithBlack >= contrastWithWhite ? '#000000' : '#ffffff'
+function contrasts(color: Rgb): { black: number; white: number } {
+    const light = luminance(color)
+    return { black: (light + 0.05) / 0.05, white: 1.05 / (light + 0.05) }
+}
+
+// WCAG's least for large text
+const READABLE_CONTRAST = 3
+
+/**
+ * Black or white, whichever has more contrast on an object of this color. The zones over it, lowest
+ * first, only change that if the number would be hard to read, so a faint one never does
+ */
+export function numberColor(
+    fill: string,
+    zones: readonly string[] = [],
+): '#000000' | '#ffffff' {
+    const object = over(rgbOf(MAP_BACKGROUND), fill)
+    const shown = contrasts(zones.reduce(over, object))
+    const { black, white } = contrasts(object)
+    const best = black >= white ? 'black' : 'white'
+    const other = best === 'black' ? 'white' : 'black'
+    const pick = shown[best] >= READABLE_CONTRAST ? best : other
+    return pick === 'black' ? '#000000' : '#ffffff'
 }
 
 // The map's own colors, the same in light and dark mode
@@ -88,3 +156,6 @@ export const REMOVAL_COLOR = '#ff4d4d'
 
 export const MAP_BACKGROUND = '#000000'
 export const GRID_LINE_COLOR = '#5b5f66'
+
+/** The squares behind a color that isn't solid. Dark like the map, so a number on it stays readable */
+export const CHECKER_COLORS = ['#000000', '#383838'] as const

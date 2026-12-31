@@ -1,9 +1,9 @@
 import { cellId, readingOrder } from '@/lib/grid/cells'
-import type { Cell, Grid } from '@/lib/grid/types'
+import type { Cell, CellId, Grid } from '@/lib/grid/types'
 import { labelCells, type MapObject, type ZoneArea } from './derive'
 import { TEXT_OUTLINE } from './layer-styles'
 import { heightLabel } from './map-text'
-import { numberColor } from './palette'
+import { numberColor, solidColor } from './palette'
 import { PlacedText, type TextBox } from './placed-text'
 import { zoneDrawingOrder, zoneLook } from './zones'
 
@@ -74,6 +74,7 @@ type Line = Pick<MapLabel, 'kind' | 'text' | 'size' | 'color'> & {
 function objectLines(
     grid: Grid,
     { cells, height, color, name }: MapObject,
+    zoneColors: ReadonlyMap<CellId, readonly string[]>,
     { labels, objectNames }: ShownText,
 ): Line[] {
     const [cell] = labelCells(grid, cells)
@@ -83,7 +84,7 @@ function objectLines(
             kind: 'number',
             text: heightLabel(height),
             size: NUMBER_SIZE,
-            color: numberColor(color),
+            color: numberColor(color, zoneColors.get(cellId(cell))),
             cell,
             offset: 0,
         })
@@ -99,6 +100,22 @@ function objectLines(
         })
     }
     return lines
+}
+
+/** The zones over each of these tiles, lowest first. Areas come in drawing order */
+function zoneColorsAt(
+    areas: readonly ZoneArea[],
+    tiles: ReadonlySet<CellId>,
+): Map<CellId, string[]> {
+    const colors = new Map<CellId, string[]>()
+    for (const { zone, cells } of areas) {
+        const { color } = zoneLook(zone)
+        for (const id of cells) {
+            if (!tiles.has(id)) continue
+            colors.set(id, [...(colors.get(id) ?? []), color])
+        }
+    }
+    return colors
 }
 
 /**
@@ -182,10 +199,14 @@ export function mapLabels(
         return { label, box }
     }
 
+    const zoneColors = zoneColorsAt(
+        areas,
+        new Set(objects.map(({ cells }) => cellId(labelCells(grid, cells)[0]))),
+    )
     const objectText = new PlacedText(tileSize)
     const allText = new PlacedText(tileSize)
     const ofObjects = objects.flatMap((object) =>
-        objectLines(grid, object, shown).map((line) => {
+        objectLines(grid, object, zoneColors, shown).map((line) => {
             const { label, box } = place(
                 line,
                 `${cellId(line.cell)} ${line.kind}`,
@@ -203,6 +224,7 @@ export function mapLabels(
         offsets: readonly number[],
     ): Generator<Placed> {
         const { label, color } = zoneLook(zone)
+        const solid = solidColor(color)
         const tiles = labelCells(grid, cells)
         const text = label.toUpperCase()
         const size = ZONE_SIZE * scale
@@ -210,7 +232,7 @@ export function mapLabels(
         for (const cell of tiles) {
             for (const offset of offsets) {
                 const spot = place(
-                    { kind: 'zone', text, size, color, cell, offset },
+                    { kind: 'zone', text, size, color: solid, cell, offset },
                     key,
                 )
                 const { top, bottom } = spot.box

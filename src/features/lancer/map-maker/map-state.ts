@@ -33,6 +33,7 @@ export type GridSize = { kind: GridKind; cols: number; rows: number }
 
 /** What a painted tile holds. Neighbors with the same color and height are one object. */
 export type TileFill = {
+    /** With its opacity, if it isn't solid. So the same color at another opacity is another object */
     color: string
     height: Height
     /** The height, or for ∞ the number it goes back to */

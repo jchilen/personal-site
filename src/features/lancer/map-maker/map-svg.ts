@@ -39,7 +39,7 @@ function pathElement(
         'stroke-width': stroke?.width,
         'stroke-dasharray': dash && `${dash.on} ${dash.off}`,
         'stroke-dashoffset': dash?.offset,
-        opacity,
+        [fill ? 'fill-opacity' : 'opacity']: opacity,
         'clip-path': clipId && `url(#${clipId})`,
     })
 }

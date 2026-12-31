@@ -765,7 +765,13 @@ test.describe('in the desktop layout', () => {
                     ['4,1', '#bbea7a'],
                     ['8,6', HAB.color],
                 ])
-            expect((await savedMap(page)).zones).toEqual(zones)
+            // An older map's zones are saved with how faint they are
+            expect((await savedMap(page)).zones).toEqual(
+                zones.map(([key, cells]) => [
+                    key === FIRE ? 'custom:#ff88001a:Fire' : key,
+                    cells,
+                ]),
+            )
             // Everything is still selected
             await expect(
                 heading(page, '2 objects and 2 zones selected'),

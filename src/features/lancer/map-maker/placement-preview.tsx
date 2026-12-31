@@ -8,7 +8,7 @@ import type {
     LatticePoint,
 } from '@/lib/grid/types'
 import { mapLabels } from './map-labels'
-import { Labels, ObjectFills, Zone } from './map-layers'
+import { Labels, ObjectFills, ZoneLines, ZoneTints } from './map-layers'
 import type { MapPointer } from './map-pointer'
 import type { MapDoc } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
@@ -162,7 +162,11 @@ function BrushGhost({
         [brush, cells],
     )
     const areas = brush.layer === 'zone' ? [{ zone: brush.zone, cells }] : []
-    const zones = new Map(areas.map(({ zone }) => [zone, cells]))
+    const drawings = zoneDrawings(
+        grid,
+        new Map(areas.map(({ zone }) => [zone, cells])),
+        EXPORT_TILE_SIZE,
+    )
     const labels = mapLabels(
         grid,
         { objects, areas },
@@ -173,9 +177,8 @@ function BrushGhost({
     return (
         <>
             <ObjectFills grid={grid} objects={objects} />
-            {zoneDrawings(grid, zones, EXPORT_TILE_SIZE).map((drawing) => (
-                <Zone key={drawing.zone} drawing={drawing} />
-            ))}
+            <ZoneTints zones={drawings} />
+            <ZoneLines zones={drawings} />
             <Labels labels={labels} viewport={viewport} />
         </>
     )
