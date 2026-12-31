@@ -209,7 +209,10 @@ export function BrushPicker({
                                             'flex h-auto w-full items-center gap-3 border-transparent py-2 pr-10 pl-3 text-left',
                                         )}
                                     >
-                                        <ObjectSwatch {...type} />
+                                        <ObjectSwatch
+                                            kind={grid.kind}
+                                            {...type}
+                                        />
                                         <span className="flex min-w-0 flex-col">
                                             <span className="text-sm font-semibold wrap-break-word text-foreground">
                                                 {title}

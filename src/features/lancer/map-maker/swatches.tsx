@@ -8,17 +8,22 @@ import type { Thing } from './selection'
 import { footprintShape } from './tools'
 import { zoneLook, type ZoneKey } from './zones'
 
-const HEX = '13,0 26,7.5 26,22.5 13,30 0,22.5 0,7.5'
+// The shape of the map's tiles. Both are as wide, so a number has the same room
+const TILE_POINTS: Record<GridKind, string> = {
+    hex: '13,0 26,7.5 26,22.5 13,30 0,22.5 0,7.5',
+    square: '0,2 26,2 26,28 0,28',
+}
 const swatchClass = 'h-8 w-7 shrink-0'
 
 /** An object's color and height */
 export function ObjectSwatch({
+    kind,
     color,
     height,
-}: Pick<TileFill, 'color' | 'height'>) {
+}: Pick<TileFill, 'color' | 'height'> & { kind: GridKind }) {
     return (
         <svg viewBox="0 0 26 30" aria-hidden="true" className={swatchClass}>
-            <polygon points={HEX} fill={color} />
+            <polygon points={TILE_POINTS[kind]} fill={color} />
             <text
                 x={13}
                 y={15.5}
@@ -35,7 +40,7 @@ export function ObjectSwatch({
 }
 
 /** A zone's color, outlined and tinted over black like it is on the map */
-export function ZoneSwatch({ zone }: { zone: ZoneKey }) {
+export function ZoneSwatch({ kind, zone }: { kind: GridKind; zone: ZoneKey }) {
     const { color } = zoneLook(zone)
     return (
         <svg
@@ -43,9 +48,9 @@ export function ZoneSwatch({ zone }: { zone: ZoneKey }) {
             aria-hidden="true"
             className={cn(swatchClass, 'overflow-visible')}
         >
-            <polygon points={HEX} fill="#000000" />
+            <polygon points={TILE_POINTS[kind]} fill="#000000" />
             <polygon
-                points={HEX}
+                points={TILE_POINTS[kind]}
                 fill={color}
                 fillOpacity={0.2}
                 stroke={color}
@@ -56,11 +61,11 @@ export function ZoneSwatch({ zone }: { zone: ZoneKey }) {
 }
 
 /** For something on the map */
-export function ThingSwatch({ thing }: { thing: Thing }) {
+export function ThingSwatch({ kind, thing }: { kind: GridKind; thing: Thing }) {
     return thing.layer === 'object' ? (
-        <ObjectSwatch {...thing.object} />
+        <ObjectSwatch kind={kind} {...thing.object} />
     ) : (
-        <ZoneSwatch zone={thing.zone} />
+        <ZoneSwatch kind={kind} zone={thing.zone} />
     )
 }
 

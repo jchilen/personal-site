@@ -4,6 +4,7 @@ import { useDrag } from '@use-gesture/react'
 import { cn } from 'cn'
 import { eyebrowClass } from '@/components/text-styles'
 import { DRAWER_TABS, type DrawerTab } from './drawer'
+import type { GridKind } from './map-state'
 import { selectionTitle, titleOf } from './map-text'
 import { ObjectSwatch, ThingSwatch, ZoneSwatch } from './swatches'
 import type { Brush } from './tools'
@@ -13,6 +14,7 @@ import { zoneLook } from './zones'
 const DRAG_DISTANCE = 12
 
 type BrushBarProps = {
+    kind: GridKind
     brush: Brush
     editor: MapEditor
     isOpen: boolean
@@ -22,6 +24,7 @@ type BrushBarProps = {
 
 /** What's selected, or else what you're painting with. Tapping it or dragging it up opens the drawer */
 export function BrushBar({
+    kind,
     brush,
     editor: { selected, isAdding, pasting },
     isOpen,
@@ -37,11 +40,11 @@ export function BrushBar({
 
     function swatch() {
         if (selected.length > 1 || pasting) return null
-        if (first) return <ThingSwatch thing={first.thing} />
+        if (first) return <ThingSwatch kind={kind} thing={first.thing} />
         return brush.layer === 'object' ? (
-            <ObjectSwatch {...brush.type} />
+            <ObjectSwatch kind={kind} {...brush.type} />
         ) : (
-            <ZoneSwatch zone={brush.zone} />
+            <ZoneSwatch kind={kind} zone={brush.zone} />
         )
     }
 

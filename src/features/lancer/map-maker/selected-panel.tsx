@@ -258,7 +258,7 @@ function LegendTypeDetails({
     return (
         <Details>
             <Heading
-                swatch={<ObjectSwatch {...type} />}
+                swatch={<ObjectSwatch kind={kind} {...type} />}
                 title={
                     <TitleField
                         inputRef={nameRef}
@@ -312,7 +312,7 @@ function ZoneTypeDetails({
     return (
         <Details>
             <Heading
-                swatch={<ZoneSwatch zone={zone} />}
+                swatch={<ZoneSwatch kind={doc.grid.kind} zone={zone} />}
                 title={
                     custom ? (
                         <TitleField
@@ -428,12 +428,12 @@ function SeveralDetails(props: SelectionDetailsProps) {
 }
 
 function TilesDetails(props: SelectionDetailsProps) {
-    const { selected, onDeleteSelected } = props
+    const { doc, selected, onDeleteSelected } = props
     const [{ thing, cells }] = selected
     return (
         <Details>
             <Heading
-                swatch={<ThingSwatch thing={thing} />}
+                swatch={<ThingSwatch kind={doc.grid.kind} thing={thing} />}
                 title={`${tileCount(cells.size)} selected`}
                 note={
                     thing.layer === 'object'
@@ -454,7 +454,7 @@ function TilesDetails(props: SelectionDetailsProps) {
 function WholeDetails(props: SelectionDetailsProps) {
     const { doc, editor, selected, onDeleteSelected } = props
     const [{ thing }] = selected
-    const swatch = <ThingSwatch thing={thing} />
+    const swatch = <ThingSwatch kind={doc.grid.kind} thing={thing} />
 
     if (thing.layer === 'object') {
         const { object } = thing

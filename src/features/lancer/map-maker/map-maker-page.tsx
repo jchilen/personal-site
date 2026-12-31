@@ -395,8 +395,9 @@ export function MapMakerPage() {
                             {phoneTools}
                         </div>
                     )}
-                    {brush && (
+                    {doc && brush && (
                         <BrushBar
+                            kind={doc.grid.kind}
                             brush={brush}
                             editor={editor}
                             isOpen={drawerIsOpen}
