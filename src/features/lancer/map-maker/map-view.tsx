@@ -17,6 +17,7 @@ import type {
     Size,
 } from '@/lib/grid/types'
 import { cn } from 'cn'
+import { colorAt } from './eyedropper'
 import { guideLabel } from './guide'
 import {
     CenterMarker,
@@ -34,6 +35,7 @@ import { Ruler, RulerLines } from './ruler'
 import type { Thing } from './selection'
 import { SelectionBox, SelectionOutline } from './selection-outline'
 import { SpotMenu } from './spot-menu'
+import { useEyedropper } from './use-eyedropper'
 import { useMapCursor } from './use-map-cursor'
 import type { MapEditor } from './use-map-editor'
 import { useMapGestures } from './use-map-gestures'
@@ -81,6 +83,12 @@ export function MapView({
         [size, tiles, zones],
     )
     const { objects, areas, tool, brush, placing, selected, moving } = editor
+    const { eyedropper } = editor
+    const isPickingColor = useEyedropper(eyedropper)
+    // The keyboard can pick from the map too, and has nowhere else to go on phones
+    useEffect(() => {
+        if (isPickingColor) mapRef.current?.focus({ preventScroll: true })
+    }, [isPickingColor, mapRef])
 
     const [columns, setColumns] = useState<number[]>([])
     const [rows, setRows] = useState<number[]>([])
@@ -123,13 +131,18 @@ export function MapView({
     }
 
     function openMenu(at: PixelPoint, cell: Cell | null): void {
-        if (!cell) return
+        if (!cell || isPickingColor) return
         const id = cellId(cell)
         const things = editor.thingsAt(id)
         if (things.length === 0) return
         setMenuSpot({ at, id, things })
         setDeleting(null)
         setMenuIsOpen(true)
+    }
+
+    function pickColor(point: LatticePoint): void {
+        const cell = grid.cellAt(point)
+        if (cell) eyedropper.pick(colorAt(content, cellId(cell)))
     }
 
     const cursor = useMapCursor({
@@ -143,10 +156,13 @@ export function MapView({
                     : describeTile(cell, objects, areas),
             ),
         onAct: (point, options) => {
+            if (isPickingColor) return pickColor(point)
             editor.press(point, options)
             editor.release()
         },
-        onDelete: editor.deleteSelected,
+        onDelete: () => {
+            if (!isPickingColor) editor.deleteSelected()
+        },
         onMenu: (cell) => {
             const { view } = viewport.getState()
             const middle = grid.toPixels(grid.center(cell), EXPORT_TILE_SIZE)
@@ -164,6 +180,7 @@ export function MapView({
         pointer,
         editor,
         spaceHeld,
+        isPickingColor,
         toLattice,
         onPress: (point, options) => {
             cursor.startFrom(grid.cellAt(point))
@@ -182,6 +199,9 @@ export function MapView({
                 : null,
         [cursor.isInUse, cursor.cell, placing, grid],
     )
+
+    // Of what a click would do
+    const showsPreview = !placing && !spaceHeld && !isPickingColor
 
     return (
         <div
@@ -221,6 +241,7 @@ export function MapView({
                     onBlur={cursor.mapProps.onBlur}
                     {...toolPointer}
                     onPointerDown={(event) => {
+                        eyedropper.startPress()
                         cursor.mapProps.onPointerDown()
                         toolPointer.onPointerDown(event)
                     }}
@@ -228,9 +249,20 @@ export function MapView({
                         cursor.mapProps.onPointerMove()
                         toolPointer.onPointerMove(event)
                     }}
+                    // Only once the click is over. Any sooner, and what a finger lifts from could be the
+                    // drawer that has just come back
+                    onClick={({ clientX, clientY, currentTarget }) => {
+                        if (!isPickingColor || spaceHeld) return
+                        const { left, top } =
+                            currentTarget.getBoundingClientRect()
+                        pickColor(
+                            toLattice({ x: clientX - left, y: clientY - top }),
+                        )
+                    }}
                     className={cn(
                         // Instead of an outline, the cursor tile shows that the map has focus
                         'relative size-full touch-none overflow-clip outline-none select-none',
+                        isPickingColor && 'cursor-crosshair',
                         spaceHeld && 'cursor-grab active:cursor-grabbing',
                     )}
                 >
@@ -290,7 +322,7 @@ export function MapView({
                                     keyboardSpot={keyboardSpot}
                                 />
                             )}
-                            {editor.pasting && !placing && !spaceHeld && (
+                            {editor.pasting && showsPreview && (
                                 <PastePreview
                                     map={doc}
                                     grid={grid}
@@ -303,9 +335,8 @@ export function MapView({
                             )}
                             {brush &&
                                 !editor.pasting &&
-                                !placing &&
-                                tool !== 'select' &&
-                                !spaceHeld && (
+                                showsPreview &&
+                                tool !== 'select' && (
                                     <PlacementPreview
                                         doc={doc}
                                         grid={grid}

@@ -51,6 +51,7 @@ import { DESKTOP_QUERY, SIDEWAYS_QUERY } from './screen-sizes'
 import { PhoneDrawer } from './phone-drawer'
 import { SelectedDetails, SelectedPanel } from './selected-panel'
 import { EraserSizes, ToolButtons } from './toolbar-parts'
+import { useEyedropper } from './use-eyedropper'
 import { useMapEditor } from './use-map-editor'
 import { useMapState } from './use-map-state'
 import { usePageKeys } from './use-page-keys'
@@ -84,6 +85,7 @@ export function MapMakerPage() {
     const editor = useMapEditor(state, dispatch, {
         hasAddToggle: !isDesktop,
     })
+    const isPickingColor = useEyedropper(editor.eyedropper)
     const [settings, setSettings] = useState(loadMapSettings)
     const showRulers = settings.rulers ?? isDesktop
     const [viewport] = useState(() => new Viewport())
@@ -234,8 +236,10 @@ export function MapMakerPage() {
     const pickFile = (): void => filePickerRef.current?.click()
     const { brush } = editor
     const drawerIsOpen = !isDesktop && drawer.isOpen && doc !== null
+    // While a color is picked from the map, the drawer is out of the way
+    const drawerIsShown = drawerIsOpen && !isPickingColor
     // It covers whatever is behind it, so nothing there should take focus
-    const drawerIsTall = drawerIsOpen && drawer.height === TALL
+    const drawerIsTall = drawerIsShown && drawer.height === TALL
     const eraserStrip =
         !isDesktop &&
         doc &&
@@ -370,7 +374,7 @@ export function MapMakerPage() {
                                 eraserStrip ? ERASER_STRIP_HEIGHT : 0
                             }
                             // Taller, it covers the whole map, so there's nothing to make room for
-                            drawerShare={drawerIsOpen ? PEEK : 0}
+                            drawerShare={drawerIsShown ? PEEK : 0}
                         />
                     ) : (
                         <EmptyMap
@@ -394,7 +398,7 @@ export function MapMakerPage() {
             </div>
 
             {!isDesktop && (
-                <div inert={drawerIsOpen}>
+                <div inert={drawerIsShown}>
                     {!isSideways && (
                         <div className="flex justify-between px-3 py-2">
                             {phoneTools}
@@ -421,6 +425,7 @@ export function MapMakerPage() {
             {!isDesktop && doc && brush && (
                 <PhoneDrawer
                     open={drawerIsOpen}
+                    isAway={isPickingColor}
                     onClose={() => changeDrawer({ isOpen: false })}
                     tab={drawer.tab}
                     onChangeTab={(tab) => changeDrawer({ tab })}

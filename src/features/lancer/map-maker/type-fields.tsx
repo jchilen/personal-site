@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/popover'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { FOOTPRINT_SIZES, type FootprintSize } from '@/lib/grid/types'
+import type { Eyedropper } from './eyedropper'
 import { sharedValue } from './legend'
 import { LOCK_REASONS } from './lock-reasons'
 import type { GridKind } from './map-state'
@@ -24,6 +25,7 @@ import { loadRecentColors, storeRecentColor } from './page-settings-storage'
 import { pictureClass } from './panel-styles'
 import { DESKTOP_QUERY } from './screen-sizes'
 import { FootprintIcon } from './swatches'
+import { useEyedropper } from './use-eyedropper'
 
 // Most of the page's code, so it's downloaded only once a color button is about to be used
 const loadColorPicker = () => import('./color-picker')
@@ -117,14 +119,16 @@ export function FootprintField({
 type ColorFieldProps = {
     /** One for each thing that's selected */
     colors: readonly string[]
+    eyedropper: Eyedropper
     /** `run` goes up each time the picker opens, so everything tried in it is one undo step */
     onChange: (color: string, run: number) => void
 }
 
-export function ColorField({ colors, onChange }: ColorFieldProps) {
+export function ColorField({ colors, eyedropper, onChange }: ColorFieldProps) {
     const color = sharedValue(colors)
     // The phone layout has no room beside the button
     const isDesktop = useMediaQuery(DESKTOP_QUERY)
+    const isPickingColor = useEyedropper(eyedropper)
     const [run, setRun] = useState(0)
     const [colorAtOpen, setColorAtOpen] = useState<string | null>(null)
     const [recent, setRecent] = useState<readonly string[]>([])
@@ -171,7 +175,27 @@ export function ColorField({ colors, onChange }: ColorFieldProps) {
                     align="start"
                     aria-label="Color"
                     collisionPadding={8}
-                    className={cn('w-60', reducedMotionClass)}
+                    onInteractOutside={(event) => {
+                        if (
+                            eyedropper.ownsPress() &&
+                            event.target instanceof Element &&
+                            event.target.closest('[role="application"]')
+                        ) {
+                            event.preventDefault()
+                        }
+                    }}
+                    onEscapeKeyDown={(event) => {
+                        if (!isPickingColor) return
+                        event.preventDefault()
+                        eyedropper.stop()
+                    }}
+                    className={cn(
+                        // Sideways phones aren't as tall as the picker
+                        'max-h-(--radix-popover-content-available-height) w-60 overflow-y-auto *:shrink-0',
+                        reducedMotionClass,
+                        // Away with the drawer. Only invisible, it would still block taps on the map
+                        isPickingColor && !isDesktop && 'hidden',
+                    )}
                 >
                     <ErrorBoundary fallback={<PickerError />}>
                         {/* As tall as the picker without recent colors, so it opens in the right place */}
@@ -179,6 +203,7 @@ export function ColorField({ colors, onChange }: ColorFieldProps) {
                             <ColorPicker
                                 color={color ?? colors[0]}
                                 recent={recent}
+                                eyedropper={eyedropper}
                                 onChange={(next) => onChange(next, run)}
                             />
                         </Suspense>

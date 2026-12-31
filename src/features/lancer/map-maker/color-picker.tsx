@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { IconColorPicker } from '@tabler/icons-react'
 import {
     ColorArea,
     ColorField as HexField,
@@ -15,9 +16,14 @@ import {
     SliderTrack,
 } from 'react-aria-components'
 import { cn } from 'cn'
+import { turnsOffClass } from '@/components/field-styles'
+import { Hint } from '@/components/hint'
 import { eyebrowClass } from '@/components/text-styles'
+import type { Eyedropper } from './eyedropper'
 import { notALogin } from './not-a-login'
 import { OBJECT_PALETTE } from './palette'
+import { pictureClass } from './panel-styles'
+import { useEyedropper } from './use-eyedropper'
 
 const thumbClass =
     'size-4 rounded-full border-2 border-white shadow-[0_0_0_1px_black] data-focus-visible:size-5 data-focus-visible:ring-2 data-focus-visible:ring-ring'
@@ -25,6 +31,7 @@ const thumbClass =
 type ColorPickerProps = {
     color: string
     recent: readonly string[]
+    eyedropper: Eyedropper
     /** Also sent when the color it already shows is picked, since not every selected object may have it */
     onChange: (color: string) => void
 }
@@ -35,7 +42,12 @@ function toHex(color: Color): string {
 }
 
 /** Any color: a square for its strength and a strip for its hue, a hex code, or a ready-made one */
-export function ColorPicker({ color, recent, onChange }: ColorPickerProps) {
+export function ColorPicker({
+    color,
+    recent,
+    eyedropper,
+    onChange,
+}: ColorPickerProps) {
     // Kept as hue, saturation and brightness. A hex code can't hold the hue of black or a gray, so
     // reading it back from there would lose the hue partway through a drag
     const [value, setValue] = useState(() => parseColor(color).toFormat('hsb'))
@@ -57,6 +69,16 @@ export function ColorPicker({ color, recent, onChange }: ColorPickerProps) {
         if (`#${typed.replace('#', '').toLowerCase()}` === shown.current)
             pickShown()
     }
+
+    const takeColor = useEffectEvent((taken: string): void => {
+        setValue(parseColor(taken).toFormat('hsb'))
+        shown.current = taken
+        onChange(taken)
+    })
+    useEffect(
+        () => eyedropper.connect((taken) => takeColor(taken)),
+        [eyedropper],
+    )
 
     return (
         <ColorPickerState
@@ -81,25 +103,29 @@ export function ColorPicker({ color, recent, onChange }: ColorPickerProps) {
                     <ColorThumb className={cn(thumbClass, 'top-1/2')} />
                 </SliderTrack>
             </ColorSlider>
-            <HexField className="flex items-center gap-3">
-                <Label className={eyebrowClass}>Hex</Label>
-                <Input
-                    {...notALogin}
-                    onInput={() => {
-                        isHexTyped.current = true
-                    }}
-                    onKeyDown={({ key, currentTarget }) => {
-                        if (key === 'Enter') pickShownHex(currentTarget.value)
-                    }}
-                    // Only passing through the field picks nothing
-                    onBlur={({ currentTarget }) => {
-                        if (isHexTyped.current)
-                            pickShownHex(currentTarget.value)
-                        isHexTyped.current = false
-                    }}
-                    className="h-8 w-full min-w-0 border-b border-input bg-transparent font-mono text-sm outline-none data-focused:border-ring"
-                />
-            </HexField>
+            <div className="flex items-end gap-2">
+                <HexField className="flex min-w-0 flex-1 items-center gap-3">
+                    <Label className={eyebrowClass}>Hex</Label>
+                    <Input
+                        {...notALogin}
+                        onInput={() => {
+                            isHexTyped.current = true
+                        }}
+                        onKeyDown={({ key, currentTarget }) => {
+                            if (key === 'Enter')
+                                pickShownHex(currentTarget.value)
+                        }}
+                        // Only passing through the field picks nothing
+                        onBlur={({ currentTarget }) => {
+                            if (isHexTyped.current)
+                                pickShownHex(currentTarget.value)
+                            isHexTyped.current = false
+                        }}
+                        className="h-8 w-full min-w-0 border-b border-input bg-transparent font-mono text-sm outline-none data-focused:border-ring"
+                    />
+                </HexField>
+                <EyedropperButton eyedropper={eyedropper} />
+            </div>
             <Swatches
                 label="Palette"
                 colors={OBJECT_PALETTE}
@@ -116,6 +142,39 @@ export function ColorPicker({ color, recent, onChange }: ColorPickerProps) {
                 </div>
             )}
         </ColorPickerState>
+    )
+}
+
+function EyedropperButton({ eyedropper }: { eyedropper: Eyedropper }) {
+    const isOn = useEyedropper(eyedropper)
+    const buttonRef = useRef<HTMLButtonElement>(null)
+    const wasOn = useRef(false)
+
+    // The map had the focus meanwhile
+    useEffect(() => {
+        if (wasOn.current && !isOn) {
+            buttonRef.current?.focus({ preventScroll: true })
+        }
+        wasOn.current = isOn
+    }, [isOn])
+
+    return (
+        <Hint label="Pick a color from the map">
+            <button
+                ref={buttonRef}
+                type="button"
+                aria-label="Pick a color from the map"
+                aria-pressed={isOn}
+                data-state={isOn ? 'on' : 'off'}
+                onClick={() => {
+                    if (isOn) eyedropper.stop()
+                    else eyedropper.start()
+                }}
+                className={cn(pictureClass, turnsOffClass)}
+            >
+                <IconColorPicker className="size-4" />
+            </button>
+        </Hint>
     )
 }
 

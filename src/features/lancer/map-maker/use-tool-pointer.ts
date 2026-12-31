@@ -51,6 +51,8 @@ type ToolPointerOptions = {
     editor: MapEditor
     /** Space is down, so the left button pans */
     spaceHeld: boolean
+    /** The eyedropper is on, so clicks are its own */
+    isPickingColor: boolean
     toLattice: (point: PixelPoint) => LatticePoint
     onPress: MapEditor['press']
     onOpenMenu: (at: PixelPoint) => void
@@ -75,6 +77,7 @@ export function useToolPointer({
     pointer,
     editor,
     spaceHeld,
+    isPickingColor,
     toLattice,
     onPress,
     onOpenMenu,
@@ -196,6 +199,7 @@ export function useToolPointer({
             if (event.pointerType === 'touch') {
                 const isFirst = fingers.current.size === 0
                 fingers.current.add(event.pointerId)
+                if (isPickingColor) return
                 if (isFirst) {
                     pointer.set({ screen: at, isTouch: true })
                     startTouch(event.pointerId, at)
@@ -214,7 +218,7 @@ export function useToolPointer({
                 }
                 return
             }
-            if (event.button !== 0 || spaceHeld) return
+            if (event.button !== 0 || spaceHeld || isPickingColor) return
             mouseIsDown.current = true
             if (!selects) return onPress(toLattice(at))
             selectPress.current = {

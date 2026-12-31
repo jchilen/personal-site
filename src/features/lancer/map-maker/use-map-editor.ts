@@ -15,6 +15,7 @@ import {
     type MapObject,
     type ZoneArea,
 } from './derive'
+import { Eyedropper } from './eyedropper'
 import { guideLabel } from './guide'
 import { editHeight, type HeightEdit } from './legend'
 import { resizeContent, type MapAction, type MapState } from './map-reducer'
@@ -105,6 +106,8 @@ type PressOptions = {
 export type SelectedChanges = Partial<Pick<TileFill, 'color' | 'name'>>
 
 export type MapEditor = BrushControls & {
+    /** Takes colors from the map for the color picker */
+    eyedropper: Eyedropper
     tool: Tool
     pickTool: (tool: Tool) => void
     /** Null while there's no map */
@@ -228,6 +231,7 @@ export function useMapEditor(
     /** Desktop has Ctrl and Shift instead */
     { hasAddToggle }: { hasAddToggle: boolean },
 ): MapEditor {
+    const [eyedropper] = useState(() => new Eyedropper())
     const [tool, setTool] = useState<Tool>('stamp')
     const [eraserSize, setEraserSize] = useState<EraserSize>(1)
     const [guide, setGuide] = useState<LatticePoint | null>(null)
@@ -638,6 +642,7 @@ export function useMapEditor(
         tool !== 'select' || brushWasPicked ? 'brush' : 'nothing'
 
     return {
+        eyedropper,
         tool,
         pickTool: (next) => {
             setPlacing(null)

@@ -1035,7 +1035,7 @@ test.describe('in the desktop layout', () => {
                 'typing it and leaving the field',
                 async (picker) => {
                     await hexField(picker).fill('137ece')
-                    await hexField(picker).press('Tab')
+                    await hexField(picker).press('Shift+Tab')
                 },
             ],
             [
@@ -1076,6 +1076,8 @@ test.describe('in the desktop layout', () => {
             for (let i = 0; i < 6; i++) await page.keyboard.press('Tab')
             await hexField(picker).focus()
             await hexField(picker).blur()
+            // The eyedropper's, from when Tab went past it. It would take the Escape
+            await expect(page.getByRole('tooltip')).toHaveCount(0)
             await page.keyboard.press('Escape')
             await expect(picker).toHaveCount(0)
             await expect(colorButton(page)).toHaveText('Mixed')

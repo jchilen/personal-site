@@ -9,6 +9,8 @@ import { IconButton } from './toolbar-parts'
 
 type PhoneDrawerProps = {
     open: boolean
+    /** Slid out of view for now, with everything in it kept as it is */
+    isAway: boolean
     onClose: () => void
     tab: DrawerTab
     onChangeTab: (tab: DrawerTab) => void
@@ -25,6 +27,7 @@ type PhoneDrawerProps = {
 /** The desktop side panels, in a drawer over the bottom of the map. The map above it still works */
 export function PhoneDrawer({
     open,
+    isAway,
     onClose,
     tab,
     onChangeTab,
@@ -59,6 +62,7 @@ export function PhoneDrawer({
             >
                 <DrawerContent
                     ref={contentRef}
+                    inert={isAway}
                     aria-describedby={undefined}
                     onOpenAutoFocus={() => tabRef.current?.focus()}
                     onCloseAutoFocus={(event) => {
@@ -75,7 +79,11 @@ export function PhoneDrawer({
                         if (!isInside && onMapEscape()) event.preventDefault()
                     }}
                     // As tall as the window, since it slides down until only its height shows
-                    className="bg-card data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-dvh data-[vaul-drawer-direction=bottom]:max-h-none motion-reduce:animate-none! motion-reduce:transition-none!"
+                    className={cn(
+                        'bg-card data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-dvh data-[vaul-drawer-direction=bottom]:max-h-none motion-reduce:animate-none! motion-reduce:transition-none!',
+                        // Its transform is the library's, for dragging
+                        isAway && 'translate-y-full',
+                    )}
                 >
                     <DrawerTitle className="sr-only">
                         Brush and selection

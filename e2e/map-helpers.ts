@@ -87,6 +87,8 @@ export async function expectSays(
 type Saved = {
     tiles: [string, { name?: string; color: string; height: number | string }][]
     zones: [string, string[]][]
+    legend: { color: string }[]
+    customZoneTypes: { color: string }[]
 }
 
 export async function savedMap(page: Page): Promise<Saved> {

@@ -1,0 +1,75 @@
+import type { CellId } from '@/lib/grid/types'
+import type { MapContent } from './map-state'
+import { zoneDrawingOrder, zoneLook } from './zones'
+
+/** The color to take from a tile: its object's, or its top zone's. Null if it's empty */
+export function colorAt(
+    { tiles, zones }: Pick<MapContent, 'tiles' | 'zones'>,
+    id: CellId,
+): string | null {
+    const fill = tiles.get(id)
+    if (fill) return fill.color
+    const top = [...zones]
+        .filter(([, cells]) => cells.has(id))
+        .map(([zone]) => zone)
+        .sort(zoneDrawingOrder)
+        .at(-1)
+    return top === undefined ? null : zoneLook(top).color
+}
+
+/**
+ * Takes a color from the map for the color picker, one at a time. It's kept outside React, since the
+ * picker and the map are far apart, and a press on the map has to know about it before anything renders
+ */
+export class Eyedropper {
+    #isOn = false
+    #ownsPress = false
+    #onPick: ((color: string) => void) | null = null
+    #listeners = new Set<() => void>()
+
+    isOn = (): boolean => this.#isOn
+
+    subscribe = (listener: () => void): (() => void) => {
+        this.#listeners.add(listener)
+        return () => this.#listeners.delete(listener)
+    }
+
+    #set(isOn: boolean): void {
+        if (this.#isOn === isOn) return
+        this.#isOn = isOn
+        for (const listener of this.#listeners) listener()
+    }
+
+    /** The open picker's. It's turned off along with the picker */
+    connect(onPick: (color: string) => void): () => void {
+        this.#onPick = onPick
+        return () => {
+            this.#onPick = null
+            this.stop()
+        }
+    }
+
+    start(): void {
+        this.#ownsPress = true
+        this.#set(true)
+    }
+
+    stop(): void {
+        this.#set(false)
+    }
+
+    /** Takes a color and turns off. With none there, it stays on */
+    pick(color: string | null): void {
+        if (color === null) return
+        this.#onPick?.(color)
+        this.stop()
+    }
+
+    /** Called as each press on the map begins */
+    startPress(): void {
+        this.#ownsPress = this.#isOn
+    }
+
+    /** True until the next press on the map, even once this one has picked a color. It must not close the picker */
+    ownsPress = (): boolean => this.#ownsPress
+}
