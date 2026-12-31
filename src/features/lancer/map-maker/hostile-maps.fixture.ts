@@ -7,7 +7,7 @@ const ZONE_TYPE = { id: 'z', name: 'Fire', color: '#ff8800', stampSize: 3 }
 
 /** A save with some of everything, which loads */
 export const VALID_SAVE = {
-    version: 3,
+    version: 4,
     name: 'Frontiers',
     grid: { kind: 'hex', cols: 6, rows: 5 },
     tiles: [
@@ -164,7 +164,22 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
     ],
 
     // What tiles hold
-    ...[0, 100, -1, 2.5, 1e308, '2', 'NaN', 'Infinity', null, true, [2]].map(
+    ...[
+        0,
+        100,
+        -100,
+        2.5,
+        -2.5,
+        -0.5,
+        1e308,
+        '2',
+        '−2',
+        'NaN',
+        'Infinity',
+        null,
+        true,
+        [2],
+    ].map(
         (height) =>
             [
                 `height ${JSON.stringify(height)}`,
@@ -172,7 +187,7 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
             ] as const,
     ),
     ['no height', withTile({ height: undefined })],
-    ...[0, 100, 'infinite', '7', null, undefined].map(
+    ...[0, 100, -100, 'infinite', '7', null, undefined].map(
         (lastNumber) =>
             [
                 `going back from ∞ to ${JSON.stringify(lastNumber)}`,

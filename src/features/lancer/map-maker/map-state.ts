@@ -14,17 +14,18 @@ export const MAX_MAP_SIZE = 50
 /** The highest height that's still a number */
 export const MAX_HEIGHT = 99
 
-/** A whole number is from 1 to MAX_HEIGHT */
-export type NumberedHeight = 'half' | number
+/** A whole number is from 1 to MAX_HEIGHT, or below zero from -1 to -MAX_HEIGHT */
+export type NumberedHeight = 'half' | 'negativeHalf' | number
 export type Height = NumberedHeight | 'infinite'
 
 export function isHeight(value: unknown): value is Height {
-    if (value === 'half' || value === 'infinite') return true
+    if (value === 'half' || value === 'negativeHalf' || value === 'infinite')
+        return true
     return (
         typeof value === 'number' &&
         Number.isInteger(value) &&
-        value >= 1 &&
-        value <= MAX_HEIGHT
+        value !== 0 &&
+        Math.abs(value) <= MAX_HEIGHT
     )
 }
 

@@ -44,7 +44,9 @@ describe('map text', () => {
             heightLabel('half'),
             heightLabel(10),
             heightLabel('infinite'),
-        ]).toEqual(['½', '10', '∞'])
+            heightLabel('negativeHalf'),
+            heightLabel(-99),
+        ]).toEqual(['½', '10', '∞', '−½', '−99'])
     })
 })
 
@@ -99,6 +101,11 @@ describe('names for what’s on the map', () => {
             'Height 6',
         ])
         expect(name('infinite', 1)).toBe('Height ∞')
+        expect([name('negativeHalf', 1), name(-1, 1), name(-2, 2)]).toEqual([
+            'Height −½',
+            'Height −1',
+            'Height −2',
+        ])
     })
 
     test('different heights read as a range, lowest first', () => {
@@ -107,6 +114,10 @@ describe('names for what’s on the map', () => {
         expect(heightRangeLabel([10, 2, 3])).toBe('2–10')
         expect(heightRangeLabel(['infinite', 2])).toBe('2–∞')
         expect(heightRangeLabel([1, 'half'])).toBe('½–1')
+        expect(heightRangeLabel([3, 'negativeHalf', -2])).toBe('−2 to 3')
+        expect(heightRangeLabel([-1, 'negativeHalf', -2])).toBe('−2 to −½')
+        expect(heightRangeLabel(['infinite', -2])).toBe('−2 to ∞')
+        expect(heightRangeLabel([-2, -2])).toBe('−2')
     })
 
     test('the default legend is the four sizes', () => {

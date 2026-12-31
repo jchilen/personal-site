@@ -383,7 +383,7 @@ test.describe('in the desktop layout', () => {
             }
         })
 
-        test('stops at ½ and 99', async ({ page }) => {
+        test('stops at −99 and 99', async ({ page }) => {
             await openMap(page, DEFAULT_MAP)
             const field = heightField(page)
             const raise = button(page, 'Raise height')
@@ -397,13 +397,70 @@ test.describe('in the desktop layout', () => {
             await expect(page.getByRole('tooltip')).toHaveText(
                 '99 is the highest number',
             )
-            await field.fill('½')
+            await field.fill('-98')
             await field.press('Enter')
+            const lower = button(page, 'Lower height')
+            await lower.click()
+            await expect(field).toHaveValue('−99')
+            await expect(lower).toHaveAttribute('aria-disabled', 'true')
             await page.mouse.move(5, 5, { steps: 5 })
-            await button(page, 'Lower height').hover()
+            await lower.hover()
             await expect(page.getByRole('tooltip')).toHaveText(
-                "Can't go lower than ½",
+                "Can't go lower than −99",
             )
+        })
+
+        test('goes below zero, on the map, in the panels and after a reload', async ({
+            page,
+        }) => {
+            const area = await openMap(page, { ...DEFAULT_MAP, tiles: [] })
+            await brush(page, 'Size 2').click()
+            const field = heightField(page)
+            for (const height of ['1', '½', '−½', '−1', '−2']) {
+                await button(page, 'Lower height').click()
+                await expect(field).toHaveValue(height)
+            }
+            await expect(brush(page, 'Height −2')).toBeChecked()
+            await expectAutoName(page, 'Height −2')
+            await page.mouse.click(...(await spot(area, 5, 5)))
+            await expectSays(page, 'Placed height −2')
+            const onMap = area.getByText('−2', { exact: true }).first()
+            await expect(onMap).toBeVisible()
+
+            for (const [typed, shown] of [
+                ['−7', '−7'],
+                ['-.5', '−½'],
+                ['-0', '−½'],
+                ['-100', '−½'],
+                ['-99', '−99'],
+            ]) {
+                await field.fill(typed)
+                await field.press('Enter')
+                await expect(field).toHaveValue(shown)
+            }
+            await page.reload()
+            await expect(onMap).toBeVisible()
+            await expect(brush(page, 'Height −99')).toBeVisible()
+        })
+
+        test('the widest range fits the field', async ({ page }) => {
+            const tile = { color: '#e66e6a' }
+            const area = await openMap(page, {
+                ...DEFAULT_MAP,
+                tiles: [
+                    ['1,1', { ...tile, height: -99, lastNumber: -99 }],
+                    ['3,1', { ...tile, height: -88, lastNumber: -88 }],
+                ],
+            })
+            await tool(page, 'Select').click()
+            await dragBox(page, area, [1, 1], [3, 1])
+            const field = heightField(page)
+            await expect(field).toHaveValue('−99 to −88')
+            const [text, room] = await field.evaluate((input) => [
+                input.scrollWidth,
+                input.clientWidth,
+            ])
+            expect(text).toBeLessThanOrEqual(room)
         })
 
         test('∞ turns on and off, and goes back to the last number', async ({

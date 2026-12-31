@@ -271,6 +271,21 @@ describe('editing placed pieces', () => {
         expect(objectSizes(edited)).toEqual([3])
     })
 
+    test('a height below zero only merges with the same one', () => {
+        const low: TileFill = { ...RED, height: -2, lastNumber: -2 }
+        const state = after(
+            start(),
+            paint(RED, '0,0'),
+            paint(low, '1,0', '2,0'),
+            paint({ ...low, height: -3, lastNumber: -3 }, '3,0'),
+        )
+        expect(objectSizes(state)).toEqual([1, 2, 1])
+        const edits = [{ cells: ['3,0' as const], height: -2, lastNumber: -2 }]
+        expect(
+            objectSizes(after(state, { type: 'editHeights', edits })),
+        ).toEqual([1, 3])
+    })
+
     test('several objects can each get their own height', () => {
         const state = after(
             start(),

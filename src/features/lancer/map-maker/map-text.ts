@@ -55,23 +55,29 @@ export function smallerImageNote(kind: GridKind, tileSize: number): string {
     return `This browser can't make an image this large. This one is ${tileSize} px per ${kind}, so set the Foundry grid size to ${tileSize}, or export SVG for full size.`
 }
 
-/** A height as it's written on the map: "½", "2", or "∞" */
+/** A height as it's written on the map: "½", "2", "−2" with a true minus sign, or "∞" */
 export function heightLabel(height: Height): string {
     if (height === 'half') return '½'
+    if (height === 'negativeHalf') return '−½'
     if (height === 'infinite') return '∞'
-    return String(height)
+    return String(height).replace('-', '−')
 }
 
-/** "2", or "2–3" for several things of different heights */
+/** "2", or "2–3" for several things of different heights. With a minus sign in it, "−2 to 3" */
 export function heightRangeLabel(heights: readonly Height[]): string {
     const inOrder = heights.toSorted((a, b) => tallness(a) - tallness(b))
     const lowest = heightLabel(inOrder[0])
     const highest = heightLabel(inOrder[inOrder.length - 1])
-    return lowest === highest ? lowest : `${lowest}–${highest}`
+    if (lowest === highest) return lowest
+    // The lowest has one if either does
+    return lowest.startsWith('−')
+        ? `${lowest} to ${highest}`
+        : `${lowest}–${highest}`
 }
 
 function tallness(height: Height): number {
     if (height === 'half') return 0.5
+    if (height === 'negativeHalf') return -0.5
     return height === 'infinite' ? Infinity : height
 }
 
@@ -84,7 +90,7 @@ type Named = Pick<TileFill, 'name' | 'height' | 'footprint'>
 
 /**
  * What a type or piece is called until it's given a name: "Size 2" if its footprint matches, or
- * "Height 2". In Lancer, a size comes with a footprint and a height doesn't
+ * "Height 2". In Lancer, a size comes with a footprint and a height doesn't, and no size is below zero
  */
 export function autoName({
     height,

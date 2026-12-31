@@ -4,8 +4,9 @@ import {
     MethodologyDialog,
     type Chapter,
 } from '@/components/methodology-dialog'
+import { LOWEST_HEIGHT } from './legend'
 import { MAX_HEIGHT, MAX_MAP_SIZE } from './map-state'
-import { EXPORT_TILE_SIZE } from './map-text'
+import { EXPORT_TILE_SIZE, heightLabel } from './map-text'
 
 /** Something with that name on the page */
 function Name({ children }: { children: string }) {
@@ -232,7 +233,8 @@ const CHAPTERS: Chapter[] = [
                 </p>
                 <List>
                     <li>
-                        <Name>Height</Name> is the number on the map: ½, 1 to{' '}
+                        <Name>Height</Name> is the number on the map:{' '}
+                        {heightLabel(LOWEST_HEIGHT)} to −1, −½, ½, 1 to{' '}
                         {MAX_HEIGHT}, or infinity (∞).
                     </li>
                     <li>

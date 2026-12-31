@@ -223,6 +223,30 @@ test('an SVG has the layers that are on, and its own fonts', async ({
     await expect(layer(page, 'Grid lines')).not.toBeChecked()
 })
 
+test('a height below zero is exported with a true minus sign', async ({
+    page,
+    isMobile,
+}) => {
+    const height = (value: number) => ({
+        color: BLUE,
+        height: value,
+        lastNumber: value,
+    })
+    await openMap(page, {
+        ...mapOf('hex'),
+        tiles: [
+            ['1,1', height(-2)],
+            ['4,1', height(-99)],
+        ],
+    })
+    await openExport(page, isMobile)
+    await format(page, 'SVG').click()
+    await layer(page, 'Labels').click()
+    const svg = (await download(page)).bytes.toString()
+    expect(svg).toContain('>−2</text>')
+    expect(svg).toContain('>−99</text>')
+})
+
 test('object names have their own switch in Settings and in Export', async ({
     page,
     isMobile,

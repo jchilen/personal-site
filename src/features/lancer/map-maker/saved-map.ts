@@ -35,8 +35,9 @@ import {
  * - 1: a stamped piece had its size as its name
  * - 2: every height has the number it goes back to from ∞, and stamped pieces have a footprint
  * - 3: the map has a name, for its files
+ * - 4: heights can be below zero, which a page from before would call a broken file
  */
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 
 export type SavedMap = MapTemplates & {
     version: number
@@ -184,11 +185,17 @@ function fromVersion2(save: Fields): Fields {
     return { ...commonFields(save), version: 3, name: '' }
 }
 
+// Every height from before is still one
+function fromVersion3(save: Fields): Fields {
+    return { ...commonFields(save), version: 4, name: field(save, 'name') }
+}
+
 /** Each step only knows the next version, so an old save goes through them all */
 function toCurrentVersion(save: Fields): Fields {
     let current = save
     if (field(current, 'version') === 1) current = fromVersion1(current)
     if (field(current, 'version') === 2) current = fromVersion2(current)
+    if (field(current, 'version') === 3) current = fromVersion3(current)
     return current
 }
 

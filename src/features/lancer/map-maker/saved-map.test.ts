@@ -286,7 +286,29 @@ describe('parseMap', () => {
         if (!doc) throw new Error('Expected a map')
         expect(doc.legend).toEqual(file.legend)
         expect(doc.tiles.get('0,0')?.name).toBe('Hab')
-        expect(JSON.parse(JSON.stringify(toSaved(doc)))).toEqual(file)
+        expect(JSON.parse(JSON.stringify(toSaved(doc)))).toEqual({
+            ...file,
+            version: 4,
+        })
+    })
+
+    test('heights below zero come back, and 0 or anything past −99 is refused', () => {
+        const withHeight = (height: unknown) =>
+            parsed({
+                tiles: [
+                    ['0,0', { color: '#ff0000', height, lastNumber: height }],
+                ],
+            }).doc?.tiles.get('0,0')?.height
+        for (const height of [-99, -2, -1, 'negativeHalf', 'half', 1, 99])
+            expect(withHeight(height)).toBe(height)
+        for (const height of [-100, -1.5, -0.5, 0, 100, '-2', '−2'])
+            expect(withHeight(height)).toBeUndefined()
+        // JSON can hold a negative zero
+        const zero = JSON.stringify(toSaved(FULL)).replace(
+            /"height":\d+,"lastNumber":\d+/,
+            '"height":-0,"lastNumber":-0',
+        )
+        expect(parseMap(zero).problem).toBe('notAMap')
     })
 
     test('version 2 keeps everything, and has no name', () => {

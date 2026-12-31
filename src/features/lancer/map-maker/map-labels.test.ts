@@ -153,6 +153,25 @@ describe('numbers and names', () => {
         expect(two.size).toBe(ten.size)
     })
 
+    test('a number too wide for a half hex gets smaller, and only there', () => {
+        // How wide "−99" is in the map's font, as a share of the font size
+        const measureWide = ({ size }: { size: number }): number => 1.74 * size
+        const place = (id: CellId) =>
+            mapLabels(
+                hexes,
+                { objects: [object([id], { height: -99 })], areas: [] },
+                100,
+                measureWide,
+                ONLY_LABELS,
+            )[0]
+        const half = place('-1,1')
+        const width = measureWide(half)
+        expect(half.text).toBe('−99')
+        expect(half.x - width / 2).toBeGreaterThanOrEqual(4)
+        expect(half.x + width / 2).toBeLessThanOrEqual(46.01)
+        expect(place('3,2').size).toBe(labels([object(['3,2'])], [])[0].size)
+    })
+
     const show = (name?: string, shown = ALL_TEXT, id: CellId = '3,2') =>
         labels([object([id], { name })], [area('EZ', '8,8')], { shown }).filter(
             ({ kind }) => kind !== 'zone',

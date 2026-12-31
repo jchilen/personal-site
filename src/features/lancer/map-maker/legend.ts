@@ -12,7 +12,7 @@ import { nextColor } from './palette'
 // Changes to the legend's types, custom zones, and what's selected, as plain decisions.
 
 export const MAX_NAME_LENGTH = 30
-export const LOWEST_HEIGHT = 'half'
+export const LOWEST_HEIGHT = -MAX_HEIGHT
 
 /** The value they all share, or null if they differ */
 export function sharedValue<T>(values: readonly T[]): T | null {
@@ -34,19 +34,33 @@ export function editHeight(before: Heights, edit: HeightEdit): Heights {
     }
 }
 
+// The steps around 0, which isn't a height. All the others are one apart
+const MIDDLE_HEIGHTS: readonly NumberedHeight[] = [
+    -1,
+    'negativeHalf',
+    'half',
+    1,
+]
+
 function nextHeight({ height, lastNumber }: Heights, edit: HeightEdit): Height {
     if ('to' in edit) return edit.to
     if (height === 'infinite') return edit.by === 1 ? height : lastNumber
-    if (height === 'half') return edit.by === 1 ? 1 : height
-    if (height === 1 && edit.by === -1) return 'half'
-    return Math.min(MAX_HEIGHT, height + edit.by)
+    const middle = MIDDLE_HEIGHTS.indexOf(height)
+    const next = MIDDLE_HEIGHTS[middle + edit.by]
+    if (middle !== -1 && next !== undefined) return next
+    if (typeof height === 'string') return height
+    return Math.min(MAX_HEIGHT, Math.max(LOWEST_HEIGHT, height + edit.by))
 }
 
-/** A typed height: "½", "0.5" or ".5", or a whole number. Null for anything else */
+/**
+ * A typed height: "½", "0.5" or ".5", or a whole number, with "-" or "−" for one below zero. Null for
+ * anything else
+ */
 export function parseHeight(text: string): NumberedHeight | null {
-    const typed = text.trim()
+    const typed = text.trim().replace('−', '-')
     if (['½', '0.5', '.5'].includes(typed)) return 'half'
-    const number = /^\d+$/.test(typed) ? Number(typed) : null
+    if (['-½', '-0.5', '-.5'].includes(typed)) return 'negativeHalf'
+    const number = /^-?\d+$/.test(typed) ? Number(typed) : null
     return number !== null && isHeight(number) ? number : null
 }
 

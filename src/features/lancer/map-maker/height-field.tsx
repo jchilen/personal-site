@@ -91,7 +91,8 @@ export function HeightField({ heights, onEdit }: HeightFieldProps) {
                     ref={inputRef}
                     id={id}
                     value={draft ?? label}
-                    inputMode="decimal"
+                    // Not "decimal", because the iPhone's number keys have no minus
+                    inputMode="text"
                     {...notALogin}
                     onFocus={(event) => event.currentTarget.select()}
                     onChange={(event) => setDraft(event.target.value)}
@@ -104,6 +105,9 @@ export function HeightField({ heights, onEdit }: HeightFieldProps) {
                         'h-7 w-11 py-0 text-center font-heading text-lg font-semibold md:text-lg',
                         // A range, like "10–99"
                         label.length > 3 && 'text-sm md:text-sm',
+                        // One with a minus sign, like "−99 to −10"
+                        label.length > 5 &&
+                            '-mx-0.5 w-14 px-0 text-xs tracking-tighter md:text-xs',
                     )}
                 />
             </Stepper>

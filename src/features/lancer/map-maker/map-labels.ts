@@ -58,6 +58,13 @@ export function fitLabel(
 /** Which text to show. Labels are the heights and the zone names */
 export type ShownText = { labels: boolean; objectNames: boolean }
 
+/** How wide a tile is, as a share of its size: 1, or half of that for a half hex */
+function tileWidth(grid: Grid, cell: Cell): number {
+    const xs = grid.corners(cell).map(({ x }) => x)
+    // In lattice units, where a tile is 2 wide
+    return (Math.max(...xs) - Math.min(...xs)) / 2
+}
+
 /** Text on one tile, with its size and distance below the middle as shares of the tile's size */
 type Line = Pick<MapLabel, 'kind' | 'text' | 'size' | 'color'> & {
     cell: Cell
@@ -143,6 +150,13 @@ export function mapLabels(
         const { cell, offset, ...text } = line
         const middle = grid.toPixels(grid.labelPoint(cell), tileSize)
         const full = { ...text, size: line.size * tileSize }
+        if (line.kind === 'number') {
+            // Only something like "−99" in a half hex is wider than its tile
+            const tile = tileWidth(grid, cell) * tileSize
+            const width = widthOf(full)
+            if (width > tile)
+                full.size *= (tile - 2 * EDGE_GAP * tileSize) / width
+        }
         const fitted = fitLabel(
             { x: middle.x, size: full.size },
             widthOf(full),

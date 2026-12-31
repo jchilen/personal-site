@@ -26,7 +26,16 @@ describe('changing a height', () => {
         expect(editHeight(from(99), up)).toEqual(from(99))
         expect(editHeight(from(2), down)).toEqual(from(1))
         expect(editHeight(from(1), down)).toEqual(from('half'))
-        expect(editHeight(from('half'), down)).toEqual(from('half'))
+        expect(editHeight(from(-98), down)).toEqual(from(-99))
+        expect(editHeight(from(-99), down)).toEqual(from(-99))
+    })
+
+    test('steps past 0 in both directions, which isn’t a height', () => {
+        const order: NumberedHeight[] = [2, 1, 'half', 'negativeHalf', -1, -2]
+        for (const [i, height] of order.slice(1).entries()) {
+            expect(editHeight(from(order[i]), down)).toEqual(from(height))
+            expect(editHeight(from(height), up)).toEqual(from(order[i]))
+        }
     })
 
     test('∞ keeps the number it came from, and − goes back to it', () => {
@@ -49,18 +58,40 @@ describe('typed heights', () => {
         expect(parseHeight(text)).toBe('half')
     })
 
+    test.each(['-½', '−½', '-0.5', '−.5'])('%j is −½', (text) => {
+        expect(parseHeight(text)).toBe('negativeHalf')
+    })
+
+    test('either minus sign works, down to −99', () => {
+        expect(['-2', '−2', '-99', ' −1 '].map(parseHeight)).toEqual([
+            -2, -2, -99, -1,
+        ])
+    })
+
     test('whole numbers from 1 to 99 work', () => {
         expect(['1', '42', '99', ' 7 '].map(parseHeight)).toEqual([
             1, 42, 99, 7,
         ])
     })
 
-    test.each(['', ' ', '0', '100', '-1', '1.5', '2–3', '∞', '1e1', 'tall'])(
-        '%j isn’t a height',
-        (text) => {
-            expect(parseHeight(text)).toBeNull()
-        },
-    )
+    test.each([
+        '',
+        ' ',
+        '0',
+        '-0',
+        '100',
+        '-100',
+        '--2',
+        '-',
+        '-1.5',
+        '1.5',
+        '2–3',
+        '∞',
+        '1e1',
+        'tall',
+    ])('%j isn’t a height', (text) => {
+        expect(parseHeight(text)).toBeNull()
+    })
 })
 
 describe('new types', () => {

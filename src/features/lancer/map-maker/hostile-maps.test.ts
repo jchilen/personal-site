@@ -166,7 +166,10 @@ function goodName(value: unknown, max: number, canBeEmpty: boolean): boolean {
 const goodColor = (value: unknown): boolean =>
     typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value)
 const goodNumber = (value: unknown): boolean =>
-    value === 'half' || whole(value, 1, 99)
+    value === 'half' ||
+    value === 'negativeHalf' ||
+    whole(value, 1, 99) ||
+    whole(value, -99, -1)
 function goodFill(value: unknown): value is Record<string, unknown> {
     return (
         isObject(value) &&
@@ -184,7 +187,7 @@ const isList = (value: unknown): value is unknown[] => Array.isArray(value)
 const isPair = (entry: unknown): entry is [unknown, unknown] =>
     isList(entry) && entry.length === 2
 function followsTheRules(save: unknown): boolean {
-    if (!isObject(save) || save.version !== 3) return false
+    if (!isObject(save) || save.version !== 4) return false
     if (/"(__proto__|constructor|prototype)":/.test(JSON.stringify(save)))
         return false
     const { grid, tiles, zones, legend, customZoneTypes, zoneStampSizes } = save
@@ -370,8 +373,7 @@ describe('thousands of random changes', () => {
             const { doc } = parseMap(text)
             const input: unknown = JSON.parse(text)
             // An older version has its own rules, so only what comes out of it is checked
-            const isOlder =
-                isObject(input) && (input.version === 1 || input.version === 2)
+            const isOlder = isObject(input) && whole(input.version, 1, 3)
             if (!isOlder && (doc !== undefined) !== followsTheRules(input))
                 throw new Error(`${doc ? 'Accepted' : 'Rejected'}: ${text}`)
             if (!doc) continue
@@ -425,14 +427,24 @@ describe('what the page makes itself', () => {
         const zoneName = (): string => name() || 'Custom'
         const color = (): string =>
             pick(['#137ece', '#FF8800', '#00ff00', '#abcdef'])
-        const heights: Height[] = ['half', 1, 7, 99, 'infinite']
+        const heights: Height[] = [
+            'negativeHalf',
+            -1,
+            -7,
+            -99,
+            'half',
+            1,
+            7,
+            99,
+            'infinite',
+        ]
         const heightOf = (): Heights => {
             const height = pick(heights)
             return {
                 height,
                 lastNumber:
                     height === 'infinite'
-                        ? pick<NumberedHeight>(['half', 3])
+                        ? pick<NumberedHeight>(['half', 3, -3])
                         : height,
             }
         }
