@@ -191,24 +191,24 @@ test.describe('with a mouse', () => {
         page,
     }) => {
         const map = await openMap(page, PAINTED_MAP)
-        const dashes = map.locator('path[stroke-dasharray]')
+        const lines = map.getByTestId('ruler-line')
         const column = rulerNumber(page, 'Columns', 3)
         const row = rulerNumber(page, 'Rows', 2)
         await column.click()
         await row.click()
         await expect(column).toHaveAttribute('aria-pressed', 'true')
         await expect(row).toHaveAttribute('aria-pressed', 'true')
-        await expect(dashes).toHaveCount(2)
+        await expect(lines).toHaveCount(2)
         await column.click()
         await expect(column).toHaveAttribute('aria-pressed', 'false')
-        await expect(dashes).toHaveCount(1)
+        await expect(lines).toHaveCount(1)
 
         await page
             .locator('input[type=file]')
             .setInputFiles('e2e/fixtures/square-map.json')
         await page.getByRole('button', { name: 'Discard' }).click()
         await expect(map).toHaveAccessibleName('8 × 4 square map')
-        await expect(dashes).toHaveCount(0)
+        await expect(lines).toHaveCount(0)
         await expect(rulerNumber(page, 'Rows', 2)).toHaveAttribute(
             'aria-pressed',
             'false',

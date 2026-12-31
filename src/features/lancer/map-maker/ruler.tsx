@@ -1,4 +1,12 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    type CSSProperties,
+    type Dispatch,
+    type RefObject,
+    type SetStateAction,
+} from 'react'
 import { ToggleGroup } from 'radix-ui'
 import { cn } from 'cn'
 import { Hint } from '@/components/hint'
@@ -9,6 +17,13 @@ import { useViewport } from './use-viewport'
 import type { Viewport, ViewportState } from './viewport-store'
 
 export type RulerAxis = 'columns' | 'rows'
+
+export type RulerNumber = { axis: RulerAxis; index: number }
+
+type SetNumber = Dispatch<SetStateAction<RulerNumber | null>>
+
+/** Which number has the mouse over it, and which has keyboard focus */
+type PointingProps = { onHover: SetNumber; onKeyboardFocus: SetNumber }
 
 const TICK = { numbered: 6, plain: 3 }
 // How far the numbers move away from the map to make room for ticks
@@ -64,7 +79,7 @@ function useMovingRuler(
     }, [viewport, rulerRef, axis])
 }
 
-type RulerProps = {
+type RulerProps = PointingProps & {
     axis: RulerAxis
     grid: Grid
     viewport: Viewport
@@ -73,7 +88,15 @@ type RulerProps = {
 }
 
 /** The numbers along one side of the map. Clicking one draws its line across the map */
-export function Ruler({ axis, grid, viewport, lit, onChange }: RulerProps) {
+export function Ruler({
+    axis,
+    grid,
+    viewport,
+    lit,
+    onChange,
+    onHover,
+    onKeyboardFocus,
+}: RulerProps) {
     const isColumns = axis === 'columns'
     const count = isColumns ? grid.cols : grid.rows
     const zoom = useViewport(viewport, ({ view }) => view.zoom)
@@ -128,79 +151,145 @@ export function Ruler({ axis, grid, viewport, lit, onChange }: RulerProps) {
                 ))}
             {marks
                 .filter(({ numbered }) => numbered)
-                .map(({ index, position }) => {
-                    const isLit = lit.includes(index)
-                    return (
-                        <Hint
-                            key={index}
-                            label={
-                                isLit
-                                    ? 'Remove this line'
-                                    : 'Draw a line from here'
-                            }
-                            // Away from the ruler's other numbers
-                            side={isColumns ? 'top' : 'left'}
-                        >
-                            <ToggleGroup.Item
-                                aria-label={`${isLit ? 'Remove the' : 'Draw a'} line at ${isColumns ? 'column' : 'row'} ${index}`}
-                                value={String(index)}
-                                className={cn(
-                                    'pointer-events-auto absolute flex items-center justify-center border border-transparent font-heading text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=on]:z-1 data-[state=on]:border-primary data-[state=on]:bg-background data-[state=on]:font-bold data-[state=on]:text-primary data-[state=on]:hover:border-primary/60',
-                                    isColumns
-                                        ? '-translate-x-1/2'
-                                        : '-translate-y-1/2',
-                                )}
-                                style={{
-                                    [side]: position,
-                                    [isColumns ? 'bottom' : 'right']: hasTicks
-                                        ? TICK_ROOM
-                                        : 0,
-                                    width: RULER_BUTTON_SIZE,
-                                    height: RULER_BUTTON_SIZE,
-                                }}
-                            >
-                                {index}
-                            </ToggleGroup.Item>
-                        </Hint>
-                    )
-                })}
+                .map(({ index, position }) => (
+                    <RulerButton
+                        key={index}
+                        axis={axis}
+                        index={index}
+                        isLit={lit.includes(index)}
+                        onHover={onHover}
+                        onKeyboardFocus={onKeyboardFocus}
+                        style={{
+                            [side]: position,
+                            [isColumns ? 'bottom' : 'right']: hasTicks
+                                ? TICK_ROOM
+                                : 0,
+                        }}
+                    />
+                ))}
         </ToggleGroup.Root>
     )
 }
 
-/** The dashed line for each highlighted ruler number, drawn over the map */
+type RulerButtonProps = RulerNumber &
+    PointingProps & {
+        isLit: boolean
+        style: CSSProperties
+    }
+
+function RulerButton({
+    axis,
+    index,
+    isLit,
+    onHover,
+    onKeyboardFocus,
+    style,
+}: RulerButtonProps) {
+    const isColumn = axis === 'columns'
+
+    // Zooming can take the number away, and then the browser never says that the pointer or focus left it
+    useEffect(() => {
+        const forget = (last: RulerNumber | null): RulerNumber | null =>
+            last?.axis === axis && last.index === index ? null : last
+        return () => {
+            onHover(forget)
+            onKeyboardFocus(forget)
+        }
+    }, [axis, index, onHover, onKeyboardFocus])
+
+    return (
+        <Hint
+            label={isLit ? 'Remove this line' : 'Draw a line from here'}
+            // Away from the ruler's other numbers
+            side={isColumn ? 'top' : 'left'}
+        >
+            <ToggleGroup.Item
+                aria-label={`${isLit ? 'Remove the' : 'Draw a'} line at ${isColumn ? 'column' : 'row'} ${index}`}
+                value={String(index)}
+                onPointerEnter={({ pointerType }) => {
+                    if (pointerType !== 'touch') onHover({ axis, index })
+                }}
+                onPointerLeave={() => onHover(null)}
+                onFocus={({ currentTarget }) => {
+                    if (currentTarget.matches(':focus-visible'))
+                        onKeyboardFocus({ axis, index })
+                }}
+                onBlur={() => onKeyboardFocus(null)}
+                className={cn(
+                    'pointer-events-auto absolute flex items-center justify-center border border-transparent font-heading text-[11px] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    // A faint version of how it looks with a line
+                    'data-[state=off]:hover:border-primary/55 data-[state=off]:hover:bg-card data-[state=off]:hover:font-semibold data-[state=off]:hover:text-primary data-[state=off]:focus-visible:border-primary/55 data-[state=off]:focus-visible:bg-card data-[state=off]:focus-visible:font-semibold data-[state=off]:focus-visible:text-primary',
+                    'data-[state=on]:z-1 data-[state=on]:border-primary data-[state=on]:bg-background data-[state=on]:font-bold data-[state=on]:text-primary data-[state=on]:hover:border-primary/60',
+                    isColumn ? '-translate-x-1/2' : '-translate-y-1/2',
+                )}
+                style={{
+                    ...style,
+                    width: RULER_BUTTON_SIZE,
+                    height: RULER_BUTTON_SIZE,
+                }}
+            >
+                {index}
+            </ToggleGroup.Item>
+        </Hint>
+    )
+}
+
+type RulerLinesProps = {
+    grid: Grid
+    columns: readonly number[]
+    rows: readonly number[]
+    /** The numbers under the mouse and with keyboard focus */
+    pointedAt: readonly (RulerNumber | null)[]
+}
+
+/**
+ * The dashed line for each highlighted ruler number, drawn over the map. A number being pointed at
+ * gets a faint preview of its line, or has the line it already has picked out
+ */
 export function RulerLines({
     grid,
     columns,
     rows,
-}: {
-    grid: Grid
-    columns: readonly number[]
-    rows: readonly number[]
-}) {
+    pointedAt,
+}: RulerLinesProps) {
     const { width, height } = grid.pixelSize(EXPORT_TILE_SIZE)
-    const paths = [
-        ...columns.map(
-            (col) => `M${linePosition(grid, 'columns', col)} 0V${height}`,
-        ),
-        ...rows.map((row) => `M0 ${linePosition(grid, 'rows', row)}H${width}`),
+    const pathOf = ({ axis, index }: RulerNumber): string => {
+        const at = linePosition(grid, axis, index)
+        return axis === 'columns' ? `M${at} 0V${height}` : `M0 ${at}H${width}`
+    }
+    const lit = [
+        ...columns.map((index) => pathOf({ axis: 'columns', index })),
+        ...rows.map((index) => pathOf({ axis: 'rows', index })),
     ]
-    return paths.map((path) => (
-        <g key={path} fill="none">
-            {/* Darkened underneath, so the white shows over any fill */}
-            <path
-                d={path}
-                stroke="#000000"
-                strokeWidth={4}
-                vectorEffect="non-scaling-stroke"
-            />
-            <path
-                d={path}
-                stroke="#ffffff"
-                strokeWidth={1.6}
-                strokeDasharray="7 5"
-                vectorEffect="non-scaling-stroke"
-            />
-        </g>
-    ))
+    const pointed = new Set(
+        pointedAt.filter((number) => number !== null).map(pathOf),
+    )
+    return [...new Set([...lit, ...pointed])].map((path) => {
+        const isPreview = !lit.includes(path)
+        return (
+            <g
+                key={path}
+                fill="none"
+                data-testid={isPreview ? 'ruler-preview' : 'ruler-line'}
+                className={cn(isPreview && 'opacity-55')}
+            >
+                {/* Darkened underneath, so the line shows over any fill */}
+                <path
+                    d={path}
+                    stroke="#000000"
+                    strokeWidth={4}
+                    vectorEffect="non-scaling-stroke"
+                />
+                <path
+                    d={path}
+                    strokeWidth={1.6}
+                    strokeDasharray="7 5"
+                    vectorEffect="non-scaling-stroke"
+                    className={
+                        pointed.has(path) ? 'stroke-primary' : 'stroke-white'
+                    }
+                />
+            </g>
+        )
+    })
 }

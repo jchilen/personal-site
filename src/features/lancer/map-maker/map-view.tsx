@@ -31,7 +31,7 @@ import { gridFor, type MapDoc } from './map-state'
 import { describeTile, EXPORT_TILE_SIZE, mapSizeLabel } from './map-text'
 import { MovePreview, PastePreview } from './paste-preview'
 import { DeletePreview, PlacementPreview } from './placement-preview'
-import { Ruler, RulerLines } from './ruler'
+import { Ruler, RulerLines, type RulerNumber } from './ruler'
 import type { Thing } from './selection'
 import { SelectionBox, SelectionOutline } from './selection-outline'
 import { SpotMenu } from './spot-menu'
@@ -92,6 +92,9 @@ export function MapView({
 
     const [columns, setColumns] = useState<number[]>([])
     const [rows, setRows] = useState<number[]>([])
+    // The ruler numbers being pointed at, with the mouse and with the keyboard
+    const [hovered, setHovered] = useState<RulerNumber | null>(null)
+    const [focused, setFocused] = useState<RulerNumber | null>(null)
     // Resizing can move every tile, so the numbers no longer point at the same ones
     const [litSize, setLitSize] = useState(size)
     if (litSize !== size) {
@@ -219,6 +222,8 @@ export function MapView({
                         viewport={viewport}
                         lit={columns}
                         onChange={setColumns}
+                        onHover={setHovered}
+                        onKeyboardFocus={setFocused}
                     />
                     <Ruler
                         axis="rows"
@@ -226,6 +231,8 @@ export function MapView({
                         viewport={viewport}
                         lit={rows}
                         onChange={setRows}
+                        onHover={setHovered}
+                        onKeyboardFocus={setFocused}
                     />
                 </>
             )}
@@ -285,6 +292,7 @@ export function MapView({
                                     grid={grid}
                                     columns={columns}
                                     rows={rows}
+                                    pointedAt={[hovered, focused]}
                                 />
                             )}
                             {editor.guide && (
