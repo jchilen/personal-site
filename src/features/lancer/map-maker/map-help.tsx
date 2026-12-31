@@ -226,7 +226,7 @@ const CHAPTERS: Chapter[] = [
                     </li>
                 </List>
                 <p>
-                    Objects with the same color, opacity and height become one
+                    Objects with the same color, opacity, and height become one
                     object if they share a side.
                 </p>
             </>
@@ -278,7 +278,7 @@ const CHAPTERS: Chapter[] = [
                 </p>
                 <p>
                     <Name>Add custom zone</Name> makes a zone with your own
-                    name, color and opacity.
+                    name, color, and opacity.
                 </p>
                 <List>
                     <li>To rename it, click its name in the Selected panel.</li>
@@ -304,7 +304,7 @@ const CHAPTERS: Chapter[] = [
             <>
                 <p>
                     With <Name>Select</Name>, click an object to change its
-                    height, color or name, or to delete it.
+                    height, color, or name, or to delete it.
                 </p>
                 <ShortcutTable heading="Action" shortcuts={SELECT_ACTIONS} />
                 <p>
@@ -333,7 +333,7 @@ const CHAPTERS: Chapter[] = [
             <>
                 <p>
                     Press <Name>Guide</Name>, then click the map to place a
-                    crosshair. It snaps to the centers, corners and sides of
+                    crosshair. It snaps to the centers, corners, and sides of
                     tiles, and to the exact center of the map. Press Guide again
                     to remove it. While you're placing it, a small cross marks
                     the exact center of the map.
@@ -400,7 +400,7 @@ const CHAPTERS: Chapter[] = [
                 </ol>
                 <p>
                     You can choose whether to include the grid lines, zones,
-                    labels and object names. Labels are the height numbers and
+                    labels, and object names. Labels are the height numbers and
                     zone names. Labels and object names are off to start with.
                 </p>
             </>
@@ -421,7 +421,7 @@ const CHAPTERS: Chapter[] = [
                 </p>
                 <p>
                     <Name>Load</Name> opens one of those files. It will replace
-                    the map, objects and custom zones you have open.
+                    the map, objects, and custom zones you have open.
                 </p>
                 <p>
                     The save and load buttons next to Objects and Zones handle
