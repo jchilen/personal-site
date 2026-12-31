@@ -78,10 +78,11 @@ test('the size label opens a window with the image size and both colors', async 
     if (!isMobile) {
         await label(page).hover()
         await expect(page.getByRole('tooltip')).toHaveText(
-            'Map colors and size',
+            '12 × 10 square map, colors and size',
         )
     }
     await label(page).click()
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
     await expect(mapWindow(page)).toContainText('Exports at 1,200 × 1,000 px')
     await expect(colorButton(page, 'background')).toHaveText('#000000')
     await expect(colorButton(page, 'grid')).toHaveText('#5b5f66')
@@ -96,6 +97,58 @@ test('the size label opens a window with the image size and both colors', async 
     await closeWindow(page)
     await expect(label(page)).toBeFocused()
 })
+
+// Each side of where it changes, then phones held sideways
+for (const [width, height, shown] of [
+    [320, 568, '50 × 50'],
+    [375, 667, '50 × 50'],
+    [389, 844, '50 × 50'],
+    [390, 844, '50 × 50 square map'],
+    [1199, 800, '50 × 50 square map'],
+    [1200, 800, '50 × 50'],
+    [1399, 800, '50 × 50'],
+    [1400, 800, '50 × 50 square map'],
+    [568, 320, '50 × 50'],
+    [667, 375, '50 × 50'],
+    [844, 390, '50 × 50 square map'],
+] as const) {
+    test(`the size label is one line reading ${shown} at ${width} × ${height}`, async ({
+        page,
+        isMobile,
+    }) => {
+        await page.setViewportSize({ width, height })
+        await openMap(page, {
+            ...mapWith(),
+            // The widest there is
+            grid: { kind: 'square', cols: 50, rows: 50 },
+            tiles: [],
+        })
+        const size = page.getByRole('button', {
+            name: '50 × 50 square map, colors and size',
+            exact: true,
+        })
+        await expect(size).toHaveText(shown, {
+            useInnerText: true,
+            ignoreCase: true,
+        })
+        const text = size.getByText('50 × 50')
+        await page.evaluate(() => document.fonts.ready)
+        expect((await text.boundingBox())?.height).toBeLessThan(20)
+        const cutOff = await size.evaluate(
+            (element) => element.scrollWidth - element.clientWidth,
+        )
+        expect(cutOff).toBeLessThanOrEqual(0)
+        const last = page.getByRole('button', {
+            name: width < 1200 ? 'More' : 'Settings',
+        })
+        await expect(last).toBeInViewport({ ratio: 1 })
+        if (isMobile) return
+        await size.hover()
+        await expect(page.getByRole('tooltip')).toHaveText(
+            '50 × 50 square map, colors and size',
+        )
+    })
+}
 
 test('the map and the swatch follow along, and each picker is one undo step', async ({
     page,

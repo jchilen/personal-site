@@ -327,7 +327,9 @@ for (const width of [1200, 1300]) {
             grid: { kind: 'square', cols: 50, rows: 50 },
         })
         await page.goto(PAGE)
-        await expect(page.getByText('50 × 50 square map')).toBeVisible()
+        await expect(
+            page.getByRole('button', { name: '50 × 50 square map' }),
+        ).toBeVisible()
         await page.evaluate(() => document.fonts.ready)
 
         await page.getByRole('button', { name: 'Erase' }).click()

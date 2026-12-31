@@ -36,27 +36,32 @@ export function MapWindow({ map: { grid, colors }, editor }: MapWindowProps) {
         ? LOCK_REASONS.defaultMapColors
         : undefined
     const [size, kind] = mapSizeWords(grid)
+    const fullLabel = `${size} ${kind}, colors and size`
 
     return (
         <Popover>
-            <Hint label="Map colors and size">
+            <Hint label={fullLabel}>
                 <PopoverTrigger asChild>
                     <button
                         type="button"
-                        aria-label={`${size} ${kind}, colors and size`}
-                        className="flex h-9 shrink-0 items-center gap-2 border border-primary px-3 font-heading text-xs font-semibold tracking-widest whitespace-nowrap text-primary uppercase outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring/30 max-[359px]:gap-1 max-[359px]:px-1.5 max-[359px]:tracking-normal max-sm:px-2.5 max-sm:text-[11px] max-md:sideways:px-1.5 max-md:sideways:text-[10px] max-md:sideways:tracking-normal"
+                        aria-label={fullLabel}
+                        className="flex h-9 shrink-0 items-center gap-2 border border-primary px-3 font-heading text-xs font-semibold tracking-widest whitespace-nowrap text-primary uppercase outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring/30 max-sm:px-2.5 max-sm:text-[11px] max-md:sideways:px-1.5 max-md:sideways:text-[10px] max-md:sideways:tracking-normal"
                     >
                         <span
                             data-testid="map-swatch"
-                            className="size-4 shrink-0 border border-muted-foreground max-[359px]:size-3.5"
+                            className="size-4 shrink-0 border border-muted-foreground"
                             style={splitCheckered(
                                 colors.background,
                                 colors.grid,
                             )}
                         />
-                        {/* On two lines where the toolbar is tight */}
-                        <span className="flex-col text-left leading-tight max-[389px]:flex min-[1200px]:max-[1399px]:flex max-md:sideways:flex">
-                            {size} <span>{kind}</span>
+                        <span>
+                            {size}
+                            {/* Left out where the toolbar has no room for it */}
+                            <span className="max-[390px]:hidden min-[1200px]:max-[1400px]:hidden max-md:sideways:hidden">
+                                {' '}
+                                {kind}
+                            </span>
                         </span>
                         <IconChevronDown className="size-3.5 shrink-0" />
                     </button>

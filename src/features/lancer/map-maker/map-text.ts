@@ -26,7 +26,7 @@ export function mapSizeLabel(size: GridSize): string {
     return mapSizeWords(size).join(' ')
 }
 
-/** The same in its two halves, for where it takes two lines */
+/** The same in its two halves, for where there's only room for the first */
 export function mapSizeWords({ kind, cols, rows }: GridSize): [string, string] {
     return [`${cols} × ${rows}`, `${kind} map`]
 }
