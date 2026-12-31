@@ -18,9 +18,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog'
 import type { GridSize } from './map-state'
-import { LOAD_PROBLEMS } from './map-text'
 import { NewMapForm } from './new-map-form'
-import type { LoadProblem } from './saved-map'
 import { SettingRow } from './setting-row'
 
 type MapDialogProps = {
@@ -128,11 +126,11 @@ export function ResetLegendDialog({
 }
 
 export function LoadErrorDialog({
-    problem,
+    message,
     open,
     onClose,
     onCloseAutoFocus,
-}: MapDialogProps & { problem: LoadProblem }) {
+}: MapDialogProps & { message: string }) {
     return (
         <Dialog open={open} onOpenChange={onClose}>
             <DialogContent
@@ -144,7 +142,7 @@ export function LoadErrorDialog({
             >
                 <DialogHeader>
                     <DialogTitle className="font-sans text-base leading-normal font-normal tracking-normal normal-case">
-                        {LOAD_PROBLEMS[problem]}
+                        {message}
                     </DialogTitle>
                 </DialogHeader>
                 <DialogFooter showCloseButton />

@@ -3,13 +3,16 @@ import { cellId } from '@/lib/grid/cells'
 import type { CellId } from '@/lib/grid/types'
 import {
     HOSTILE_MAPS,
+    HOSTILE_TYPES,
     saveWith,
     SCRIPT_NAMES,
+    VALID_OBJECT_TYPES,
     VALID_SAVE,
+    VALID_ZONE_TYPES,
 } from './hostile-maps.fixture'
 import type { Heights } from './legend'
 import { mapDrawing } from './map-drawing'
-import { readMapFile } from './map-file'
+import { readSavedFile } from './map-file'
 import { EMPTY_STATE, mapReducer, type MapAction } from './map-reducer'
 import {
     gridFor,
@@ -20,7 +23,7 @@ import {
 } from './map-state'
 import { mapSvg } from './map-svg'
 import { cleanName } from './names'
-import { MAX_FILE_BYTES, parseMap, toSaved } from './saved-map'
+import { MAX_FILE_BYTES, parseFile, parseMap, toSaved } from './saved-map'
 import { BUILT_IN_ZONE_IDS, customZoneKey } from './zones'
 
 afterEach(() => void vi.restoreAllMocks())
@@ -43,29 +46,48 @@ describe('hostile files', () => {
         expect('a' in {}).toBe(false)
     })
 
+    test('the object types and custom zones they’re made from do load', () => {
+        expect(parseFile(JSON.stringify(VALID_OBJECT_TYPES)).kind).toBe(
+            'objectTypes',
+        )
+        expect(parseFile(JSON.stringify(VALID_ZONE_TYPES)).kind).toBe(
+            'customZones',
+        )
+    })
+
+    test.each(HOSTILE_TYPES)('%s is rejected, quietly', (_, text) => {
+        const logs = (['log', 'warn', 'error'] as const).map((level) =>
+            vi.spyOn(console, level),
+        )
+        expect(parseFile(text)).toEqual({ kind: 'notOurs' })
+        for (const log of logs) expect(log).not.toHaveBeenCalled()
+        expect(Object.keys(Object.prototype)).toEqual([])
+        expect('a' in {}).toBe(false)
+    })
+
     test('a file that’s too large is never read', async () => {
         const file = asFile(' '.repeat(10_000_000))
         const reads = (['text', 'arrayBuffer', 'stream'] as const).map((way) =>
             vi.spyOn(file, way),
         )
-        expect(await readMapFile(file)).toEqual({ problem: 'tooLarge' })
+        expect(await readSavedFile(file)).toEqual({ kind: 'tooLarge' })
         for (const read of reads) expect(read).not.toHaveBeenCalled()
     })
 
     test('the limit is exact', async () => {
         const text = saveWith({})
         const full = text.padEnd(MAX_FILE_BYTES)
-        expect((await readMapFile(asFile(full))).doc).toBeDefined()
-        expect((await readMapFile(asFile(`${full} `))).problem).toBe('tooLarge')
+        expect((await readSavedFile(asFile(full))).kind).toBe('map')
+        expect((await readSavedFile(asFile(`${full} `))).kind).toBe('tooLarge')
     })
 
     test('a picture renamed to .json, and text in a broken encoding', async () => {
         const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0])
-        expect(await readMapFile(asFile(png))).toEqual({ problem: 'notAMap' })
+        expect(await readSavedFile(asFile(png))).toEqual({ kind: 'notOurs' })
         const [before, after] = saveWith({ name: 'a#b' }).split('#b')
         const broken = new Blob([before, new Uint8Array([0xff]), 'b', after])
-        expect(await readMapFile(new File([broken], 'map.json'))).toEqual({
-            problem: 'notAMap',
+        expect(await readSavedFile(new File([broken], 'map.json'))).toEqual({
+            kind: 'notOurs',
         })
     })
 })
@@ -277,6 +299,34 @@ function followsTheRules(save: unknown): boolean {
     )
 }
 
+function typesFollowTheRules(save: unknown): boolean {
+    if (!isObject(save) || save.version !== 1 || !isList(save.types))
+        return false
+    if (/"(__proto__|constructor|prototype)":/.test(JSON.stringify(save)))
+        return false
+    if (save.kind === 'object-types')
+        return (
+            save.types.length <= 100 &&
+            save.types.every(
+                (type) =>
+                    goodFill(type) &&
+                    whole(type.footprint, 1, 5) &&
+                    typeof type.flipped === 'boolean',
+            )
+        )
+    return (
+        save.kind === 'custom-zones' &&
+        save.types.length <= 24 &&
+        save.types.every(
+            (type) =>
+                isObject(type) &&
+                goodName(type.name, 30, false) &&
+                goodColor(type.color) &&
+                whole(type.stampSize, 1, 5),
+        )
+    )
+}
+
 // Some fit somewhere, so changed maps aren't all broken the same way
 const VALUES: readonly Json[] = [
     null,
@@ -394,6 +444,35 @@ describe('thousands of random changes', () => {
         expect(accepted).toBeGreaterThan(1000)
         expect(accepted).toBeLessThan(19_000)
     })
+
+    test.each([
+        ['object types', VALID_OBJECT_TYPES],
+        ['custom zones', VALID_ZONE_TYPES],
+    ])(
+        'a file of %s is accepted exactly when it follows the rules',
+        (_, valid) => {
+            const random = randomFrom(5)
+            let accepted = 0
+            for (let run = 0; run < 5000; run++) {
+                let save: Json = JSON.parse(JSON.stringify(valid))
+                const changes = 1 + Math.floor(random() * 2)
+                for (let i = 0; i < changes; i++) save = mutate(save, random)
+                const text = JSON.stringify(save)
+                const file = parseFile(text)
+                const isAccepted =
+                    file.kind === 'objectTypes' || file.kind === 'customZones'
+                const input: unknown = JSON.parse(text)
+                const isNewer = isObject(input) && whole(input.version, 2, 1e9)
+                if (!isNewer && isAccepted !== typesFollowTheRules(input))
+                    throw new Error(
+                        `${isAccepted ? 'Accepted' : 'Rejected'}: ${text}`,
+                    )
+                if (isAccepted) accepted++
+            }
+            expect(accepted).toBeGreaterThan(250)
+            expect(accepted).toBeLessThan(4750)
+        },
+    )
 
     test('changing the text itself never breaks the loader', () => {
         const random = randomFrom(7)

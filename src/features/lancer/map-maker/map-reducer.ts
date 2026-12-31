@@ -88,6 +88,9 @@ export type TemplateAction =
           id: string
           changes: Partial<Omit<LegendType, 'id'>>
       }
+    // From a file. Any past the most there can be are left out
+    | { type: 'addLegendTypes'; types: readonly LegendType[] }
+    | { type: 'addCustomZoneTypes'; types: readonly CustomZoneType[] }
     | { type: 'removeLegendType'; id: string }
     // Does nothing if a type with this name and color already exists, or at the most there can be
     | { type: 'addCustomZoneType'; zoneType: CustomZoneType }
@@ -326,6 +329,22 @@ function changeTemplates(doc: MapDoc, action: TemplateAction): MapDoc {
         case 'addLegendType':
             if (doc.legend.length >= MAX_LEGEND_TYPES) return doc
             return { ...doc, legend: [...doc.legend, action.legendType] }
+        case 'addLegendTypes':
+            return {
+                ...doc,
+                legend: [...doc.legend, ...action.types].slice(
+                    0,
+                    MAX_LEGEND_TYPES,
+                ),
+            }
+        case 'addCustomZoneTypes':
+            return {
+                ...doc,
+                customZoneTypes: [
+                    ...doc.customZoneTypes,
+                    ...action.types,
+                ].slice(0, MAX_CUSTOM_ZONE_TYPES),
+            }
         case 'editLegendType':
             return {
                 ...doc,

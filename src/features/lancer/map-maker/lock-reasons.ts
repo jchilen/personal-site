@@ -23,6 +23,8 @@ export const LOCK_REASONS = {
     nothingToResize: 'Adjust a value to resize',
     noShift: 'Pick a shift direction before resizing',
     builtInZone: 'Only custom zones can be renamed',
+    noObjectTypes: 'No object types to save',
+    noCustomZones: 'No custom zones to save',
     alreadyInZones: 'Already in zones',
     legendFull: `There can't be more than ${MAX_LEGEND_TYPES} object types`,
     mapZonesFull: `The map can't have more than ${MAX_PLACED_ZONES} different zones`,

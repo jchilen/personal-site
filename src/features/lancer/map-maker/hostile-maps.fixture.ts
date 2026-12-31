@@ -2,8 +2,10 @@
 // rejected whole. Only test files import this
 
 const TILE = { color: '#137ece', height: 2, lastNumber: 2 }
-const LEGEND_TYPE = { id: 'a', ...TILE, footprint: 2, flipped: false }
-const ZONE_TYPE = { id: 'z', name: 'Fire', color: '#ff88001a', stampSize: 3 }
+const OBJECT_TYPE = { ...TILE, footprint: 2, flipped: false }
+const LEGEND_TYPE = { id: 'a', ...OBJECT_TYPE }
+const CUSTOM_ZONE = { name: 'Fire', color: '#ff88001a', stampSize: 3 }
+const ZONE_TYPE = { id: 'z', ...CUSTOM_ZONE }
 
 /** A save with some of everything, which loads */
 export const VALID_SAVE = {
@@ -388,6 +390,131 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
             '{"version"',
             `{"extra":${'['.repeat(5000)}${']'.repeat(5000)},"version"`,
         ),
+    ],
+]
+
+/** A file with only object types, which loads */
+export const VALID_OBJECT_TYPES = {
+    kind: 'object-types',
+    version: 1,
+    types: [{ ...OBJECT_TYPE, name: 'Hab' }, OBJECT_TYPE],
+}
+
+/** A file with only custom zones, which loads */
+export const VALID_ZONE_TYPES = {
+    kind: 'custom-zones',
+    version: 1,
+    types: [CUSTOM_ZONE],
+}
+
+/** What each file of object types or custom zones tries, and its text */
+export const HOSTILE_TYPES: readonly (readonly [string, string])[] = [
+    ...(
+        [
+            ['object types', VALID_OBJECT_TYPES, OBJECT_TYPE, 101],
+            ['custom zones', VALID_ZONE_TYPES, CUSTOM_ZONE, 25],
+        ] as const
+    ).flatMap(([what, file, type, tooMany]) => {
+        const text = JSON.stringify(file)
+        const withFields = (changes: Changes): string =>
+            JSON.stringify({ ...file, ...changes })
+        const withOne = (changes: Changes): string =>
+            withFields({ types: [type, { ...type, ...changes }] })
+        return (
+            [
+                ['half a file', text.slice(0, text.length / 2)],
+                ['two files in a row', text + text],
+                ...['__proto__', 'constructor', 'prototype'].flatMap((key) => [
+                    [
+                        `${key} in the file`,
+                        raw(text, '{"kind"', `{"${key}":{"a":1},"kind"`),
+                    ],
+                    [
+                        `${key} in a type`,
+                        raw(text, '[{', `[{"${key}":{"a":1},`),
+                    ],
+                ]),
+                ...['1', 0, -1, 1.5, null, undefined].map((version) => [
+                    `version ${JSON.stringify(version)}`,
+                    withFields({ version }),
+                ]),
+                ['an unknown kind', withFields({ kind: 'toString' })],
+                ['no kind', withFields({ kind: undefined })],
+                ...[undefined, null, 7, 'text', {}, [null], [[]], [7]].map(
+                    (types) => [
+                        `types that are ${JSON.stringify(types)}`,
+                        withFields({ types }),
+                    ],
+                ),
+                [
+                    `${tooMany} types`,
+                    withFields({ types: Array(tooMany).fill(type) }),
+                ],
+                ['100,000 types', withFields({ types: Array(1e5).fill(type) })],
+                ['a color that loads a picture', withOne({ color: URL_COLOR })],
+                [
+                    'an opacity the page never writes',
+                    withOne({ color: '#137ece81' }),
+                ],
+                ['no color', withOne({ color: undefined })],
+                ['a 31-character name', withOne({ name: 'a'.repeat(31) })],
+                ['a name that’s a number', withOne({ name: 7 })],
+                [
+                    'a right-to-left override in a name',
+                    withOne({ name: 'a\u202eb' }),
+                ],
+                [
+                    'an unknown field 5,000 deep',
+                    raw(
+                        text,
+                        '{"kind"',
+                        `{"extra":${'['.repeat(5000)}${']'.repeat(5000)},"kind"`,
+                    ),
+                ],
+            ] as [string, string][]
+        ).map(([title, text]) => [`${what}: ${title}`, text] as const)
+    }),
+    ...(
+        [
+            ['height 100', { height: 100, lastNumber: 100 }],
+            ['no height', { height: undefined }],
+            [
+                'going back from ∞ to ∞',
+                { height: 'infinite', lastNumber: 'infinite' },
+            ],
+            ['no footprint', { footprint: undefined }],
+            ['footprint 6', { footprint: 6 }],
+            ['flipped as text', { flipped: 'yes' }],
+        ] as const
+    ).map(
+        ([title, changes]) =>
+            [
+                `object types: ${title}`,
+                JSON.stringify({
+                    ...VALID_OBJECT_TYPES,
+                    types: [{ ...OBJECT_TYPE, ...changes }],
+                }),
+            ] as const,
+    ),
+    ...(
+        [
+            ['no name', { name: undefined }],
+            ['an empty name', { name: ' ' }],
+            ['stamp size 12', { stampSize: 12 }],
+        ] as const
+    ).map(
+        ([title, changes]) =>
+            [
+                `custom zones: ${title}`,
+                JSON.stringify({
+                    ...VALID_ZONE_TYPES,
+                    types: [{ ...CUSTOM_ZONE, ...changes }],
+                }),
+            ] as const,
+    ),
+    [
+        'object types in a file of custom zones',
+        JSON.stringify({ ...VALID_OBJECT_TYPES, kind: 'custom-zones' }),
     ],
 ]
 

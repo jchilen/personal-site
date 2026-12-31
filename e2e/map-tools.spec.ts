@@ -701,7 +701,7 @@ test.describe('with only the keyboard', () => {
         await tool(page, 'Guide').focus()
         await expect(cursor).toHaveCount(0)
         // Past the brush, which is one stop in the tab order
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 20; i++) {
             if (await area.evaluate((map) => map === document.activeElement))
                 break
             await page.keyboard.press('Tab')

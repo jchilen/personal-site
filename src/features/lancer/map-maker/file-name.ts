@@ -48,6 +48,14 @@ export function mapFileName({ name, grid }: MapDoc): string {
     return `${safeFileName(name)}-${sizeInName(grid)}.json`
 }
 
+/** "frontiers-ep-3-object-types.json". The map's size has nothing to do with these */
+export function typesFileName(
+    { name }: Pick<MapDoc, 'name'>,
+    types: 'object-types' | 'zones',
+): string {
+    return `${safeFileName(name)}-${types}.json`
+}
+
 /** "frontiers-ep-3-hex-50x50-87px.png". It only gives the tile size if it isn't the usual one */
 export function imageFileName(
     { name, grid }: MapDoc,

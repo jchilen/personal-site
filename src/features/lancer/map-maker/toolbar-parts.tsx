@@ -1,4 +1,4 @@
-import { Fragment, type ComponentType } from 'react'
+import { Fragment, type ComponentType, type Ref } from 'react'
 import {
     IconArrowBackUp,
     IconArrowForwardUp,
@@ -27,6 +27,7 @@ import type { MapEditor } from './use-map-editor'
 import { zoneLook } from './zones'
 
 type IconButtonProps = {
+    ref?: Ref<HTMLButtonElement>
     label: string
     icon: ComponentType
     lockedReason?: string
@@ -37,6 +38,7 @@ type IconButtonProps = {
 
 /** An icon-only toolbar button, with its name as a tooltip */
 export function IconButton({
+    ref,
     label,
     icon: Icon,
     lockedReason,
@@ -47,6 +49,7 @@ export function IconButton({
     return (
         <Hint label={lockedReason ?? label}>
             <Button
+                ref={ref}
                 type="button"
                 variant={variant}
                 size="icon-sm"

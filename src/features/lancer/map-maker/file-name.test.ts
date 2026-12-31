@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { imageFileName, mapFileName, safeFileName } from './file-name'
+import {
+    imageFileName,
+    mapFileName,
+    safeFileName,
+    typesFileName,
+} from './file-name'
 import { newMapDoc } from './map-state'
 
 describe('safeFileName', () => {
@@ -39,6 +44,11 @@ describe('file names', () => {
     test('a saved map', () => {
         expect(mapFileName(doc)).toBe('map-hex-50x40.json')
         expect(mapFileName(named)).toBe('frontiers-ep-3-hex-50x40.json')
+    })
+
+    test('object types and custom zones go without the map’s size', () => {
+        expect(typesFileName(doc, 'object-types')).toBe('map-object-types.json')
+        expect(typesFileName(named, 'zones')).toBe('frontiers-ep-3-zones.json')
     })
 
     test('an image gives its tile size only when it isn’t 100', () => {

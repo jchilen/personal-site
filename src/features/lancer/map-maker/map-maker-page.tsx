@@ -19,9 +19,10 @@ import { useFocusAfterRender } from '@/hooks/use-focus-after-render'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { cn } from 'cn'
 import { BrushBar } from './brush-bar'
-import { BrushPicker } from './brush-picker'
+import { BrushPicker, type TypesNotice } from './brush-picker'
 import { PEEK, TALL, type DrawerTab } from './drawer'
 import { ExportDialog } from './export-dialog'
+import { objectTypesToAdd, zoneTypesToAdd } from './legend'
 import { LOCK_REASONS } from './lock-reasons'
 import {
     DiscardDialog,
@@ -31,7 +32,12 @@ import {
     SettingsDialog,
 } from './map-dialogs'
 import { MapHelp } from './map-help'
-import { downloadMap, readMapFile } from './map-file'
+import {
+    downloadCustomZones,
+    downloadMap,
+    downloadObjectTypes,
+    readSavedFile,
+} from './map-file'
 import { LegendZonesPanel } from './map-panels'
 import {
     hasContent,
@@ -40,13 +46,14 @@ import {
     type LegendType,
     type MapDoc,
 } from './map-state'
+import { addedTypesText, loadProblem, type TypesKind } from './map-text'
 import { DesktopToolbar, PhoneToolbar } from './map-toolbar'
 import { MapView } from './map-view'
 import { NewMapForm } from './new-map-form'
 import type { MapSettings } from './page-settings'
 import { loadMapSettings, storeMapSettings } from './page-settings-storage'
 import { RejectedMapNotice } from './rejected-map-notice'
-import type { LoadProblem } from './saved-map'
+import type { FileKind, ObjectType, ZoneType } from './saved-map'
 import { DESKTOP_QUERY, SIDEWAYS_QUERY } from './screen-sizes'
 import { PhoneDrawer } from './phone-drawer'
 import { SelectedDetails, SelectedPanel } from './selected-panel'
@@ -64,6 +71,12 @@ const ResizeDialog = lazy(async () => ({
 }))
 
 const ERASER_STRIP_HEIGHT = 56
+
+/** Types from a file, which only has the ones it's for unless it's a whole map */
+type LoadedTypes = {
+    legend?: readonly ObjectType[]
+    customZoneTypes?: readonly ZoneType[]
+}
 
 type OpenDialog =
     | 'newMap'
@@ -99,7 +112,8 @@ export function MapMakerPage() {
     const [loadedMap, setLoadedMap] = useState<MapDoc | null>(null)
 
     // Kept while the message fades out
-    const [loadProblem, setLoadProblem] = useState<LoadProblem>('notAMap')
+    const [loadError, setLoadError] = useState('')
+    const [typesNotice, setTypesNotice] = useState<TypesNotice | null>(null)
 
     const [drawer, setDrawer] = useState<{
         isOpen: boolean
@@ -108,6 +122,8 @@ export function MapMakerPage() {
     }>({ isOpen: false, tab: 'legend', height: PEEK })
 
     const filePickerRef = useRef<HTMLInputElement>(null)
+    // What the file being picked is for
+    const wantedFile = useRef<FileKind>('map')
     const mapRef = useRef<HTMLDivElement>(null)
     const formTitleRef = useRef<HTMLElement>(null)
     const nameRef = useRef<HTMLTextAreaElement>(null)
@@ -130,6 +146,7 @@ export function MapMakerPage() {
         returnFocusTo.current = null
         editor.reset()
         changeDrawer({ isOpen: false })
+        setTypesNotice(null)
         focusAfterRender(() => mapRef.current)
         setMapNumber((number) => number + 1)
         setDialog(null)
@@ -169,17 +186,49 @@ export function MapMakerPage() {
         else setDialog('newMap')
     }
 
+    /** Adds the types from a file that aren't here yet, and says so */
+    function addTypes(
+        current: MapDoc,
+        kind: TypesKind,
+        { legend = [], customZoneTypes = [] }: LoadedTypes,
+    ): void {
+        let text
+        if (kind === 'objectTypes') {
+            const types = objectTypesToAdd(current.legend, legend)
+            dispatch({ type: 'addLegendTypes', types: types.added })
+            text = addedTypesText(kind, types)
+        } else {
+            const types = zoneTypesToAdd(
+                current.customZoneTypes,
+                customZoneTypes,
+            )
+            dispatch({ type: 'addCustomZoneTypes', types: types.added })
+            text = addedTypesText(kind, types)
+        }
+        setTypesNotice((last) => ({ id: (last?.id ?? 0) + 1, kind, text }))
+    }
+
     async function handleFile(event: ChangeEvent<HTMLInputElement>) {
         const input = event.currentTarget
         const file = input.files?.[0]
         if (!file) return
-        const { doc: next, problem } = await readMapFile(file)
+        const wanted = wantedFile.current
+        const loaded = await readSavedFile(file)
         // Cleared, so picking the same file again still counts as a change
         input.value = ''
-        if (!next) {
-            setLoadProblem(problem)
+        if (doc && wanted !== 'map') {
+            // A whole map has types too
+            if (loaded.kind === 'map') return addTypes(doc, wanted, loaded.doc)
+            if (loaded.kind === 'objectTypes' && loaded.kind === wanted)
+                return addTypes(doc, wanted, { legend: loaded.types })
+            if (loaded.kind === 'customZones' && loaded.kind === wanted)
+                return addTypes(doc, wanted, { customZoneTypes: loaded.types })
+        }
+        if (wanted !== 'map' || loaded.kind !== 'map') {
+            setLoadError(loadProblem(loaded, wanted, doc !== null))
             return openDialog('loadError')
         }
+        const next = loaded.doc
         if (!doc || !hasContent(doc)) return loadMap(next)
         setLoadedMap(next)
         openDialog('discard')
@@ -233,7 +282,11 @@ export function MapMakerPage() {
         )
     }
 
-    const pickFile = (): void => filePickerRef.current?.click()
+    function pickFile(wanted: FileKind): void {
+        wantedFile.current = wanted
+        filePickerRef.current?.click()
+    }
+
     const { brush } = editor
     const drawerIsOpen = !isDesktop && drawer.isOpen && doc !== null
     // While a color is picked from the map, the drawer is out of the way
@@ -272,6 +325,14 @@ export function MapMakerPage() {
         editor,
         onAddZone: addZone,
         onResetLegend: () => openDialog('resetLegend'),
+        onSaveTypes: (kind: TypesKind) => {
+            if (!doc) return
+            if (kind === 'objectTypes') downloadObjectTypes(doc)
+            else downloadCustomZones(doc)
+        },
+        onLoadTypes: pickFile,
+        typesNotice,
+        onDismissTypesNotice: () => setTypesNotice(null),
     }
 
     const toolbar = {
@@ -286,7 +347,7 @@ export function MapMakerPage() {
             setResizeWasOpened(true)
             openDialog('resize')
         },
-        onLoad: pickFile,
+        onLoad: () => pickFile('map'),
         onSave: () => doc && downloadMap(doc),
         onExport: () => openDialog('export'),
         onOpenHelp: () => openDialog('help'),
@@ -380,7 +441,7 @@ export function MapMakerPage() {
                         <EmptyMap
                             titleRef={formTitleRef}
                             onCreate={createMap}
-                            onLoad={pickFile}
+                            onLoad={() => pickFile('map')}
                         />
                     )}
                     {eraserStrip && (
@@ -513,12 +574,15 @@ export function MapMakerPage() {
             <ResetLegendDialog
                 {...dialogProps}
                 open={dialog === 'resetLegend'}
-                onReset={editor.resetLegend}
+                onReset={() => {
+                    editor.resetLegend()
+                    setTypesNotice(null)
+                }}
             />
             <LoadErrorDialog
                 {...dialogProps}
                 open={dialog === 'loadError'}
-                problem={loadProblem}
+                message={loadError}
             />
             <SettingsDialog
                 {...dialogProps}

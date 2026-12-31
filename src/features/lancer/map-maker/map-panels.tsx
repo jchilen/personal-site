@@ -1,5 +1,5 @@
 import { PanelHeader } from '@/components/panel-header'
-import { BrushPicker } from './brush-picker'
+import { BrushPicker, type TypesFiles } from './brush-picker'
 import type { MapDoc } from './map-state'
 import { SidePanel } from './side-panel'
 import type { MapEditor } from './use-map-editor'
@@ -9,7 +9,8 @@ export function LegendZonesPanel({
     editor,
     onAddZone,
     onResetLegend,
-}: {
+    ...typesFiles
+}: TypesFiles & {
     doc: MapDoc | null
     editor: MapEditor
     onAddZone: () => void
@@ -25,6 +26,7 @@ export function LegendZonesPanel({
                     editor={editor}
                     onAddZone={onAddZone}
                     onResetLegend={onResetLegend}
+                    {...typesFiles}
                 />
             ) : (
                 <>

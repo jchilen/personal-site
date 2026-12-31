@@ -1096,8 +1096,12 @@ test.describe('in the desktop layout', () => {
         await openMap(page, MAP)
         const stops = [
             button(page, 'Reset object types'),
+            button(page, 'Save object types'),
+            button(page, 'Load object types'),
             brush(page, 'Crates'),
             button(page, 'Add type'),
+            button(page, 'Save custom zones'),
+            button(page, 'Load custom zones'),
             brush(page, 'EZ'),
             button(page, 'Add custom zone'),
         ]

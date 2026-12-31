@@ -63,22 +63,86 @@ export function toSaved(doc: MapDoc): SavedMap {
     }
 }
 
-// Loading a map. A file can come from anyone, and may be made to break the page, so nothing in it is
+/** The version of files with only object types or only custom zones, which change apart from maps */
+export const TYPES_VERSION = 1
+
+// Without IDs, since each type gets a new one where it's loaded
+export type ObjectType = Omit<LegendType, 'id'>
+export type ZoneType = Omit<CustomZoneType, 'id'>
+
+// Written in the file as its `kind`. A map has none
+const TYPES_FILES = {
+    'object-types': 'objectTypes',
+    'custom-zones': 'customZones',
+} as const
+type SavedKind = keyof typeof TYPES_FILES
+
+type SavedTypes = {
+    kind: SavedKind
+    version: number
+    types: readonly (ObjectType | ZoneType)[]
+}
+
+/** The object types on their own, in a form JSON can hold */
+export function toSavedObjectTypes({ legend }: MapTemplates): SavedTypes {
+    return {
+        kind: 'object-types',
+        version: TYPES_VERSION,
+        types: legend.map(
+            ({ name, color, height, lastNumber, footprint, flipped }) => ({
+                name,
+                color,
+                height,
+                lastNumber,
+                footprint,
+                flipped,
+            }),
+        ),
+    }
+}
+
+/** The custom zones on their own. The built-in ones are always there, so they aren't saved */
+export function toSavedCustomZones({
+    customZoneTypes,
+}: MapTemplates): SavedTypes {
+    return {
+        kind: 'custom-zones',
+        version: TYPES_VERSION,
+        types: customZoneTypes.map(({ name, color, stampSize }) => ({
+            name,
+            color,
+            stampSize,
+        })),
+    }
+}
+
+// Loading a file. It can come from anyone, and may be made to break the page, so nothing in it is
 // trusted: one thing wrong rejects all of it, and what's right is copied out field by field
 
 /** The largest file worth reading. The largest map the page can make is smaller (see the tests) */
 export const MAX_FILE_BYTES = 2 * 1024 * 1024
 
-export type LoadProblem = 'notAMap' | 'tooLarge' | 'newerVersion'
 export type LoadedMap =
     | { doc: MapDoc; problem?: undefined }
-    | { doc?: undefined; problem: LoadProblem }
+    | { doc?: undefined; problem: 'notAMap' | 'newerVersion' }
 
-/** Stops reading the map. It never leaves this file */
-class NotAMap extends Error {}
+/** What a file from this page can hold: a whole map, or only the types to paint with */
+export type FileKind = 'map' | 'objectTypes' | 'customZones'
+
+/** What's in a file. `newerVersion` and `notOurs` can't be read any further */
+export type LoadedFile =
+    | { kind: 'map'; doc: MapDoc }
+    | { kind: 'objectTypes'; types: readonly ObjectType[] }
+    | { kind: 'customZones'; types: readonly ZoneType[] }
+    | { kind: 'newerVersion'; of: FileKind }
+    | { kind: 'notOurs' }
+    | { kind: 'tooLarge' }
+
+/** Stops reading the file. It never leaves this file */
+class NotOurs extends Error {}
 
 function check(isRight: boolean): asserts isRight {
-    if (!isRight) throw new NotAMap()
+    if (!isRight) throw new NotOurs()
 }
 
 /** An object from the file. Only `field` reads from it, and only a migration copies it whole */
@@ -366,18 +430,28 @@ function readZones(value: unknown, known: KnownCells): MapDoc['zones'] {
     return zones
 }
 
+function readObjectType(type: Fields): ObjectType {
+    const flipped = field(type, 'flipped')
+    check(typeof flipped === 'boolean')
+    return {
+        ...readFill(type),
+        footprint: readFootprint(field(type, 'footprint')),
+        flipped,
+    }
+}
+
+function readZoneType(type: Fields): ZoneType {
+    return {
+        ...readCustomZone(field(type, 'name'), field(type, 'color')),
+        stampSize: readFootprint(field(type, 'stampSize')),
+    }
+}
+
 function readLegend(value: unknown): readonly LegendType[] {
     const used = new Set<string>()
     return readList(value, MAX_LEGEND_TYPES).map((item) => {
         const type = readFields(item)
-        const flipped = field(type, 'flipped')
-        check(typeof flipped === 'boolean')
-        return {
-            id: readId(field(type, 'id'), used),
-            ...readFill(type),
-            footprint: readFootprint(field(type, 'footprint')),
-            flipped,
-        }
+        return { id: readId(field(type, 'id'), used), ...readObjectType(type) }
     })
 }
 
@@ -385,11 +459,7 @@ function readCustomZoneTypes(value: unknown): readonly CustomZoneType[] {
     const used = new Set<string>()
     return readList(value, MAX_CUSTOM_ZONE_TYPES).map((item) => {
         const type = readFields(item)
-        return {
-            id: readId(field(type, 'id'), used),
-            ...readCustomZone(field(type, 'name'), field(type, 'color')),
-            stampSize: readFootprint(field(type, 'stampSize')),
-        }
+        return { id: readId(field(type, 'id'), used), ...readZoneType(type) }
     })
 }
 
@@ -419,21 +489,55 @@ function readMap(save: Fields): MapDoc {
     }
 }
 
-/**
- * The map in a file's text, or in this browser's autosave. It's either all valid or it's rejected, and
- * this never throws
- */
-export function parseMap(text: string): LoadedMap {
+function readVersion(save: Fields): number {
+    const version = field(save, 'version')
+    check(Number.isSafeInteger(version) && Number(version) >= 1)
+    return Number(version)
+}
+
+function readTypesFile(save: Fields, savedKind: SavedKind): LoadedFile {
+    const kind = TYPES_FILES[savedKind]
+    if (readVersion(save) > TYPES_VERSION)
+        return { kind: 'newerVersion', of: kind }
+    const types = field(save, 'types')
+    return kind === 'objectTypes'
+        ? {
+              kind,
+              types: readList(types, MAX_LEGEND_TYPES).map((type) =>
+                  readObjectType(readFields(type)),
+              ),
+          }
+        : {
+              kind,
+              types: readList(types, MAX_CUSTOM_ZONE_TYPES).map((type) =>
+                  readZoneType(readFields(type)),
+              ),
+          }
+}
+
+/** What a file's text holds. It's either all valid or it's rejected, and this never throws */
+export function parseFile(text: string): LoadedFile {
     try {
         const save: unknown = JSON.parse(text)
         checkKeys(save)
         check(isFields(save))
-        const version = field(save, 'version')
-        check(Number.isSafeInteger(version) && Number(version) >= 1)
-        if (Number(version) > SAVE_VERSION) return { problem: 'newerVersion' }
-        return { doc: readMap(toCurrentVersion(save)) }
+        const savedKind = field(save, 'kind')
+        if (savedKind === 'object-types' || savedKind === 'custom-zones')
+            return readTypesFile(save, savedKind)
+        if (readVersion(save) > SAVE_VERSION)
+            return { kind: 'newerVersion', of: 'map' }
+        return { kind: 'map', doc: readMap(toCurrentVersion(save)) }
     } catch {
         // Nothing about the error is shown or logged, since it can quote the file
-        return { problem: 'notAMap' }
+        return { kind: 'notOurs' }
     }
+}
+
+/** The map in this browser's autosave, or in a file's text */
+export function parseMap(text: string): LoadedMap {
+    const file = parseFile(text)
+    if (file.kind === 'map') return { doc: file.doc }
+    return file.kind === 'newerVersion' && file.of === 'map'
+        ? { problem: 'newerVersion' }
+        : { problem: 'notAMap' }
 }

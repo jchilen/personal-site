@@ -1,6 +1,13 @@
-import { mapFileName } from './file-name'
+import { mapFileName, typesFileName } from './file-name'
 import type { MapDoc } from './map-state'
-import { MAX_FILE_BYTES, parseMap, toSaved, type LoadedMap } from './saved-map'
+import {
+    MAX_FILE_BYTES,
+    parseFile,
+    toSaved,
+    toSavedCustomZones,
+    toSavedObjectTypes,
+    type LoadedFile,
+} from './saved-map'
 
 export function downloadFile(file: Blob, name: string): void {
     const url = URL.createObjectURL(file)
@@ -12,23 +19,39 @@ export function downloadFile(file: Blob, name: string): void {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-/** Downloads the map as a JSON file */
-export function downloadMap(doc: MapDoc): void {
-    const file = new Blob([JSON.stringify(toSaved(doc))], {
+function downloadJson(content: object, name: string): void {
+    const file = new Blob([JSON.stringify(content)], {
         type: 'application/json',
     })
-    downloadFile(file, mapFileName(doc))
+    downloadFile(file, name)
 }
 
-/** The map in a file, or why it can't be loaded. Its name and type prove nothing, so neither is checked */
-export async function readMapFile(file: File): Promise<LoadedMap> {
+/** Downloads the map as a JSON file */
+export function downloadMap(doc: MapDoc): void {
+    downloadJson(toSaved(doc), mapFileName(doc))
+}
+
+/** Downloads only the object types, to use with other maps */
+export function downloadObjectTypes(doc: MapDoc): void {
+    downloadJson(toSavedObjectTypes(doc), typesFileName(doc, 'object-types'))
+}
+
+/** Downloads only the custom zones, to use with other maps */
+export function downloadCustomZones(doc: MapDoc): void {
+    downloadJson(toSavedCustomZones(doc), typesFileName(doc, 'zones'))
+}
+
+/** What's in a file, or why it can't be loaded. Its name and type prove nothing, so neither is checked */
+export async function readSavedFile(file: File): Promise<LoadedFile> {
     // Before reading it, so a huge file can't use up the browser's memory
-    if (file.size > MAX_FILE_BYTES) return { problem: 'tooLarge' }
+    if (file.size > MAX_FILE_BYTES) return { kind: 'tooLarge' }
     try {
         const bytes = await file.arrayBuffer()
         // Strict, so a file that isn't text is rejected here
-        return parseMap(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+        return parseFile(
+            new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+        )
     } catch {
-        return { problem: 'notAMap' }
+        return { kind: 'notOurs' }
     }
 }

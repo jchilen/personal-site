@@ -1,5 +1,10 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
-import { IconPlus, IconRestore } from '@tabler/icons-react'
+import {
+    IconDeviceFloppy,
+    IconPlus,
+    IconRestore,
+    IconUpload,
+} from '@tabler/icons-react'
 import { ToggleGroup } from 'radix-ui'
 import { cn } from 'cn'
 import {
@@ -16,6 +21,7 @@ import { useFlip } from '@/hooks/use-flip'
 import { useFocusAfterRender } from '@/hooks/use-focus-after-render'
 import { neighborAfterRemoval } from '@/lib/focus'
 import { isDeleteKey } from './input-mapping'
+import { LoadedTypesNotice } from './loaded-types-notice'
 import { LOCK_REASONS } from './lock-reasons'
 import {
     canPlaceZone,
@@ -27,7 +33,7 @@ import {
     type LegendType,
     type MapDoc,
 } from './map-state'
-import { footprintLabel, titleOf, zoneTitle } from './map-text'
+import { footprintLabel, titleOf, zoneTitle, type TypesKind } from './map-text'
 import { solidColor } from './palette'
 import { ObjectSwatch } from './swatches'
 import { IconButton } from './toolbar-parts'
@@ -43,6 +49,7 @@ import {
 
 const focusClass =
     'outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
+const headerButtonsClass = 'absolute -top-1 right-3 flex gap-0.5'
 const appearClass = cn('animate-in duration-200 fade-in-0', reducedMotionClass)
 
 type Option = { value: string; choice: BrushChoice }
@@ -55,7 +62,28 @@ function zoneOption(zone: ZoneKey): Option {
     return { value: `zone ${zone}`, choice: { layer: 'zone', zone } }
 }
 
-type BrushPickerProps = {
+/** What the last load of object types or custom zones did */
+export type TypesNotice = {
+    /** New for each load, so the same words are read out again */
+    id: number
+    kind: TypesKind
+    text: string
+}
+
+/** Saving and loading object types or custom zones without the rest of the map */
+export type TypesFiles = {
+    onSaveTypes: (kind: TypesKind) => void
+    onLoadTypes: (kind: TypesKind) => void
+    typesNotice: TypesNotice | null
+    onDismissTypesNotice: () => void
+}
+
+const TYPES_FILE_LABELS = {
+    objectTypes: { save: 'Save object types', load: 'Load object types' },
+    customZones: { save: 'Save custom zones', load: 'Load custom zones' },
+} as const
+
+type BrushPickerProps = TypesFiles & {
     /** The phone layout has a tab for each part, titled by the tab. Desktop shows both */
     part?: 'legend' | 'zones'
     doc: MapDoc
@@ -73,6 +101,10 @@ export function BrushPicker({
     editor,
     onAddZone,
     onResetLegend,
+    onSaveTypes,
+    onLoadTypes,
+    typesNotice,
+    onDismissTypesNotice,
 }: BrushPickerProps) {
     const { grid, legend, customZoneTypes } = doc
     // Two custom types edited to match are the same zone, so they share a chip
@@ -101,6 +133,8 @@ export function BrushPicker({
 
     const rows = useRef(new Map<string, HTMLElement>())
     const addTypeRef = useRef<HTMLButtonElement>(null)
+    const loadTypesRef = useRef<HTMLButtonElement>(null)
+    const loadZonesRef = useRef<HTMLButtonElement>(null)
     const flip = useFlip<string>()
     const focusAfterRender = useFocusAfterRender()
 
@@ -151,6 +185,55 @@ export function BrushPicker({
         )
     }
 
+    const loadRefs = { objectTypes: loadTypesRef, customZones: loadZonesRef }
+
+    function fileButtons(
+        kind: TypesKind,
+        variant: 'ghost' | 'outline',
+        className?: string,
+    ) {
+        const labels = TYPES_FILE_LABELS[kind]
+        const [types, noTypes] =
+            kind === 'objectTypes'
+                ? [legend, LOCK_REASONS.noObjectTypes]
+                : [customZoneTypes, LOCK_REASONS.noCustomZones]
+        return (
+            <>
+                <IconButton
+                    label={labels.save}
+                    icon={IconDeviceFloppy}
+                    variant={variant}
+                    className={className}
+                    lockedReason={types.length === 0 ? noTypes : undefined}
+                    onClick={() => onSaveTypes(kind)}
+                />
+                <IconButton
+                    ref={loadRefs[kind]}
+                    label={labels.load}
+                    icon={IconUpload}
+                    variant={variant}
+                    className={className}
+                    onClick={() => onLoadTypes(kind)}
+                />
+            </>
+        )
+    }
+
+    function notice(kind: TypesKind, className?: string) {
+        if (typesNotice?.kind !== kind) return null
+        return (
+            <LoadedTypesNotice
+                key={typesNotice.id}
+                text={typesNotice.text}
+                className={className}
+                onDismiss={() => {
+                    onDismissTypesNotice()
+                    focusAfterRender(() => loadRefs[kind].current)
+                }}
+            />
+        )
+    }
+
     // One choice, but a group for each list. Tabbing into a group goes straight to its lit item, so any
     // other button inside it and before that item would be skipped
     const groupProps = {
@@ -176,11 +259,13 @@ export function BrushPicker({
             {!part && (
                 <div className="relative">
                     <PanelHeader label="Objects" />
-                    <div className="absolute -top-1 right-3">
+                    <div className={headerButtonsClass}>
                         {resetButton('ghost', 'size-7')}
+                        {fileButtons('objectTypes', 'ghost', 'size-7')}
                     </div>
                 </div>
             )}
+            {!part && notice('objectTypes', 'mx-3')}
             {part !== 'zones' && (
                 <div className="flex flex-col gap-1 px-3">
                     <ToggleGroup.Root
@@ -259,8 +344,14 @@ export function BrushPicker({
                                 Add type
                             </Button>
                         </Hint>
-                        {part && resetButton('outline')}
+                        {part && (
+                            <>
+                                {resetButton('outline')}
+                                {fileButtons('objectTypes', 'outline')}
+                            </>
+                        )}
                     </div>
+                    {part && notice('objectTypes', 'mt-1')}
                 </div>
             )}
             {!part && (
@@ -268,9 +359,15 @@ export function BrushPicker({
                     ref={flip.ref('zones title')}
                     className="border-t pt-(--card-spacing)"
                 >
-                    <PanelHeader label="Zones" />
+                    <div className="relative">
+                        <PanelHeader label="Zones" />
+                        <div className={headerButtonsClass}>
+                            {fileButtons('customZones', 'ghost', 'size-7')}
+                        </div>
+                    </div>
                 </div>
             )}
+            {!part && notice('customZones', 'mx-3')}
             {part !== 'legend' && (
                 <div
                     ref={flip.ref('zones')}
@@ -339,25 +436,30 @@ export function BrushPicker({
                             )
                         })}
                     </ToggleGroup.Root>
-                    <Hint label={addZoneLockedReason}>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            aria-disabled={addZoneLockedReason !== null}
-                            className={cn(
-                                addZoneLockedReason && lockedButtonClass,
-                            )}
-                            onClick={() => {
-                                if (addZoneLockedReason) return
-                                flip.measure()
-                                onAddZone()
-                            }}
-                        >
-                            <IconPlus data-icon="inline-start" />
-                            Add custom zone
-                        </Button>
-                    </Hint>
+                    <div className="flex gap-1.5">
+                        <Hint label={addZoneLockedReason}>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                aria-disabled={addZoneLockedReason !== null}
+                                className={cn(
+                                    'flex-1',
+                                    addZoneLockedReason && lockedButtonClass,
+                                )}
+                                onClick={() => {
+                                    if (addZoneLockedReason) return
+                                    flip.measure()
+                                    onAddZone()
+                                }}
+                            >
+                                <IconPlus data-icon="inline-start" />
+                                Add custom zone
+                            </Button>
+                        </Hint>
+                        {part && fileButtons('customZones', 'outline')}
+                    </div>
+                    {part && notice('customZones')}
                 </div>
             )}
         </div>

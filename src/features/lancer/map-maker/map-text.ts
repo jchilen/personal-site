@@ -2,15 +2,18 @@ import { cellId } from '@/lib/grid/cells'
 import type { Cell, FootprintSize, Size } from '@/lib/grid/types'
 import type { MapObject, ZoneArea } from './derive'
 import type { StepKind } from './history'
+import type { TypesToAdd } from './legend'
 import {
     gridFor,
+    MAX_CUSTOM_ZONE_TYPES,
+    MAX_LEGEND_TYPES,
     type GridKind,
     type GridSize,
     type Height,
     type TileFill,
 } from './map-state'
 import type { ImageFormat } from './page-settings'
-import type { LoadProblem } from './saved-map'
+import type { FileKind, LoadedFile } from './saved-map'
 import type { Selected, Thing } from './selection'
 import { footprintShape } from './tools'
 import { zoneLook, type ZoneKey } from './zones'
@@ -37,11 +40,66 @@ export function exportSizeLabel(
     return pixelSizeLabel(gridFor(size).pixelSize(tileSize))
 }
 
-/** Why a file wasn't loaded */
-export const LOAD_PROBLEMS: Record<LoadProblem, string> = {
-    notAMap: "That file isn't a map from this page.",
-    tooLarge: 'That file is too large to be a map.',
-    newerVersion: 'That map was saved by a newer version of this page.',
+export type TypesKind = Exclude<FileKind, 'map'>
+
+const TYPES_WORDS = {
+    objectTypes: {
+        one: 'object type',
+        heading: 'Objects',
+        max: MAX_LEGEND_TYPES,
+    },
+    customZones: {
+        one: 'custom zone',
+        heading: 'Zones',
+        max: MAX_CUSTOM_ZONE_TYPES,
+    },
+} as const satisfies Record<TypesKind, unknown>
+
+/** Why a file wasn't loaded, for whoever wanted a map or only some types from it */
+export function loadProblem(
+    file: LoadedFile,
+    wanted: FileKind,
+    hasMap: boolean,
+): string {
+    const kind = file.kind === 'newerVersion' ? file.of : file.kind
+    if ((kind === 'objectTypes' || kind === 'customZones') && kind !== wanted) {
+        const { one, heading } = TYPES_WORDS[kind]
+        // The icons aren't there until there's a map
+        const how = hasMap ? 'Load' : 'Make a map first, then load'
+        return `That file only has ${one}s. ${how} them with the icon next to ${heading}.`
+    }
+    const isMap = wanted === 'map'
+    if (file.kind === 'newerVersion')
+        return `That ${kind === 'map' ? 'map' : 'file'} was saved by a newer version of this page.`
+    if (file.kind === 'tooLarge')
+        return isMap
+            ? 'That file is too large to be a map.'
+            : 'That file is too large to be from this page.'
+    return isMap
+        ? "That file isn't a map from this page."
+        : `That file doesn't have ${TYPES_WORDS[wanted].one}s from this page.`
+}
+
+/** What loading types from a file did: "Added 3 object types. 2 were already here." */
+export function addedTypesText(
+    kind: TypesKind,
+    { added, alreadyHere, noRoom }: TypesToAdd<unknown>,
+): string {
+    const { one, max } = TYPES_WORDS[kind]
+    const were = (count: number): string =>
+        `${count} ${count === 1 ? 'was' : 'were'}`
+    if (added.length + alreadyHere + noRoom === 0)
+        return `That file has no ${one}s.`
+    return [
+        ...(added.length > 0 ? [`Added ${counted(added.length, one)}.`] : []),
+        ...(added.length + noRoom === 0 ? [`No new ${one}s.`] : []),
+        ...(alreadyHere > 0 ? [`${were(alreadyHere)} already here.`] : []),
+        ...(noRoom > 0
+            ? [
+                  `${were(noRoom)} skipped, since there can't be more than ${max} ${one}s.`,
+              ]
+            : []),
+    ].join(' ')
 }
 
 export const IMAGE_FORMAT_NAMES: Record<ImageFormat, string> = {

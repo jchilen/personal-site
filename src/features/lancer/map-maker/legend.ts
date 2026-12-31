@@ -1,6 +1,8 @@
 import {
     isHeight,
+    MAX_CUSTOM_ZONE_TYPES,
     MAX_HEIGHT,
+    MAX_LEGEND_TYPES,
     type CustomZoneType,
     type Height,
     type LegendType,
@@ -8,7 +10,8 @@ import {
     type TileFill,
 } from './map-state'
 import { nextColor, solidColor, withOpacity } from './palette'
-import { DEFAULT_ZONE_OPACITY } from './zones'
+import type { ObjectType, ZoneType } from './saved-map'
+import { customZoneKey, DEFAULT_ZONE_OPACITY } from './zones'
 
 // Changes to the legend's types, custom zones, and what's selected, as plain decisions.
 
@@ -88,4 +91,57 @@ export function newCustomZoneType(
         ),
         stampSize: 1,
     }
+}
+
+/** Loaded types that can be added, and how many can't */
+export type TypesToAdd<T> = {
+    added: readonly T[]
+    /** Exactly the same as one that's there */
+    alreadyHere: number
+    /** Past the most there can be */
+    noRoom: number
+}
+
+function sortLoaded<T>(
+    current: readonly T[],
+    loaded: readonly T[],
+    keyOf: (type: T) => string,
+    max: number,
+): TypesToAdd<T & { id: string }> {
+    const keys = new Set(current.map(keyOf))
+    const isNew = loaded.filter((type) => {
+        const key = keyOf(type)
+        if (keys.has(key)) return false
+        keys.add(key)
+        return true
+    })
+    const added = isNew.slice(0, Math.max(0, max - current.length))
+    return {
+        // A map's own IDs would clash, since every map starts with the same types
+        added: added.map((type) => ({ ...type, id: crypto.randomUUID() })),
+        alreadyHere: loaded.length - isNew.length,
+        noRoom: isNew.length - added.length,
+    }
+}
+
+/** Everything about an object type that shows. The number to go back to from ∞ doesn't */
+function objectTypeKey(type: ObjectType): string {
+    const { name = '', color, height, footprint, flipped } = type
+    const isTurned = footprint === 2 && flipped
+    return JSON.stringify([name, color, height, footprint, isTurned])
+}
+
+export function objectTypesToAdd(
+    current: readonly ObjectType[],
+    loaded: readonly ObjectType[],
+): TypesToAdd<LegendType> {
+    return sortLoaded(current, loaded, objectTypeKey, MAX_LEGEND_TYPES)
+}
+
+/** Two with the same name and color are one zone, whatever their footprints */
+export function zoneTypesToAdd(
+    current: readonly ZoneType[],
+    loaded: readonly ZoneType[],
+): TypesToAdd<CustomZoneType> {
+    return sortLoaded(current, loaded, customZoneKey, MAX_CUSTOM_ZONE_TYPES)
 }
