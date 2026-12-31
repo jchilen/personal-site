@@ -1,5 +1,10 @@
 import type { ReactNode, Ref, RefObject } from 'react'
-import { IconCopy, IconPlus, IconTrash } from '@tabler/icons-react'
+import {
+    IconCopy,
+    IconPlus,
+    IconScissors,
+    IconTrash,
+} from '@tabler/icons-react'
 import { cn } from 'cn'
 import { EffectToggle } from '@/components/effect-toggle'
 import { lockedButtonClass, lockedClass } from '@/components/field-styles'
@@ -43,6 +48,7 @@ export type SelectedDetailsProps = {
     /** With "Add to selection", since phones have no Ctrl or Shift */
     phoneLayout?: boolean
     onCopySelected: () => void
+    onCutSelected: () => void
     onDeleteSelected: () => void
     onDeleteLegendType: (type: LegendType) => void
     onDeleteCustomZone: (type: CustomZoneType) => void
@@ -203,21 +209,40 @@ function PastingDetails({
     )
 }
 
-function CopyButton({ onCopySelected, phoneLayout }: SelectedDetailsProps) {
-    const keys = isMac() ? 'Cmd + C' : 'Ctrl + C'
-    const hint = 'Copy, then place with Stamp'
+function CopyAndCut({
+    onCopySelected,
+    onCutSelected,
+    phoneLayout,
+}: SelectedDetailsProps) {
+    const modifier = isMac() ? 'Cmd' : 'Ctrl'
+    const hint = (does: string, key: string): string =>
+        phoneLayout ? does : `${does} (${modifier} + ${key})`
+    const buttonClass = 'h-8 flex-1 short-desktop:h-7'
     return (
-        <Hint label={phoneLayout ? hint : `${hint} (${keys})`}>
-            <Button
-                type="button"
-                variant="outline"
-                onClick={onCopySelected}
-                className="h-8 short-desktop:h-7"
-            >
-                <IconCopy data-icon="inline-start" />
-                Copy
-            </Button>
-        </Hint>
+        <div className="flex gap-2">
+            <Hint label={hint('Copy, then place with Stamp', 'C')}>
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onCopySelected}
+                    className={buttonClass}
+                >
+                    <IconCopy data-icon="inline-start" />
+                    Copy
+                </Button>
+            </Hint>
+            <Hint label={hint('Cut, then place with Stamp', 'X')}>
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onCutSelected}
+                    className={buttonClass}
+                >
+                    <IconScissors data-icon="inline-start" />
+                    Cut
+                </Button>
+            </Hint>
+        </div>
     )
 }
 
@@ -421,7 +446,7 @@ function SeveralDetails(props: SelectionDetailsProps) {
                     />
                 </>
             )}
-            <CopyButton {...props} />
+            <CopyAndCut {...props} />
             <DeleteButton label={deleteLabel()} onClick={onDeleteSelected} />
         </Details>
     )
@@ -442,7 +467,7 @@ function TilesDetails(props: SelectionDetailsProps) {
                 }
             />
             <AddToSelection {...props} />
-            <CopyButton {...props} />
+            <CopyAndCut {...props} />
             <DeleteButton
                 label={cells.size === 1 ? 'Delete tile' : 'Delete tiles'}
                 onClick={onDeleteSelected}
@@ -484,7 +509,7 @@ function WholeDetails(props: SelectionDetailsProps) {
                         editor.editSelected({ color }, run)
                     }
                 />
-                <CopyButton {...props} />
+                <CopyAndCut {...props} />
                 <DeleteButton
                     label="Delete object"
                     onClick={onDeleteSelected}
@@ -530,7 +555,7 @@ function WholeDetails(props: SelectionDetailsProps) {
                     />
                 </>
             )}
-            <CopyButton {...props} />
+            <CopyAndCut {...props} />
             <DeleteButton label="Delete zone" onClick={onDeleteSelected} />
         </Details>
     )

@@ -65,6 +65,7 @@ const SHORTCUTS: readonly Shortcut[] = [
     { keys: ['Ctrl', 'Z'], does: 'Undo' },
     { keys: ['Ctrl', 'Shift', 'Z'], does: 'Redo' },
     { keys: ['Ctrl', 'C'], does: "Copies what's selected" },
+    { keys: ['Ctrl', 'X'], does: "Cuts what's selected" },
     { keys: ['Ctrl', 'V'], does: 'Pastes the last copy' },
     { keys: ['[', ']'], either: true, does: 'Smaller or bigger eraser' },
     { keys: ['Esc'], does: 'Clears the selection, or stops pasting' },
@@ -285,8 +286,9 @@ const CHAPTERS: Chapter[] = [
                 <p>
                     <Name>Ctrl + C</Name> copies what's selected and switches to
                     Stamp. Each click places a copy, until you press Esc or pick
-                    another tool. <Name>Ctrl + V</Name> brings the last copy
-                    back.
+                    another tool. <Name>Ctrl + X</Name> does the same, but
+                    removes what's selected. <Name>Ctrl + V</Name> brings the
+                    last copy back.
                 </p>
                 <p>
                     Each line in the right-click list has button for deleting

@@ -6,7 +6,9 @@ import { pageKeyAction, type PageKeyAction } from './input-mapping'
 const HAS_ITS_OWN_KEYS =
     'input, textarea, select, [contenteditable], [role="menu"], [role="dialog"]:not([data-vaul-drawer]), [role="alertdialog"]'
 
-/** Undo, redo, copy, paste, eraser size and Esc, wherever focus is on the page */
+const BROWSER_HAS_TOO: readonly PageKeyAction[] = ['copy', 'cut', 'paste']
+
+/** Undo, redo, copy, cut, paste, eraser size and Esc, wherever focus is on the page */
 export function usePageKeys(
     enabled: boolean,
     actions: Record<PageKeyAction, () => void>,
@@ -20,7 +22,7 @@ export function usePageKeys(
         const action = pageKeyAction(event)
         if (!action) return
         // The browser's own copy still works, for text selected elsewhere on the page
-        if (action !== 'copy' && action !== 'paste') event.preventDefault()
+        if (!BROWSER_HAS_TOO.includes(action)) event.preventDefault()
         actions[action]()
     })
 

@@ -136,6 +136,8 @@ export type MapEditor = BrushControls & {
     pasting: MapCopy | null
     /** Copies what's selected and starts pasting it. Does nothing if nothing is */
     copy: () => void
+    /** The same, but takes what's selected off the map */
+    cut: () => void
     /** Starts pasting the last copy, if there is one from this kind of grid */
     paste: () => void
     thingsAt: (id: CellId) => Thing[]
@@ -318,7 +320,10 @@ export function useMapEditor(
         announce(`Placed ${placed}`)
     }
 
-    function startPasting(copy: MapCopy, verb: 'Copied' | 'Pasting'): void {
+    function startPasting(
+        copy: MapCopy,
+        verb: 'Copied' | 'Cut' | 'Pasting',
+    ): void {
         setPlacing(null)
         setTool('stamp')
         setSelected([])
@@ -472,8 +477,8 @@ export function useMapEditor(
         } else if (size > 0) announce(`Drew ${tileCount(size)}`)
     }
 
-    function deleteAll(parts: readonly Selected[]): void {
-        dispatch({ type: 'beginStep', kind: 'delete' })
+    function remove(parts: readonly Selected[], kind: 'delete' | 'cut'): void {
+        dispatch({ type: 'beginStep', kind })
         for (const { thing, cells } of parts) {
             dispatch(
                 thing.layer === 'zone'
@@ -482,7 +487,20 @@ export function useMapEditor(
             )
         }
         dispatch({ type: 'endStep' })
+    }
+
+    function deleteAll(parts: readonly Selected[]): void {
+        remove(parts, 'delete')
         announce(`Deleted ${selectionInText(parts)}`)
+    }
+
+    function takeCopy(verb: 'Copied' | 'Cut'): void {
+        if (!doc || stroke.current) return
+        const copy = copySelected(doc, selected)
+        if (!copy) return
+        if (verb === 'Cut') remove(selected, 'cut')
+        setCopied(copy)
+        startPasting(copy, verb)
     }
 
     function editSelected(changes: SelectedChanges, run = 0): void {
@@ -635,13 +653,8 @@ export function useMapEditor(
                   ? 'pasting'
                   : brushOrNothing,
         pasting,
-        copy: () => {
-            if (!doc || stroke.current) return
-            const copy = copySelected(doc, selected)
-            if (!copy) return
-            setCopied(copy)
-            startPasting(copy, 'Copied')
-        },
+        copy: () => takeCopy('Copied'),
+        cut: () => takeCopy('Cut'),
         paste: () => {
             if (stroke.current || pasting) return
             if (copied && copied.kind === doc?.grid.kind) {

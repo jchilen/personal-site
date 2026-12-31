@@ -126,6 +126,7 @@ for (const width of [1280, 375, 320]) {
             /^Ctrl \+ Z\s*Undo$/,
             /^Ctrl \+ Shift \+ Z\s*Redo$/,
             /^Ctrl \+ C\s*Copies what's selected$/,
+            /^Ctrl \+ X\s*Cuts what's selected$/,
             /^Ctrl \+ V\s*Pastes the last copy$/,
             /^\[ or \]\s*Smaller or bigger eraser$/,
             /^Esc\s*Clears the selection, or stops pasting$/,

@@ -220,10 +220,10 @@ export function MapMakerPage() {
     }
 
     /** From the keyboard, focus only moves if what had it goes away with the selection */
-    function copyWithKeys(): void {
+    function withKeys(copyOrCut: () => void): void {
         if (editor.selected.length === 0) return
         const { activeElement } = document
-        editor.copy()
+        copyOrCut()
         focusAfterRender(() =>
             activeElement instanceof HTMLElement && activeElement.isConnected
                 ? activeElement
@@ -253,6 +253,10 @@ export function MapMakerPage() {
         // These buttons go away with the selection
         onCopySelected: () => {
             editor.copy()
+            focusAfterSelection()?.focus()
+        },
+        onCutSelected: () => {
+            editor.cut()
             focusAfterSelection()?.focus()
         },
         onDeleteSelected: () => {
@@ -298,7 +302,8 @@ export function MapMakerPage() {
     usePageKeys(doc !== null && dialog === null, {
         undo: editor.undo,
         redo: editor.redo,
-        copy: copyWithKeys,
+        copy: () => withKeys(editor.copy),
+        cut: () => withKeys(editor.cut),
         paste: editor.paste,
         smaller: () => editor.stepEraserSize(-1),
         bigger: () => editor.stepEraserSize(1),

@@ -263,6 +263,7 @@ describe('keys for the tools', () => {
             { ...NONE, metaKey: true },
         ]) {
             expect(pageKeyAction({ ...held, key: 'c' })).toBe('copy')
+            expect(pageKeyAction({ ...held, key: 'x' })).toBe('cut')
             expect(pageKeyAction({ ...held, key: 'v' })).toBe('paste')
             // Opens the browser's own tools
             expect(

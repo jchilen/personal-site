@@ -11,7 +11,7 @@ export const MAX_UNDO_STEPS = 200
 
 /** What a step did, for announcing "Undid stamp" */
 export type StepKind =
-    'stamp' | 'paste' | 'draw' | 'erase' | 'edit' | 'delete' | 'resize'
+    'stamp' | 'cut' | 'paste' | 'draw' | 'erase' | 'edit' | 'delete' | 'resize'
 
 type BeforeAfter<T> = { before: T; after: T }
 

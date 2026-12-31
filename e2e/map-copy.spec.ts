@@ -44,6 +44,8 @@ const panelTitle = (page: Page, name: string): Locator =>
     page.getByRole('heading', { name, exact: true })
 const copyButton = (page: Page): Locator =>
     page.getByRole('button', { name: 'Copy', exact: true })
+const cutButton = (page: Page): Locator =>
+    page.getByRole('button', { name: 'Cut', exact: true })
 const ghost = (page: Page): Locator =>
     page.getByTestId('paste-preview').getByTestId('ghost')
 
@@ -139,6 +141,82 @@ test.describe('with a mouse and keyboard', () => {
         await expect(ghost(page)).toHaveCount(0)
         await click(page, area, 9, 8)
         await expectSays(page, 'Nothing selected')
+    })
+
+    test('Ctrl + X takes it off the map, and each paste is a step of its own', async ({
+        page,
+    }) => {
+        const area = await openMap(page, MAP)
+        await tool(page, 'Select').click()
+        await click(page, area, 1, 1)
+        await expectSays(page, 'Selected Hab block')
+        await page.keyboard.press('ControlOrMeta+x')
+        await expectSays(page, 'Cut Hab block')
+        await expectTiles(page, 'Hab block', [])
+        await expect(tool(page, 'Stamp')).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        )
+        await expect(panelTitle(page, 'Pasting Hab block')).toBeVisible()
+        await click(page, area, 5, 5)
+        await click(page, area, 5, 8)
+        const first = ['4,5', '5,5', '6,5']
+        await expectTiles(page, 'Hab block', [...first, '4,8', '5,8', '6,8'])
+
+        await page.keyboard.press('Control+z')
+        await expectTiles(page, 'Hab block', first)
+        await page.keyboard.press('Control+z')
+        await expectTiles(page, 'Hab block', [])
+        await page.keyboard.press('Control+z')
+        await expectSays(page, 'Undid cut')
+        await expectTiles(page, 'Hab block', HAB_TILES)
+    })
+
+    test('Esc after cutting leaves it cut, and one undo brings all of it back', async ({
+        page,
+    }) => {
+        const area = await openMap(page, MAP)
+        await tool(page, 'Select').click()
+        await click(page, area, 1, 1)
+        await page.keyboard.down('Shift')
+        await click(page, area, 2, 2)
+        await page.keyboard.up('Shift')
+        await cutButton(page).hover()
+        await expect(page.getByRole('tooltip')).toHaveText(
+            /^Cut, then place with Stamp \((Ctrl|Cmd) \+ X\)$/,
+        )
+        await cutButton(page).click()
+        await expectSays(page, 'Cut 1 object and 1 zone')
+        await expect(area).toBeFocused()
+        await page.keyboard.press('Escape')
+        await expectSays(page, 'Stopped pasting')
+        await expectTiles(page, 'Hab block', [])
+        await expectZone(page, 'EZ', [])
+        await page.keyboard.press('Control+z')
+        await expectTiles(page, 'Hab block', HAB_TILES)
+        await expectZone(page, 'EZ', ['2,2'])
+    })
+
+    test('cutting text in a field, or with nothing selected, leaves the map alone', async ({
+        page,
+    }) => {
+        const area = await openMap(page, MAP)
+        await tool(page, 'Select').click()
+        await page.keyboard.press('Control+x')
+        await expect(tool(page, 'Select')).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        )
+        await click(page, area, 1, 1)
+        await expectSays(page, 'Selected Hab block')
+        const name = nameField(page)
+        await name.focus()
+        await page.keyboard.press('Control+x')
+        await expect(name).toHaveValue('')
+        await expect(name).toBeFocused()
+        await expect(placedNote(page)).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expectTiles(page, 'Hab block', HAB_TILES)
     })
 
     test('several things keep their places, and zones go on top', async ({
@@ -402,5 +480,26 @@ test.describe('on a phone', () => {
         await expect(
             page.getByRole('button', { name: 'Crates Objects', exact: true }),
         ).toBeVisible()
+    })
+
+    test('the Cut button takes it off the map, and a tap puts it back', async ({
+        page,
+    }) => {
+        const area = await openMap(page, MAP)
+        await tool(page, 'Select').click()
+        await click(page, area, 1, 1)
+        await page
+            .getByRole('button', { name: 'Hab block Selected', exact: true })
+            .click()
+        await cutButton(page).click()
+        await expectSays(page, 'Cut Hab block')
+        await expectTiles(page, 'Hab block', [])
+        await expect(page.getByRole('tab', { name: 'Selected' })).toBeFocused()
+        await page.getByRole('button', { name: 'Close', exact: true }).click()
+        await click(page, area, 5, 6)
+        await expectSays(page, 'Placed Hab block')
+        await expect
+            .poll(async () => (await savedMap(page)).tiles.length)
+            .toBe(MAP.tiles.length)
     })
 })
