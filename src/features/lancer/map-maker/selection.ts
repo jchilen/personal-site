@@ -198,12 +198,39 @@ export function addBox(
     })
 }
 
-/** The selection after undo or redo, which can change a selected zone's name or color back */
+function isSameSelection(a: Selection, b: Selection): boolean {
+    return (
+        a.length === b.length &&
+        a.every((part, i) => {
+            const other = b[i]
+            const isSameLayer =
+                part.layer === 'zone' && other.layer === 'zone'
+                    ? part.zone === other.zone
+                    : part.layer === other.layer
+            return (
+                isSameLayer &&
+                part.cells.size === other.cells.size &&
+                [...part.cells].every((id) => other.cells.has(id))
+            )
+        })
+    )
+}
+
+/**
+ * The selection after undo or redo, which can move it back, or change a selected zone's name or color
+ * back
+ */
 export function followStep(
     selection: Selection,
-    { kind, zones }: ChangeRecord,
+    { kind, zones, moved }: ChangeRecord,
     direction: 'undo' | 'redo',
 ): Selection {
+    if (moved) {
+        const { before, after } = moved
+        const [from, to] =
+            direction === 'undo' ? [after, before] : [before, after]
+        if (isSameSelection(selection, from)) return to
+    }
     return selection.map((part) => {
         // The map changed shape, so an edited part is no longer sure to be a thing of its own
         if (kind !== 'edit') return { ...part, isEdited: false }

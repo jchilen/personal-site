@@ -35,6 +35,7 @@ import {
     tileCount,
     titleInText,
 } from './map-text'
+import { landMove, startMove, tileUnder, type Move } from './move'
 import {
     addBox,
     addThing,
@@ -92,6 +93,7 @@ type Stroke =
           before: readonly Selected[]
           cells: Set<CellId>
       }
+    | { type: 'move'; last: LatticePoint; move: Move }
 
 type PressOptions = {
     /** Ctrl, Cmd or Shift is held, which adds to the selection or takes something out of it */
@@ -160,10 +162,15 @@ export type MapEditor = BrushControls & {
 
     /** Uses the current tool at a point. Draw and Erase then follow `drag` until `release` */
     press: (point: LatticePoint, options?: PressOptions) => void
-    /** Starts a selection box, or a stroke while `isAdding`. It then follows `drag` until `release` */
-    startSelecting: (from: LatticePoint, options: { adds: boolean }) => void
+    /**
+     * Starts moving the selection if `from` is on it, and otherwise a selection box, or a stroke while
+     * `isAdding`. It then follows `drag` until `release`
+     */
+    startDragging: (from: LatticePoint, options: { adds: boolean }) => void
     /** Where the selection box started, while there is one */
     boxStart: LatticePoint | null
+    /** The selection being moved, while it is */
+    moving: Move | null
     drag: (point: LatticePoint) => void
     release: () => void
     isMidStroke: () => boolean
@@ -172,7 +179,7 @@ export type MapEditor = BrushControls & {
 
     undo: () => void
     redo: () => void
-    /** Drops the selection box, or stops placing a guide or pasting, or clears the selection. False if there was none */
+    /** Drops the selection box or a move, or stops placing a guide or pasting, or clears the selection. False if there was none */
     cancel: () => boolean
     /** Back to how the page starts, for a newly opened map */
     reset: () => void
@@ -239,6 +246,7 @@ export function useMapEditor(
     const [isPasting, setIsPasting] = useState(false)
     const pasting = isPasting ? copied : null
     const [boxStart, setBoxStart] = useState<LatticePoint | null>(null)
+    const [moving, setMoving] = useState<Move | null>(null)
     const [announcement, setAnnouncement] = useState('')
     const stroke = useRef<Stroke | null>(null)
     // The zone being edited, as it was when its last undo step began
@@ -396,6 +404,27 @@ export function useMapEditor(
         setBoxStart(null)
     }
 
+    function dropMove(): void {
+        stroke.current = null
+        setMoving(null)
+    }
+
+    function finishMove({
+        move,
+        last,
+    }: Extract<Stroke, { type: 'move' }>): void {
+        dropMove()
+        const { copy, grip, parts, rest } = move
+        const to = tileUnder(rest, last, grip)
+        const { anchor } = copy
+        const isBack = to?.col === anchor.col && to.row === anchor.row
+        if (!to || isBack) return
+        const { tiles, zones, landed } = landMove(move, to)
+        dispatch({ type: 'move', parts, landed, tiles, zones })
+        setSelection((last) => ({ ...last, id: last.id + 1, parts: landed }))
+        announce(`Moved ${copy.title}`)
+    }
+
     function press(point: LatticePoint, options: PressOptions = {}): void {
         if (!doc || !brush) return
         const grid = gridFor(doc.grid)
@@ -431,7 +460,7 @@ export function useMapEditor(
         const grid = gridFor(doc.grid)
         const { last } = current
         current.last = point
-        if (current.type === 'box') return
+        if (current.type === 'box' || current.type === 'move') return
         if (current.type === 'add') {
             for (const id of strokeCells(grid, last, point)) {
                 current.cells.add(id)
@@ -464,6 +493,7 @@ export function useMapEditor(
             if (doc) selectBox(gridFor(doc.grid), current)
             return
         }
+        if (current.type === 'move') return finishMove(current)
         stroke.current = null
         if (current.type === 'add') {
             return announce(`Selected ${selectionInText(selected)}`)
@@ -582,7 +612,7 @@ export function useMapEditor(
         const records = direction === 'undo' ? history.past : history.future
         const record = records.at(-1)
         // The reducer does nothing in the middle of a stroke
-        if (!record || step) return
+        if (!record || step || moving) return
         dispatch({ type: direction })
         if (record.kind === 'resize') forgetPlaces()
         else {
@@ -682,7 +712,7 @@ export function useMapEditor(
             }))
         },
         deleteSelected: () => {
-            if (selected.length === 0) return
+            if (selected.length === 0 || moving) return
             deleteAll(selected)
             setSelected([])
         },
@@ -690,7 +720,7 @@ export function useMapEditor(
         editSelectedHeights,
 
         press,
-        startSelecting: (from, { adds }) => {
+        startDragging: (from, { adds }) => {
             if (isAdding) {
                 stroke.current = {
                     type: 'add',
@@ -700,10 +730,17 @@ export function useMapEditor(
                 }
                 return drag(from)
             }
+            const move =
+                doc && !adds ? startMove(doc, things, selected, from) : null
+            if (move) {
+                stroke.current = { type: 'move', last: from, move }
+                return setMoving(move)
+            }
             stroke.current = { type: 'box', from, last: from, adds }
             setBoxStart(from)
         },
         boxStart,
+        moving,
         drag,
         release,
         isMidStroke: () => stroke.current !== null,
@@ -713,7 +750,10 @@ export function useMapEditor(
         redo: () => travel('redo'),
         cancel: () => {
             if (boxStart) dropBox()
-            else if (placing) setPlacing(null)
+            else if (moving) {
+                dropMove()
+                announce('Stopped moving')
+            } else if (placing) setPlacing(null)
             else if (pasting) {
                 setIsPasting(false)
                 // Where copying starts, and where a stray click places nothing

@@ -25,6 +25,7 @@ import {
     type MapDoc,
     type TileFill,
 } from './map-state'
+import type { Selection } from './selection'
 import {
     customZoneKey,
     parseCustomZoneKey,
@@ -42,6 +43,13 @@ export type ContentAction =
     | { type: 'eraseTiles'; cells: Cells }
     // Placing a copy, like stamping all of it at once. Zones past the most a map can have are left out
     | ({ type: 'paste' } & Pick<MapContent, 'tiles' | 'zones'>)
+    // Dragging a selection somewhere else, which places it by the same rules
+    | ({
+          type: 'move'
+          parts: Selection
+          /** What's selected afterwards */
+          landed: Selection
+      } & Pick<MapContent, 'tiles' | 'zones'>)
     // Changes the painted tiles among these. An empty name removes it. If the last undo step has the
     // same `group`, this replaces it, so clicking + three times is one step
     | {
@@ -124,6 +132,7 @@ const STEP_KINDS: Record<ContentAction['type'], StepKind> = {
     paintTiles: 'stamp',
     eraseTiles: 'erase',
     paste: 'paste',
+    move: 'move',
     editTiles: 'edit',
     editHeights: 'edit',
     deleteTiles: 'delete',
@@ -179,6 +188,33 @@ function removeFromZone(
     const remaining = new Set(map.zones.get(zone))
     for (const id of cells) remaining.delete(id)
     return withZone(map, zone, remaining)
+}
+
+/** The map without a selection */
+export function withoutParts(map: MapContent, parts: Selection): MapContent {
+    return parts.reduce(
+        (next, part) =>
+            part.layer === 'zone'
+                ? removeFromZone(next, part.zone, part.cells)
+                : withoutTiles(next, part.cells),
+        map,
+    )
+}
+
+function withCopy(
+    map: MapContent,
+    copy: Pick<MapContent, 'tiles' | 'zones'>,
+): MapContent {
+    const grid = gridFor(map.grid)
+    const tiles = new Map(map.tiles)
+    for (const [id, fill] of copy.tiles) {
+        if (grid.has(parseCellId(id))) tiles.set(id, cleanFill(fill))
+    }
+    return [...copy.zones].reduce<MapContent>(
+        (next, [zone, cells]) =>
+            canPlaceZone(next, zone) ? addToZone(next, zone, cells) : next,
+        { ...map, tiles },
+    )
 }
 
 function editZone(
@@ -242,20 +278,10 @@ function changeContent(map: MapContent, action: ContentAction): MapContent {
             }
             return { ...map, tiles }
         }
-        case 'paste': {
-            const grid = gridFor(map.grid)
-            const tiles = new Map(map.tiles)
-            for (const [id, fill] of action.tiles) {
-                if (grid.has(parseCellId(id))) tiles.set(id, cleanFill(fill))
-            }
-            return [...action.zones].reduce<MapContent>(
-                (next, [zone, cells]) =>
-                    canPlaceZone(next, zone)
-                        ? addToZone(next, zone, cells)
-                        : next,
-                { ...map, tiles },
-            )
-        }
+        case 'paste':
+            return withCopy(map, action)
+        case 'move':
+            return withCopy(withoutParts(map, action.parts), action)
         case 'eraseTiles':
         case 'deleteTiles':
             return withoutTiles(map, action.cells)
@@ -418,6 +444,7 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
         case 'paintTiles':
         case 'eraseTiles':
         case 'paste':
+        case 'move':
         case 'editTiles':
         case 'editHeights':
         case 'deleteTiles':
@@ -442,6 +469,9 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
                 history: pushRecord(start.history, {
                     ...record,
                     ...(group && { group }),
+                    ...(action.type === 'move' && {
+                        moved: { before: action.parts, after: action.landed },
+                    }),
                 }),
             }
         }

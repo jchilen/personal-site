@@ -5,13 +5,22 @@ import {
     type MapContent,
     type TileFill,
 } from './map-state'
+import type { Selection } from './selection'
 import type { ZoneKey } from './zones'
 
 export const MAX_UNDO_STEPS = 200
 
 /** What a step did, for announcing "Undid stamp" */
 export type StepKind =
-    'stamp' | 'cut' | 'paste' | 'draw' | 'erase' | 'edit' | 'delete' | 'resize'
+    | 'stamp'
+    | 'cut'
+    | 'paste'
+    | 'move'
+    | 'draw'
+    | 'erase'
+    | 'edit'
+    | 'delete'
+    | 'resize'
 
 type BeforeAfter<T> = { before: T; after: T }
 
@@ -27,6 +36,8 @@ export type ChangeRecord = {
     tiles: ReadonlyMap<CellId, BeforeAfter<TileFill | undefined>>
     /** For each zone type, the tiles it gained (true) or lost (false) */
     zones: ReadonlyMap<ZoneKey, ReadonlyMap<CellId, boolean>>
+    /** What was selected before and after moving it, so undo and redo can go along */
+    moved?: BeforeAfter<Selection>
 }
 
 export type History = {

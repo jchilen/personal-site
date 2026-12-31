@@ -43,6 +43,11 @@ const SELECT_ACTIONS: readonly Shortcut[] = [
     { keys: [], mouse: 'Double-click', does: 'Selects just that tile' },
     { keys: [], mouse: 'Drag', does: 'Selects everything the box touches' },
     {
+        keys: [],
+        mouse: 'Drag a selected object',
+        does: 'Moves everything selected',
+    },
+    {
         keys: ['Ctrl', 'Shift'],
         either: true,
         mouse: 'click',

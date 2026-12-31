@@ -17,8 +17,8 @@ const LONG_PRESS_MS = 500
 // Fingers are never perfectly still
 const TAP_DISTANCE = 10
 const RIGHT_CLICK_DISTANCE = 4
-// How far the mouse moves before a click with Select becomes a box
-const BOX_DISTANCE = 4
+// How far the mouse moves before a click with Select becomes a box or a move
+const DRAG_DISTANCE = 4
 const DOUBLE_CLICK_MS = 500
 const DOUBLE_CLICK_DISTANCE = { mouse: 6, touch: 24 }
 
@@ -28,7 +28,7 @@ type Click = { at: PixelPoint; time: number }
 type Touch = {
     pointerId: number
     start: PixelPoint
-    /** `painting` covers selecting by dragging too, and `ignored` is once a second finger has made it a pan, or a long press has opened the menu */
+    /** `painting` covers every drag with Select too, and `ignored` is once a second finger has made it a pan, or a long press has opened the menu */
     phase: 'waiting' | 'painting' | 'ignored'
     timer?: ReturnType<typeof setTimeout>
 }
@@ -150,7 +150,7 @@ export function useToolPointer({
             if (selects && moved > TAP_DISTANCE) {
                 clearTimeout(current.timer)
                 current.phase = 'painting'
-                editor.startSelecting(toLattice(current.start), {
+                editor.startDragging(toLattice(current.start), {
                     adds: false,
                 })
             }
@@ -172,9 +172,9 @@ export function useToolPointer({
         editor.release()
     }
 
-    /** The browser took the pointer away, so what was painted stays, but a box selects nothing */
+    /** The browser took the pointer away, so what was painted stays, but a box selects nothing and a move goes back */
     function cancelStroke(): void {
-        if (editor.boxStart) editor.cancel()
+        if (editor.boxStart || editor.moving) editor.cancel()
         else editor.release()
     }
 
@@ -237,10 +237,10 @@ export function useToolPointer({
                 right.moved = true
             }
             const press = selectPress.current
-            if (press && distance(at, press.start) > BOX_DISTANCE) {
+            if (press && distance(at, press.start) > DRAG_DISTANCE) {
                 selectPress.current = null
                 lastClick.current = null
-                editor.startSelecting(toLattice(press.start), press)
+                editor.startDragging(toLattice(press.start), press)
             }
             if (mouseIsDown.current) editor.drag(toLattice(at))
         },
@@ -258,7 +258,11 @@ export function useToolPointer({
             mouseIsDown.current = false
             const press = selectPress.current
             selectPress.current = null
-            if (!press) return editor.release()
+            if (!press) {
+                // The wheel can move the map under a pointer that stays still
+                if (editor.moving) editor.drag(toLattice(onMap(event)))
+                return editor.release()
+            }
             const { start, adds } = press
             onPress(toLattice(start), {
                 adds,

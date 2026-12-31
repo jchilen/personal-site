@@ -28,7 +28,7 @@ import { MapLayers } from './map-layers'
 import { MapPointer } from './map-pointer'
 import { gridFor, type MapDoc } from './map-state'
 import { describeTile, EXPORT_TILE_SIZE, mapSizeLabel } from './map-text'
-import { PastePreview } from './paste-preview'
+import { MovePreview, PastePreview } from './paste-preview'
 import { DeletePreview, PlacementPreview } from './placement-preview'
 import { Ruler, RulerLines } from './ruler'
 import type { Thing } from './selection'
@@ -80,7 +80,7 @@ export function MapView({
         () => ({ grid: size, tiles, zones }),
         [size, tiles, zones],
     )
-    const { objects, areas, tool, brush, placing, selected } = editor
+    const { objects, areas, tool, brush, placing, selected, moving } = editor
 
     const [columns, setColumns] = useState<number[]>([])
     const [rows, setRows] = useState<number[]>([])
@@ -243,9 +243,8 @@ export function MapView({
                         <g ref={drawingRef}>
                             <MapLayers
                                 grid={grid}
-                                content={content}
-                                objects={objects}
-                                areas={areas}
+                                content={moving?.rest ?? content}
+                                {...(moving?.restThings ?? { objects, areas })}
                                 showNames={showNames}
                                 viewport={viewport}
                             />
@@ -259,13 +258,23 @@ export function MapView({
                             {editor.guide && (
                                 <GuideLines grid={grid} point={editor.guide} />
                             )}
-                            {selected.map(({ thing, cells }) => (
-                                <SelectionOutline
-                                    key={selectionKey(thing, cells)}
+                            {!moving &&
+                                selected.map(({ thing, cells }) => (
+                                    <SelectionOutline
+                                        key={selectionKey(thing, cells)}
+                                        grid={grid}
+                                        cells={cells}
+                                    />
+                                ))}
+                            {moving && (
+                                <MovePreview
+                                    move={moving}
                                     grid={grid}
-                                    cells={cells}
+                                    pointer={pointer}
+                                    showNames={showNames}
+                                    viewport={viewport}
                                 />
-                            ))}
+                            )}
                             {editor.boxStart && (
                                 <SelectionBox
                                     grid={grid}
@@ -283,7 +292,7 @@ export function MapView({
                             )}
                             {editor.pasting && !placing && !spaceHeld && (
                                 <PastePreview
-                                    doc={doc}
+                                    map={doc}
                                     grid={grid}
                                     copy={editor.pasting}
                                     pointer={pointer}

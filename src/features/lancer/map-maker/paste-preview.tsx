@@ -12,18 +12,23 @@ import { mapObjects, zoneAreas } from './derive'
 import { mapLabels } from './map-labels'
 import { Labels, ObjectFills, Zone } from './map-layers'
 import type { MapPointer } from './map-pointer'
-import type { MapDoc } from './map-state'
+import type { MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { measureLabel } from './measure-label'
+import { tileUnder, type Move } from './move'
 import { LANDING_COLOR, REPLACE_COLOR } from './palette'
 import { DashedOutline, Floating } from './placement-preview'
 import type { Viewport } from './viewport-store'
 import { zoneDrawings } from './zone-outlines'
 
+const MIDDLE: LatticePoint = { x: 0, y: 0 }
+
 type PastePreviewProps = {
-    doc: MapDoc
+    map: MapContent
     grid: Grid
     copy: MapCopy
+    /** How far from the middle of its anchor the pointer holds it */
+    grip?: LatticePoint
     pointer: MapPointer
     /** The middle of the keyboard's tile, or null to follow the pointer */
     keyboardSpot: LatticePoint | null
@@ -33,9 +38,10 @@ type PastePreviewProps = {
 
 /** The copy about to be placed, floating with the pointer, and where it will land */
 export function PastePreview({
-    doc,
+    map,
     grid,
     copy,
+    grip = MIDDLE,
     pointer,
     keyboardSpot,
     showNames,
@@ -46,24 +52,25 @@ export function PastePreview({
         const point = pointer.mapPoint()
         const spot =
             keyboardSpot ?? (point && grid.toLattice(point, EXPORT_TILE_SIZE))
-        const cell = spot && grid.cellAt(spot)
+        const cell = spot && tileUnder(map, spot, grip)
         return cell ? cellId(cell) : null
     })
     const landing = useMemo(
-        () => over && landCopy(doc, copy, parseCellId(over)),
-        [doc, copy, over],
+        () => over && landCopy(map, copy, parseCellId(over)),
+        [map, copy, over],
     )
 
-    const noRoom = zonesWithoutRoom(doc, copy.zones.keys()).join('\n')
+    const noRoom = zonesWithoutRoom(map, copy.zones.keys()).join('\n')
     const shape = useMemo(() => {
         const left = noRoom.split('\n')
         const zones = new Map(
             [...copy.zones].filter(([zone]) => !left.includes(zone)),
         )
         const { content, grid, anchor, place } = copyShape({ ...copy, zones })
-        const middle = grid.center(anchor)
-        return { content, place, held: { grid, middle, tileCenter: middle } }
-    }, [copy, noRoom])
+        const tileCenter = grid.center(anchor)
+        const middle = { x: tileCenter.x + grip.x, y: tileCenter.y + grip.y }
+        return { content, place, held: { grid, middle, tileCenter } }
+    }, [copy, noRoom, grip])
 
     const landed = landing && [
         ...landing.tiles.keys(),
@@ -109,6 +116,36 @@ export function PastePreview({
                 </g>
             )}
         </g>
+    )
+}
+
+const MOVED_OPACITY = 0.25
+
+type MovePreviewProps = Pick<
+    PastePreviewProps,
+    'grid' | 'pointer' | 'showNames' | 'viewport'
+> & { move: Move }
+
+/** What's being moved: faded where it started, floating with the pointer, and where it will land */
+export function MovePreview({ move, ...props }: MovePreviewProps) {
+    const { copy, grip, rest } = move
+    const started = useMemo(
+        () => ({ grid: rest.grid, tiles: copy.tiles, zones: copy.zones }),
+        [rest, copy],
+    )
+    return (
+        <>
+            <g opacity={MOVED_OPACITY} data-testid="move-start">
+                <CopyGhost content={started} {...props} />
+            </g>
+            <PastePreview
+                map={rest}
+                copy={copy}
+                grip={grip}
+                keyboardSpot={null}
+                {...props}
+            />
+        </>
     )
 }
 
