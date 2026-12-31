@@ -14,7 +14,7 @@ import { PanelHeader } from '@/components/panel-header'
 import { Button } from '@/components/ui/button'
 import { zonesWithoutRoom, type MapCopy } from './clipboard'
 import { HeightField } from './height-field'
-import { isMac } from './input-mapping'
+import { shortcutLabel } from './input-mapping'
 import { LOCK_REASONS } from './lock-reasons'
 import {
     MAX_CUSTOM_ZONE_TYPES,
@@ -215,9 +215,8 @@ function CopyAndCut({
     onCutSelected,
     phoneLayout,
 }: SelectedDetailsProps) {
-    const modifier = isMac() ? 'Cmd' : 'Ctrl'
     const hint = (does: string, key: string): string =>
-        phoneLayout ? does : `${does} (${modifier} + ${key})`
+        phoneLayout ? does : `${does} (${shortcutLabel(key)})`
     const buttonClass = 'h-8 flex-1 short-desktop:h-7'
     return (
         <div className="flex gap-2">

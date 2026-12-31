@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { ToggleGroup } from 'radix-ui'
 import { cn } from 'cn'
+import { Hint } from '@/components/hint'
 import type { Grid } from '@/lib/grid/types'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { rulerMarks, RULER_BUTTON_SIZE } from './ruler-numbers'
@@ -127,26 +128,42 @@ export function Ruler({ axis, grid, viewport, lit, onChange }: RulerProps) {
                 ))}
             {marks
                 .filter(({ numbered }) => numbered)
-                .map(({ index, position }) => (
-                    <ToggleGroup.Item
-                        key={index}
-                        value={String(index)}
-                        className={cn(
-                            'pointer-events-auto absolute flex items-center justify-center border border-transparent font-heading text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=on]:z-1 data-[state=on]:border-primary data-[state=on]:bg-background data-[state=on]:font-bold data-[state=on]:text-primary data-[state=on]:hover:border-primary/60',
-                            isColumns ? '-translate-x-1/2' : '-translate-y-1/2',
-                        )}
-                        style={{
-                            [side]: position,
-                            [isColumns ? 'bottom' : 'right']: hasTicks
-                                ? TICK_ROOM
-                                : 0,
-                            width: RULER_BUTTON_SIZE,
-                            height: RULER_BUTTON_SIZE,
-                        }}
-                    >
-                        {index}
-                    </ToggleGroup.Item>
-                ))}
+                .map(({ index, position }) => {
+                    const isLit = lit.includes(index)
+                    return (
+                        <Hint
+                            key={index}
+                            label={
+                                isLit
+                                    ? 'Remove this line'
+                                    : 'Draw a line from here'
+                            }
+                            // Away from the ruler's other numbers
+                            side={isColumns ? 'top' : 'left'}
+                        >
+                            <ToggleGroup.Item
+                                aria-label={`${isLit ? 'Remove the' : 'Draw a'} line at ${isColumns ? 'column' : 'row'} ${index}`}
+                                value={String(index)}
+                                className={cn(
+                                    'pointer-events-auto absolute flex items-center justify-center border border-transparent font-heading text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=on]:z-1 data-[state=on]:border-primary data-[state=on]:bg-background data-[state=on]:font-bold data-[state=on]:text-primary data-[state=on]:hover:border-primary/60',
+                                    isColumns
+                                        ? '-translate-x-1/2'
+                                        : '-translate-y-1/2',
+                                )}
+                                style={{
+                                    [side]: position,
+                                    [isColumns ? 'bottom' : 'right']: hasTicks
+                                        ? TICK_ROOM
+                                        : 0,
+                                    width: RULER_BUTTON_SIZE,
+                                    height: RULER_BUTTON_SIZE,
+                                }}
+                            >
+                                {index}
+                            </ToggleGroup.Item>
+                        </Hint>
+                    )
+                })}
         </ToggleGroup.Root>
     )
 }

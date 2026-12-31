@@ -325,7 +325,7 @@ test('clears the selection, guide and ruler numbers, on undo too', async ({
     const guide = page.getByTestId('guide')
     const lit = page
         .getByRole('toolbar', { name: 'Columns' })
-        .getByRole('button', { name: '4', exact: true })
+        .getByRole('button', { name: /column 4$/ })
     const selection = page.getByTestId('selection')
     async function mark(): Promise<void> {
         await tool(page, 'Guide').click()

@@ -139,6 +139,7 @@ function ExportForm({ open, onClose, doc, onRename }: ExportFormProps) {
             <div className="flex flex-col gap-4">
                 <SettingRow
                     label="Grid lines"
+                    hint="Turn off to use Foundry's grid instead"
                     checked={settings.gridLines}
                     lockedReason={lockedReason}
                     onChange={(gridLines) => change({ gridLines })}
@@ -151,12 +152,14 @@ function ExportForm({ open, onClose, doc, onRename }: ExportFormProps) {
                 />
                 <SettingRow
                     label="Labels"
+                    hint="Height numbers and zone names"
                     checked={settings.labels}
                     lockedReason={lockedReason}
                     onChange={(labels) => change({ labels })}
                 />
                 <SettingRow
                     label="Object names"
+                    hint="Names you've typed for object types"
                     checked={settings.objectNames}
                     lockedReason={lockedReason}
                     onChange={(objectNames) => change({ objectNames })}

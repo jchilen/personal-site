@@ -18,6 +18,7 @@ import {
 } from '@/components/field-styles'
 import { Hint } from '@/components/hint'
 import { Button } from '@/components/ui/button'
+import { shortcutLabel } from './input-mapping'
 import { LOCK_REASONS } from './lock-reasons'
 import type { GridSize } from './map-state'
 import { exportSizeLabel, footprintLabel, mapSizeLabel } from './map-text'
@@ -30,6 +31,8 @@ type IconButtonProps = {
     ref?: Ref<HTMLButtonElement>
     label: string
     icon: ComponentType
+    /** The tooltip, if it says more than the name */
+    hint?: string
     lockedReason?: string
     onClick: () => void
     variant?: 'outline' | 'framed' | 'ghost'
@@ -41,13 +44,14 @@ export function IconButton({
     ref,
     label,
     icon: Icon,
+    hint = label,
     lockedReason,
     onClick,
     variant = 'outline',
     className,
 }: IconButtonProps) {
     return (
-        <Hint label={lockedReason ?? label}>
+        <Hint label={lockedReason ?? hint}>
             <Button
                 ref={ref}
                 type="button"
@@ -96,12 +100,14 @@ export function UndoRedo({
             <IconButton
                 label="Undo"
                 icon={IconArrowBackUp}
+                hint={`Undo (${shortcutLabel('Z')})`}
                 lockedReason={hasMap ? undoReason : LOCK_REASONS.noMap}
                 onClick={onUndo}
             />
             <IconButton
                 label="Redo"
                 icon={IconArrowForwardUp}
+                hint={`Redo (${shortcutLabel('Shift', 'Z')})`}
                 lockedReason={hasMap ? redoReason : LOCK_REASONS.noMap}
                 onClick={onRedo}
             />
@@ -124,10 +130,30 @@ export function SizeLabel({ size }: { size: GridSize }) {
 }
 
 const TOOLS = [
-    { tool: 'stamp', label: 'Stamp', icon: IconStack2 },
-    { tool: 'draw', label: 'Draw', icon: IconBrush },
-    { tool: 'select', label: 'Select', icon: IconPointer },
-    { tool: 'erase', label: 'Erase', icon: IconEraser },
+    {
+        tool: 'stamp',
+        label: 'Stamp',
+        icon: IconStack2,
+        does: 'Place one footprint per click',
+    },
+    {
+        tool: 'draw',
+        label: 'Draw',
+        icon: IconBrush,
+        does: 'Paint while you drag',
+    },
+    {
+        tool: 'select',
+        label: 'Select',
+        icon: IconPointer,
+        does: 'Select, edit, and move things on the map',
+    },
+    {
+        tool: 'erase',
+        label: 'Erase',
+        icon: IconEraser,
+        does: 'Remove tiles while you drag',
+    },
 ] as const
 
 type ToolButtonProps = {
@@ -136,7 +162,9 @@ type ToolButtonProps = {
     pressed: boolean
     /** Clicking it again turns it off, unlike a tool */
     turnsOff?: boolean
-    /** Something the button's name doesn't say */
+    /** What it does, as the tooltip when the button shows its name */
+    does: string
+    /** What it does right now, when that's different */
     hint?: string
     lockedReason?: string
     phoneLayout: boolean
@@ -148,6 +176,7 @@ function ToolButton({
     icon: Icon,
     pressed,
     turnsOff = false,
+    does,
     hint,
     lockedReason,
     phoneLayout,
@@ -156,7 +185,7 @@ function ToolButton({
     return (
         <Hint
             label={
-                phoneLayout ? (hint ?? label) : (lockedReason ?? hint ?? null)
+                phoneLayout ? (hint ?? label) : (lockedReason ?? hint ?? does)
             }
             reason={phoneLayout ? lockedReason : undefined}
         >
@@ -210,7 +239,7 @@ export function ToolButtons({
             aria-label="Tools"
             className="flex shrink-0 items-center gap-2 max-sm:gap-1.5 tight-desktop:gap-1.5 max-md:sideways:gap-1"
         >
-            {TOOLS.map(({ tool, label, icon }) => {
+            {TOOLS.map(({ tool, label, icon, does }) => {
                 const pressed = isOpen && !placing && tool === current
                 return (
                     <Fragment key={tool}>
@@ -218,6 +247,7 @@ export function ToolButtons({
                             label={label}
                             icon={icon}
                             pressed={pressed}
+                            does={does}
                             hint={tool === 'erase' ? eraseHint : undefined}
                             lockedReason={lockedReason}
                             phoneLayout={phoneLayout}
@@ -236,6 +266,7 @@ export function ToolButtons({
                 icon={IconCrosshair}
                 pressed={guide !== null || placing !== null}
                 turnsOff
+                does="Place a crosshair that snaps in place"
                 hint={guide ? 'Remove guide' : undefined}
                 lockedReason={lockedReason}
                 phoneLayout={phoneLayout}

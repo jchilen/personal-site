@@ -48,7 +48,7 @@ function rulerNumber(
 ): Locator {
     return page
         .getByRole('toolbar', { name: ruler })
-        .getByRole('button', { name: String(number), exact: true })
+        .getByRole('button', { name: new RegExp(` ${number}$`) })
 }
 
 /** Where something's middle is on screen */

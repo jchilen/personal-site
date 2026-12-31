@@ -53,6 +53,7 @@ export function HeightField({ heights, onEdit }: HeightFieldProps) {
                 labelFor={id}
                 decreaseLabel="Lower height"
                 increaseLabel="Raise height"
+                hasTooltips
                 decreaseLockedReason={
                     heights.every((height) => height === LOWEST_HEIGHT)
                         ? lowerLimitReason(heightLabel(LOWEST_HEIGHT))

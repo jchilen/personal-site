@@ -91,6 +91,11 @@ export function isMac(): boolean {
     return /^Mac/.test(navigator.platform)
 }
 
+/** A shortcut as it's written in tooltips: "Ctrl + Z", or "Cmd + Z" on a Mac */
+export function shortcutLabel(...keys: string[]): string {
+    return [isMac() ? 'Cmd' : 'Ctrl', ...keys].join(' + ')
+}
+
 type ClickInput = Pick<
     MouseEvent,
     'button' | 'ctrlKey' | 'metaKey' | 'shiftKey'

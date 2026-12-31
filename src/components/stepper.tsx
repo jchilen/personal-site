@@ -17,6 +17,8 @@ type StepperProps = {
     // lockedReason, it uses aria-disabled, so the button keeps focus and still shows the tooltip
     decreaseLockedReason?: string
     increaseLockedReason?: string
+    // Shows each button's label as its tooltip while it isn't locked
+    hasTooltips?: boolean
     onDecrease: () => void
     onIncrease: () => void
     // The value between the buttons: a typed input, or plain read-only text
@@ -35,6 +37,7 @@ export function Stepper({
     increaseLabel,
     decreaseLockedReason,
     increaseLockedReason,
+    hasTooltips = false,
     onDecrease,
     onIncrease,
     children,
@@ -67,6 +70,7 @@ export function Stepper({
                     <StepButton
                         label={decreaseLabel}
                         lockedReason={decreaseLockedReason}
+                        hasTooltip={hasTooltips}
                         onClick={onDecrease}
                     >
                         <IconMinus />
@@ -75,6 +79,7 @@ export function Stepper({
                     <StepButton
                         label={increaseLabel}
                         lockedReason={increaseLockedReason}
+                        hasTooltip={hasTooltips}
                         onClick={onIncrease}
                     >
                         <IconPlus />
@@ -89,6 +94,8 @@ export function Stepper({
 type StepButtonProps = {
     label: string
     lockedReason?: string
+    // Shows the label as a tooltip while the button isn't locked
+    hasTooltip?: boolean
     onClick: () => void
     // Extra classes, like a page's own icon color
     className?: string
@@ -103,13 +110,14 @@ type StepButtonProps = {
 export function StepButton({
     label,
     lockedReason,
+    hasTooltip = false,
     onClick,
     className,
     children,
 }: StepButtonProps) {
     const locked = lockedReason !== undefined
     return (
-        <Hint label={lockedReason ?? null}>
+        <Hint label={lockedReason ?? (hasTooltip ? label : null)}>
             <Button
                 type="button"
                 variant="outline"

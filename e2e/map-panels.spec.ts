@@ -393,6 +393,7 @@ test.describe('in the desktop layout', () => {
             await expect(field).toHaveValue('99')
             await expect(raise).toHaveAttribute('aria-disabled', 'true')
             await page.mouse.move(5, 5, { steps: 5 })
+            await expect(page.getByRole('tooltip')).toHaveCount(0)
             await raise.hover()
             await expect(page.getByRole('tooltip')).toHaveText(
                 '99 is the highest number',
@@ -404,6 +405,7 @@ test.describe('in the desktop layout', () => {
             await expect(field).toHaveValue('−99')
             await expect(lower).toHaveAttribute('aria-disabled', 'true')
             await page.mouse.move(5, 5, { steps: 5 })
+            await expect(page.getByRole('tooltip')).toHaveCount(0)
             await lower.hover()
             await expect(page.getByRole('tooltip')).toHaveText(
                 "Can't go lower than −99",

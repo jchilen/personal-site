@@ -1,8 +1,9 @@
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
     isTrackpadPinch,
     mapKeyAction,
     pageKeyAction,
+    shortcutLabel,
     wheelAction,
     type WheelInput,
 } from './input-mapping'
@@ -282,5 +283,17 @@ describe('keys for the tools', () => {
         // Cmd + [ goes back a page
         expect(pageKeyAction({ ...NONE, metaKey: true, key: '[' })).toBeNull()
         expect(pageKeyAction({ ...NONE, key: 'Escape' })).toBe('cancel')
+    })
+})
+
+describe('shortcuts in tooltips', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    test.each([
+        ['Win32', 'Ctrl + Shift + Z'],
+        ['MacIntel', 'Cmd + Shift + Z'],
+    ])('on %s, redo is %s', (platform, label) => {
+        vi.stubGlobal('navigator', { platform })
+        expect(shortcutLabel('Shift', 'Z')).toBe(label)
     })
 })
