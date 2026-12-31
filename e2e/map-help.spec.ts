@@ -166,10 +166,10 @@ for (const width of [1280, 320]) {
         await expect(table.getByRole('row')).toHaveText([
             /^Action\s*What it does$/,
             /^Double-click\s*Selects just that tile$/,
-            /^Drag\s*Selects everything the box touches$/,
+            /^Drag\s*Selects every object and zone the box touches$/,
             /^Drag a selected object\s*Moves everything selected$/,
             /^Ctrl or Shift \+ click\s*Adds an object, or takes it out$/,
-            /^Ctrl or Shift \+ drag\s*Adds everything the box touches$/,
+            /^Ctrl or Shift \+ drag\s*Adds every object and zone the box touches$/,
             /^Right-click\s*Lists everything on that tile, whichever tool is on$/,
         ])
         // Only the keys are key caps

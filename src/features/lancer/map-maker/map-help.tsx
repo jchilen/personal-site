@@ -41,7 +41,11 @@ type Shortcut = {
 
 const SELECT_ACTIONS: readonly Shortcut[] = [
     { keys: [], mouse: 'Double-click', does: 'Selects just that tile' },
-    { keys: [], mouse: 'Drag', does: 'Selects everything the box touches' },
+    {
+        keys: [],
+        mouse: 'Drag',
+        does: 'Selects every object and zone the box touches',
+    },
     {
         keys: [],
         mouse: 'Drag a selected object',
@@ -57,7 +61,7 @@ const SELECT_ACTIONS: readonly Shortcut[] = [
         keys: ['Ctrl', 'Shift'],
         either: true,
         mouse: 'drag',
-        does: 'Adds everything the box touches',
+        does: 'Adds every object and zone the box touches',
     },
     {
         keys: [],
@@ -249,10 +253,16 @@ const CHAPTERS: Chapter[] = [
                         upside down.
                     </li>
                     <li>
-                        <Name>Name</Name> labels the type. Turn on{' '}
+                        <Name>Name</Name> is the title at the top of the
+                        Selected panel. Click it to change it. Turn on{' '}
                         <Name>Show object names</Name> in Settings to see names
                         on the map, or <Name>Object names</Name> in Export to
                         include them.
+                    </li>
+                    <li>
+                        <Name>Color</Name> comes from the swatches or the color
+                        area. The eyedropper takes the color of something on the
+                        map, and the opacity slider makes it see-through.
                     </li>
                 </List>
             </>
@@ -267,11 +277,20 @@ const CHAPTERS: Chapter[] = [
                     different zones can overlap.
                 </p>
                 <p>
-                    <Name>Add custom zone</Name> makes one with your own name,
-                    color and opacity. Changing it later doesn't change what
-                    you've already painted. To paint more of an old one, select
-                    it on the map and press <Name>Add to zones</Name>.
+                    <Name>Add custom zone</Name> makes a zone with your own
+                    name, color and opacity.
                 </p>
+                <List>
+                    <li>To rename it, click its name in the Selected panel.</li>
+                    <li>
+                        Changes only affect what you paint next, not what's
+                        already on the map.
+                    </li>
+                    <li>
+                        To paint more of an older version, select it on the map
+                        and press <Name>Add to zones</Name>.
+                    </li>
+                </List>
                 <p>
                     Where the edge of one zone runs through another, it's drawn
                     as a dashed line.
@@ -293,15 +312,17 @@ const CHAPTERS: Chapter[] = [
                     Stamp. Each click places a copy, until you press Esc or pick
                     another tool. <Name>Ctrl + X</Name> does the same, but
                     removes what's selected. <Name>Ctrl + V</Name> brings the
-                    last copy back.
+                    last copy back. The <Name>Copy</Name> and <Name>Cut</Name>{' '}
+                    buttons in the Selected panel do the same.
                 </p>
                 <p>
-                    Each line in the right-click list has button for deleting
+                    Each line in the right-click list has a button for deleting
                     that specific item.
                 </p>
                 <p>
                     With several objects selected, you can change their height
-                    and color together.
+                    and color together. If zones are selected too, height and
+                    color only change the objects.
                 </p>
             </>
         ),
