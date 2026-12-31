@@ -290,12 +290,9 @@ test('a map can be made, painted, resized and exported with only the keyboard', 
     await keyboard.press('Enter')
     await expectSays(page, 'Placed Fire')
 
-    await tabTo(page, button(page, 'Map'))
+    await tabTo(page, button(page, '25 × 25 hex map, colors and size'))
     await keyboard.press('Enter')
-    const resize = page.getByRole('menuitem', { name: 'Resize' })
-    await expect(page.getByRole('menuitem', { name: 'New map' })).toBeFocused()
-    await keyboard.press('ArrowDown')
-    await expect(resize).toBeFocused()
+    await expect(button(page, 'Resize')).toBeFocused()
     await keyboard.press('Enter')
     const dialog = page.getByRole('dialog')
     await expect(

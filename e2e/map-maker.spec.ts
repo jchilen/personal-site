@@ -269,6 +269,17 @@ test('a locked menu item says why, and keeps the menu open', async ({
     await expect(menuButton).toHaveAttribute('aria-expanded', 'true')
 })
 
+test('the Map menu has New map, Load, and Save', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'the phone layout has its own menu')
+    await page.goto(PAGE)
+    await page.getByRole('button', { name: 'Map', exact: true }).click()
+    await expect(page.getByRole('menuitem')).toHaveText([
+        'New map',
+        'Load',
+        'Save',
+    ])
+})
+
 test('the phone layout shows tooltips to a mouse', async ({
     page,
     isMobile,

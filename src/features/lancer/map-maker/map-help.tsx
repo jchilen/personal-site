@@ -185,7 +185,7 @@ const CHAPTERS: Chapter[] = [
                 </p>
                 <p>
                     Click the map size label above the map to change the
-                    background and grid colors.
+                    background and grid colors, or to resize the map.
                 </p>
                 <Heading>Moving around</Heading>
                 <List>
@@ -360,7 +360,7 @@ const CHAPTERS: Chapter[] = [
             <>
                 <p>
                     <Name>Resize</Name> adds or removes rows and columns on any
-                    side. It's in the Map menu, or the ⋯ menu on phones.
+                    side. Open it from the map size label above the map.
                 </p>
                 <p>
                     In the preview, red stripes mark the tiles you'd lose, and a

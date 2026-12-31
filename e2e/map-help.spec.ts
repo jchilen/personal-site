@@ -228,7 +228,6 @@ test('the phone layout has Help in its menu, right above Export', async ({
     await page.goto(PAGE)
     await page.getByRole('button', { name: 'More' }).click()
     await expect(page.getByRole('menuitem')).toHaveText([
-        'Resize',
         'Load',
         'Save',
         'Help',

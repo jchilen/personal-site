@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import {
     IconChevronDown,
     IconDeviceFloppy,
-    IconDimensions,
     IconDots,
     IconDownload,
     IconFilePlus,
@@ -45,7 +44,7 @@ export type MapToolbarProps = HistoryControls & {
 }
 
 type MapActions = Record<
-    'newMap' | 'resize' | 'load' | 'save' | 'help' | 'export' | 'settings',
+    'newMap' | 'load' | 'save' | 'help' | 'export' | 'settings',
     MenuAction
 >
 
@@ -53,7 +52,6 @@ type MapActions = Record<
 function mapActions({
     map,
     onNewMap,
-    onResize,
     onLoad,
     onSave,
     onExport,
@@ -63,12 +61,6 @@ function mapActions({
     const noMap = map ? undefined : LOCK_REASONS.noMap
     return {
         newMap: { label: 'New map', icon: IconFilePlus, onSelect: onNewMap },
-        resize: {
-            label: 'Resize',
-            icon: IconDimensions,
-            lockedReason: noMap,
-            onSelect: onResize,
-        },
         load: { label: 'Load', icon: IconUpload, onSelect: onLoad },
         save: {
             label: 'Save',
@@ -119,21 +111,20 @@ export function DesktopToolbar(props: MapToolbarProps) {
 
     return (
         <div className="flex items-center gap-2 px-6 tight-desktop:gap-1.5">
-            <ActionMenu
-                actions={[
-                    actions.newMap,
-                    actions.resize,
-                    actions.load,
-                    actions.save,
-                ]}
-            >
+            <ActionMenu actions={[actions.newMap, actions.load, actions.save]}>
                 <Button type="button" variant="framed" size="sm">
                     <IconMap data-icon="inline-start" />
                     Map
                     <IconChevronDown data-icon="inline-end" />
                 </Button>
             </ActionMenu>
-            {map && <MapWindow map={map} editor={props.editor} />}
+            {map && (
+                <MapWindow
+                    map={map}
+                    editor={props.editor}
+                    onResize={props.onResize}
+                />
+            )}
             <Divider />
             <UndoRedo {...props} hasMap={map !== null} />
             <Divider />
@@ -189,14 +180,19 @@ export function PhoneToolbar({
                 variant="framed"
                 onClick={onNewMap}
             />
-            {map && <MapWindow map={map} editor={props.editor} />}
+            {map && (
+                <MapWindow
+                    map={map}
+                    editor={props.editor}
+                    onResize={props.onResize}
+                />
+            )}
             {tools}
             <div className="ml-auto flex items-center gap-1.5 max-md:sideways:gap-1">
                 <UndoRedo {...props} hasMap={map !== null} />
                 <ActionMenu
                     align="end"
                     actions={[
-                        actions.resize,
                         actions.load,
                         actions.save,
                         actions.help,

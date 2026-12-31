@@ -47,10 +47,15 @@ const apply = (page: Page): Locator =>
 const direction = (page: Page, name: string): Locator =>
     dialog(page).getByRole('radio', { name })
 
+const sizeLabel = (page: Page): Locator =>
+    page.getByRole('button', { name: /map, colors and size$/ })
+
 async function openResize(page: Page): Promise<void> {
-    await page.getByRole('button', { name: /^(Map|More)$/ }).click()
-    await page.getByRole('menuitem', { name: 'Resize' }).click()
+    await sizeLabel(page).click()
+    const mapWindow = page.getByRole('dialog', { name: 'Map', exact: true })
+    await mapWindow.getByRole('button', { name: 'Resize' }).click()
     await expect(dialog(page)).toBeVisible()
+    await expect(mapWindow).toHaveCount(0)
     // It zooms open, so nothing is in its place until that's done
     await dialog(page).evaluate((element) =>
         Promise.all(element.getAnimations().map(({ finished }) => finished)),
@@ -80,10 +85,20 @@ async function expectSize(
     )
 }
 
+/** Tooltips only show for focus that comes from the keyboard, so this steps off the button and back */
+async function focusWithKeys(page: Page, button: Locator): Promise<void> {
+    await button.focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(button).not.toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(button).toBeFocused()
+}
+
 async function expectLocked(page: Page, reason: string): Promise<void> {
     await expect(apply(page)).toHaveAttribute('aria-disabled', 'true')
-    await apply(page).focus()
-    await expect(page.getByRole('tooltip')).toHaveText(reason)
+    await focusWithKeys(page, apply(page))
+    // Any other one may still be fading out
+    await expect(apply(page)).toHaveAccessibleDescription(reason)
     await apply(page).press('Enter')
     await expect(dialog(page)).toBeVisible()
 }
@@ -102,7 +117,7 @@ async function expectReason(
                 requestAnimationFrame(() => requestAnimationFrame(done)),
             ),
     )
-    await button.focus()
+    await focusWithKeys(page, button)
     // The tooltip describes its button, and any other one may still be fading out
     await expect(button).toHaveAccessibleDescription(reason)
 }
@@ -122,9 +137,7 @@ test('rows on top keep shapes whole, and undo brings the old size back', async (
     await expect(dialog(page)).toHaveCount(0)
     await expectSize(page, 13, 12)
     await expectSays(page, 'Resized to 13 × 12 hex map')
-    await expect(
-        page.getByRole('button', { name: /^(Map|More)$/ }),
-    ).toBeFocused()
+    await expect(sizeLabel(page)).toBeFocused()
     await expectTiles(page, 'Hab block', ['1,2', '0,3', '1,3'])
     await expectZone(page, 'EZ', ['3,5'])
 
