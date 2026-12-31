@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
     ColorArea,
     ColorField as HexField,
@@ -11,6 +11,7 @@ import {
     Input,
     Label,
     parseColor,
+    type Color,
     SliderTrack,
 } from 'react-aria-components'
 import { cn } from 'cn'
@@ -24,7 +25,13 @@ const thumbClass =
 type ColorPickerProps = {
     color: string
     recent: readonly string[]
+    /** Also sent when the color it already shows is picked, since not every selected object may have it */
     onChange: (color: string) => void
+}
+
+/** The way colors are saved */
+function toHex(color: Color): string {
+    return color.toString('hex').toLowerCase()
 }
 
 /** Any color: a square for its strength and a strip for its hue, a hex code, or a ready-made one */
@@ -32,23 +39,44 @@ export function ColorPicker({ color, recent, onChange }: ColorPickerProps) {
     // Kept as hue, saturation and brightness. A hex code can't hold the hue of black or a gray, so
     // reading it back from there would lose the hue partway through a drag
     const [value, setValue] = useState(() => parseColor(color).toFormat('hsb'))
+    // The same as a hex code, up to date even between renders
+    const shown = useRef(color)
+    const isHexTyped = useRef(false)
+
+    /**
+     * Picks the color it already shows, which the library doesn't report by itself. This is also for the
+     * end of a drag. The library sends a color with that, but the hue slider rounds it, so pressing its
+     * handle without moving it would change the color by a shade
+     */
+    function pickShown(): void {
+        onChange(shown.current)
+    }
+
+    /** For the Hex field, once it's done with */
+    function pickShownHex(typed: string): void {
+        if (`#${typed.replace('#', '').toLowerCase()}` === shown.current)
+            pickShown()
+    }
+
     return (
         <ColorPickerState
             value={value}
             onChange={(next) => {
                 setValue(next.toFormat('hsb'))
-                onChange(next.toString('hex').toLowerCase())
+                shown.current = toHex(next)
+                onChange(shown.current)
             }}
         >
             <ColorArea
                 colorSpace="hsb"
                 xChannel="saturation"
                 yChannel="brightness"
+                onChangeEnd={pickShown}
                 className="h-32 w-full"
             >
                 <ColorThumb className={thumbClass} />
             </ColorArea>
-            <ColorSlider colorSpace="hsb" channel="hue">
+            <ColorSlider colorSpace="hsb" channel="hue" onChangeEnd={pickShown}>
                 <SliderTrack className="h-4 w-full">
                     <ColorThumb className={cn(thumbClass, 'top-1/2')} />
                 </SliderTrack>
@@ -57,14 +85,34 @@ export function ColorPicker({ color, recent, onChange }: ColorPickerProps) {
                 <Label className={eyebrowClass}>Hex</Label>
                 <Input
                     {...notALogin}
+                    onInput={() => {
+                        isHexTyped.current = true
+                    }}
+                    onKeyDown={({ key, currentTarget }) => {
+                        if (key === 'Enter') pickShownHex(currentTarget.value)
+                    }}
+                    // Only passing through the field picks nothing
+                    onBlur={({ currentTarget }) => {
+                        if (isHexTyped.current)
+                            pickShownHex(currentTarget.value)
+                        isHexTyped.current = false
+                    }}
                     className="h-8 w-full min-w-0 border-b border-input bg-transparent font-mono text-sm outline-none data-focused:border-ring"
                 />
             </HexField>
-            <Swatches label="Palette" colors={OBJECT_PALETTE} />
+            <Swatches
+                label="Palette"
+                colors={OBJECT_PALETTE}
+                onPick={onChange}
+            />
             {recent.length > 0 && (
                 <div className="flex flex-col gap-1.5">
                     <span className={eyebrowClass}>Recent</span>
-                    <Swatches label="Recent" colors={recent} />
+                    <Swatches
+                        label="Recent"
+                        colors={recent}
+                        onPick={onChange}
+                    />
                 </div>
             )}
         </ColorPickerState>
@@ -74,9 +122,11 @@ export function ColorPicker({ color, recent, onChange }: ColorPickerProps) {
 function Swatches({
     label,
     colors,
+    onPick,
 }: {
     label: string
     colors: readonly string[]
+    onPick: (color: string) => void
 }) {
     return (
         <ColorSwatchPicker
@@ -87,6 +137,7 @@ function Swatches({
                 <ColorSwatchPickerItem
                     key={color}
                     color={color}
+                    onPress={() => onPick(color)}
                     className="size-8 cursor-pointer border border-transparent p-0.75 outline-none data-focus-visible:ring-2 data-focus-visible:ring-ring data-hovered:border-muted-foreground data-selected:border-primary"
                 >
                     <ColorSwatch className="size-full" />

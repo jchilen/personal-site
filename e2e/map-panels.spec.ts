@@ -998,6 +998,88 @@ test.describe('in the desktop layout', () => {
             await trigger.press('Control+z')
             await expect(trigger).toHaveText('#e66e6a')
         })
+
+        // It opens on the first object's color, which the others don't have
+        async function openMixed(page: Page): Promise<Locator> {
+            const area = await openMap(page, MAP)
+            await tool(page, 'Select').click()
+            await page.mouse.click(...(await spot(area, 1, 1)))
+            await page.keyboard.down('Control')
+            await page.mouse.click(...(await spot(area, 8, 6)))
+            await page.keyboard.up('Control')
+            await expect(colorButton(page)).toHaveText('Mixed')
+            await colorButton(page).click()
+            const picker = page.getByRole('dialog', { name: 'Color' })
+            await expect(hexField(picker)).toHaveValue('#137ECE')
+            return picker
+        }
+        const hexField = (picker: Locator): Locator =>
+            picker.getByRole('textbox', { name: 'Hex' })
+        const firstSwatch = (picker: Locator): Locator =>
+            picker
+                .getByRole('listbox', { name: 'Palette' })
+                .getByRole('option')
+                .first()
+
+        for (const [how, pick] of [
+            ['clicking its swatch', (picker) => firstSwatch(picker).click()],
+            [
+                'Enter on its swatch',
+                (picker) => firstSwatch(picker).press('Enter'),
+            ],
+            [
+                'Enter in the Hex field',
+                (picker) => hexField(picker).press('Enter'),
+            ],
+            [
+                'typing it and leaving the field',
+                async (picker) => {
+                    await hexField(picker).fill('137ece')
+                    await hexField(picker).press('Tab')
+                },
+            ],
+            [
+                'pressing where the color already is',
+                // The round handle around the slider
+                (picker) =>
+                    picker
+                        .getByRole('slider', { name: 'Hue' })
+                        .locator('..')
+                        .click(),
+            ],
+        ] satisfies [string, (picker: Locator) => Promise<void>][]) {
+            test(`${how} gives every selected object the color it opened on`, async ({
+                page,
+            }) => {
+                const picker = await openMixed(page)
+                await pick(picker)
+                await expect(colorButton(page)).toHaveText('#137ece')
+                await expect
+                    .poll(async () =>
+                        (await savedMap(page)).tiles
+                            .filter(([id]) => ['1,1', '8,6'].includes(id))
+                            .map(([, { color }]) => color),
+                    )
+                    .toEqual(['#137ece', '#137ece'])
+                await page.keyboard.press('Escape')
+                await expect(picker).toHaveCount(0)
+                // All of it is one undo step
+                await colorButton(page).press('Control+z')
+                await expect(colorButton(page)).toHaveText('Mixed')
+            })
+        }
+
+        test('only looking at it leaves mixed colors alone', async ({
+            page,
+        }) => {
+            const picker = await openMixed(page)
+            for (let i = 0; i < 6; i++) await page.keyboard.press('Tab')
+            await hexField(picker).focus()
+            await hexField(picker).blur()
+            await page.keyboard.press('Escape')
+            await expect(picker).toHaveCount(0)
+            await expect(colorButton(page)).toHaveText('Mixed')
+        })
     })
 
     test('Tab reaches everything in the left panel, also after a click there', async ({
