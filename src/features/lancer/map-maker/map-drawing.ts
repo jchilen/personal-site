@@ -1,6 +1,6 @@
 import { gridLinesPath, outlinePath } from '@/lib/grid/outline'
 import type { Grid } from '@/lib/grid/types'
-import { mapObjects, placeText, zoneAreas } from './derive'
+import { mapObjects, zoneAreas } from './derive'
 import {
     TEXT_OUTLINE,
     ZONE_DASH,
@@ -116,7 +116,7 @@ export function mapDrawing(
         : []
     const labels = mapLabels(
         grid,
-        placeText(grid, objects, areas),
+        { objects, areas },
         EXPORT_TILE_SIZE,
         measure,
         layers,

@@ -25,8 +25,8 @@ function tileDepths(
 }
 
 /**
- * Ranks the tiles for an object's number or a zone's label, best first. The best one is in the
- * thickest part of the shape:
+ * The tiles for an object's number or a zone's label, best first. The best one is in the thickest part
+ * of the shape:
  *
  * 1. Keep the deepest tiles and those one step shallower. Counting both stops a single slightly
  *    thicker spot, which hex rows cause by chance, from pulling the number into a corner.
@@ -34,8 +34,8 @@ function tileDepths(
  *    can't drag the number toward it.
  * 3. Take the tile nearest that patch's average position, with deeper tiles counting for more.
  *
- * The rest of that patch follows, nearest first, and then every other tile, deepest first. Half
- * tiles are left out unless the group has no full ones.
+ * The rest follow, nearest to that one first. Half tiles are left out unless the group has no full
+ * ones.
  */
 export function rankLabelCells(grid: Grid, cells: ReadonlySet<CellId>): Cell[] {
     if (cells.size === 0) return []
@@ -79,16 +79,18 @@ export function rankLabelCells(grid: Grid, cells: ReadonlySet<CellId>): Cell[] {
             sum,
         )
     }
-    // Sorting keeps ties in the order they started in, which is reading order
-    const byDistance = (a: Cell, b: Cell): number => distance(a) - distance(b)
-    const patchIds = new Set(patch.cells.map(cellId))
-    const others = usable
-        .filter((id) => !patchIds.has(id))
-        .map(parseCellId)
-        .sort(readingOrder)
-        .sort(
-            (a, b) =>
-                depthOf(cellId(b)) - depthOf(cellId(a)) || byDistance(a, b),
-        )
-    return [...patch.cells.toSorted(byDistance), ...others]
+    // patch.cells is in reading order, so the first of a tie wins
+    const best = patch.cells.reduce((a, b) =>
+        distance(b) < distance(a) ? b : a,
+    )
+    const middle = grid.center(best)
+    const steps = new Map(
+        usable.map((id) => {
+            const cell = parseCellId(id)
+            return [cell, grid.squaredDistance(grid.center(cell), middle)]
+        }),
+    )
+    return [...steps]
+        .sort(([a, near], [b, far]) => near - far || readingOrder(a, b))
+        .map(([cell]) => cell)
 }

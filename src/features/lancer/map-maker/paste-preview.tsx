@@ -8,7 +8,7 @@ import {
     zonesWithoutRoom,
     type MapCopy,
 } from './clipboard'
-import { mapObjects, placeText, zoneAreas } from './derive'
+import { mapObjects, zoneAreas } from './derive'
 import { mapLabels } from './map-labels'
 import { Labels, ObjectFills, Zone } from './map-layers'
 import type { MapPointer } from './map-pointer'
@@ -125,7 +125,7 @@ function CopyGhost({ content, grid, showNames, viewport }: CopyGhostProps) {
             zones: zoneDrawings(grid, content.zones, EXPORT_TILE_SIZE),
             labels: mapLabels(
                 grid,
-                placeText(grid, objects, zoneAreas(content)),
+                { objects, areas: zoneAreas(content) },
                 EXPORT_TILE_SIZE,
                 measureLabel,
                 { labels: true, objectNames: showNames },

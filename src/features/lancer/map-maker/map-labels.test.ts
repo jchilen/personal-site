@@ -1,62 +1,95 @@
 import { describe, expect, test } from 'vitest'
+import { cellId } from '@/lib/grid/cells'
 import { hexRowsEvenGrid } from '@/lib/grid/hex-rows-even'
 import { squareGrid } from '@/lib/grid/square'
-import type { CellId } from '@/lib/grid/types'
-import type { TileText } from './derive'
+import type { Cell, CellId, Grid } from '@/lib/grid/types'
+import { mapObjects, zoneAreas, type MapObject, type ZoneArea } from './derive'
 import {
     fitLabel,
     mapLabels,
     type MapLabel,
     type ShownText,
 } from './map-labels'
-import type { ZoneKey } from './zones'
+import type { Height } from './map-state'
+import { BUILT_IN_ZONE_IDS, customZoneKey, type ZoneKey } from './zones'
 
 // Every letter two thirds as wide as the text is tall, near enough to Oxanium
 const measure = ({ text, size }: Pick<MapLabel, 'text' | 'size'>): number =>
     (text.length * size * 2) / 3
 
-function tile({
-    height,
-    name,
-    zones = [],
-}: {
-    height?: 2 | 10
-    name?: string
-    zones?: ZoneKey[]
-}): TileText {
-    return {
-        ...(height && {
-            object: {
-                cells: new Set<CellId>(),
-                color: '#eab308',
-                height,
-                name,
-            },
-        }),
-        zones: zones.map((zone) => ({ zone, cells: new Set<CellId>() })),
-    }
-}
-
 const ONLY_LABELS: ShownText = { labels: true, objectNames: false }
 const ALL_TEXT: ShownText = { labels: true, objectNames: true }
+const ONLY_NAMES: ShownText = { labels: false, objectNames: true }
+
+const squares = squareGrid(10, 10)
+const hexes = hexRowsEvenGrid(10, 10)
+
+function object(
+    cells: CellId[],
+    { height = 2, name }: { height?: Height; name?: string } = {},
+): MapObject {
+    return {
+        cells: new Set(cells),
+        color: '#eab308',
+        height,
+        ...(name && { name }),
+    }
+}
+const area = (zone: ZoneKey, ...cells: CellId[]): ZoneArea => ({
+    zone,
+    cells: new Set(cells),
+})
+
+/** Columns and rows of tiles, starting from one of them */
+function block(from: Cell, cols: number, rows: number): CellId[] {
+    return Array.from({ length: cols * rows }, (_, i) =>
+        cellId({
+            col: from.col + (i % cols),
+            row: from.row + Math.floor(i / cols),
+        }),
+    )
+}
+const at = (col: number, row: number): Cell => ({ col, row })
 
 const labels = (
-    cell: CellId,
-    text: TileText,
-    grid = squareGrid(10, 10),
-    shown = ONLY_LABELS,
-) => mapLabels(grid, new Map([[cell, text]]), 100, measure, shown)
+    objects: MapObject[],
+    areas: ZoneArea[],
+    {
+        grid = squares,
+        shown = ONLY_LABELS,
+    }: { grid?: Grid; shown?: ShownText } = {},
+): MapLabel[] => mapLabels(grid, { objects, areas }, 100, measure, shown)
 
-function expectStacked(lines: readonly MapLabel[]): void {
-    for (const [i, { y, size }] of lines.entries()) {
-        expect(y - size / 2).toBeGreaterThanOrEqual(200)
-        expect(y + size / 2).toBeLessThanOrEqual(300)
-        const below = lines[i + 1]
-        if (below)
-            expect(y + size / 2).toBeLessThanOrEqual(
-                below.y - below.size / 2 + 1,
+/** Whether any of the letters of two labels touch. Capitals and digits are about 0.7 as tall as the text */
+function touch(a: MapLabel, b: MapLabel): boolean {
+    return (
+        Math.abs(a.x - b.x) < (measure(a) + measure(b)) / 2 &&
+        Math.abs(a.y - b.y) < ((a.size + b.size) * 0.7) / 2
+    )
+}
+
+/** Pairs where a zone label covers some other text */
+function covered(all: readonly MapLabel[]): string[] {
+    return all.flatMap((label, i) =>
+        all
+            .slice(i + 1)
+            .filter(
+                (other) =>
+                    (label.kind === 'zone' || other.kind === 'zone') &&
+                    touch(label, other),
             )
-    }
+            .map((other) => `${label.text} and ${other.text}`),
+    )
+}
+
+/** Each label's tile, like { EZ: '3,3' } */
+function tilesOf(all: readonly MapLabel[], grid = squares) {
+    return Object.fromEntries(
+        all.map(({ text, x, y }) => {
+            const cell = grid.cellAt(grid.toLattice({ x, y }, 100))
+            return [text, cell && cellId(cell)]
+        }),
+    )
 }
 
 describe('fitLabel', () => {
@@ -86,26 +119,20 @@ describe('fitLabel', () => {
     })
 })
 
-describe('mapLabels', () => {
-    test('puts a number or a label in the middle of its tile', () => {
-        expect(labels('3,2', tile({ height: 2 }))).toMatchObject([
+describe('numbers and names', () => {
+    test('a number or a label goes in the middle of its tile', () => {
+        expect(labels([object(['3,2'])], [])).toMatchObject([
             { kind: 'number', text: '2', x: 350, y: 250, color: '#000000' },
         ])
-        expect(labels('3,2', tile({ zones: ['EZ'] }))).toMatchObject([
+        expect(labels([], [area('EZ', '3,2')])).toMatchObject([
             { kind: 'zone', text: 'EZ', x: 350, y: 250 },
         ])
     })
 
-    test('keeps Hard Cover on one line, inside a left-edge tile’s map', () => {
-        const [label] = labels('0,0', tile({ zones: ['hardCover'] }))
-        expect(label.text).toBe('HARD COVER')
-        expect(label.x - measure(label) / 2).toBeCloseTo(4)
-        expect(label.size).toBe(30)
-    })
-
-    test('keeps a two-digit number in a half hex from being cut off', () => {
-        const grid = hexRowsEvenGrid(4, 4)
-        const [label] = labels('-1,1', tile({ height: 10 }), grid)
+    test('a two-digit number in a half hex isn’t cut off', () => {
+        const [label] = labels([object(['-1,1'], { height: 10 })], [], {
+            grid: hexes,
+        })
         expect(label.x - measure(label) / 2).toBeGreaterThanOrEqual(4)
     })
 
@@ -113,8 +140,8 @@ describe('mapLabels', () => {
         // The width of the digits in the map's font, as a share of the font size
         const measureTen = ({ size }: { size: number }): number => 1.03 * size
         const [ten] = mapLabels(
-            hexRowsEvenGrid(4, 4),
-            new Map([['-1,1', tile({ height: 10 })]]),
+            hexes,
+            { objects: [object(['-1,1'], { height: 10 })], areas: [] },
             100,
             measureTen,
             ONLY_LABELS,
@@ -122,84 +149,219 @@ describe('mapLabels', () => {
         // Half of a 100px hex, with the usual 4px gap
         expect(ten.x - measureTen(ten) / 2).toBeGreaterThanOrEqual(4)
         expect(Math.round(ten.x + measureTen(ten) / 2)).toBeLessThanOrEqual(46)
-        const [two] = labels('3,2', tile({ height: 2 }))
+        const [two] = labels([object(['3,2'])], [])
         expect(two.size).toBe(ten.size)
     })
 
-    test('sharing a tile: the number above, then smaller zone labels, all inside the tile', () => {
-        const zones: ZoneKey[] = ['EZ', 'DZ', 'softCover']
-        const shared = labels('3,2', tile({ height: 2, zones }))
-        expect(shared.map(({ text }) => text)).toEqual([
-            '2',
-            'EZ',
-            'DZ',
-            'SOFT COVER',
-        ])
-        expectStacked(shared)
-        expect(shared[1].size).toBeLessThan(shared[0].size)
+    const show = (name?: string, shown = ALL_TEXT, id: CellId = '3,2') =>
+        labels([object([id], { name })], [area('EZ', '8,8')], { shown }).filter(
+            ({ kind }) => kind !== 'zone',
+        )
+
+    test('names only show when they’re on, and only ones that were typed', () => {
+        const texts = (name?: string, shown?: ShownText) =>
+            show(name, shown).map(({ text }) => text)
+        expect(texts('Hab block')).toEqual(['2', 'Hab block'])
+        expect(texts('Hab block', ONLY_LABELS)).toEqual(['2'])
+        expect(texts()).toEqual(['2'])
     })
 
-    describe('object names', () => {
-        const show = (text: TileText, shown = ALL_TEXT, cell: CellId = '3,2') =>
-            labels(cell, text, undefined, shown)
+    test('a name goes centered just under the number, smaller', () => {
+        const [number, name] = show('Hab')
+        expect(number).toMatchObject({ x: 350, y: 250 })
+        expect(name).toMatchObject({ kind: 'name', x: 350 })
+        expect(name.size).toBeLessThan(number.size)
+        expect(name.y).toBeGreaterThan(number.y + number.size / 2)
+        expect(name.y + name.size / 2).toBeLessThanOrEqual(300)
+    })
 
-        test('only show when they’re on, and only ones that were typed', () => {
-            const texts = (text: TileText, shown?: ShownText) =>
-                show(text, shown).map((label) => label.text)
-            const hab = tile({ height: 2, name: 'Hab block' })
-            expect(texts(hab)).toEqual(['2', 'Hab block'])
-            expect(texts(hab, ONLY_LABELS)).toEqual(['2'])
-            expect(texts(tile({ height: 2 }))).toEqual(['2'])
+    test('a name takes the number’s place when labels are off', () => {
+        const objects = [object(['3,2'], { name: 'Hab' }), object(['6,2'])]
+        const areas = [area('EZ', '3,2')]
+        expect(labels(objects, areas, { shown: ONLY_NAMES })).toMatchObject([
+            { kind: 'name', text: 'Hab', x: 350, y: 250 },
+        ])
+    })
+
+    test('long names keep their size past the tile, but not past the map', () => {
+        const text = 'Atmospheric processor, damaged'
+        const [, short] = show('Hab')
+        const [, long] = show(text)
+        expect(long).toMatchObject({ text, size: short.size })
+        expect(measure(long)).toBeGreaterThan(300)
+        const [, atEdge] = show(text, ALL_TEXT, '0,2')
+        expect(atEdge.x - measure(atEdge) / 2).toBeCloseTo(4)
+    })
+
+    test('stay the same whatever zones are over them', () => {
+        const objects = [object(['3,3'], { name: 'Cool name' })]
+        const alone = labels(objects, [], { shown: ALL_TEXT })
+        const areas = BUILT_IN_ZONE_IDS.map((zone) => area(zone, '3,3'))
+        expect(labels(objects, areas, { shown: ALL_TEXT })).toEqual(
+            expect.arrayContaining(alone),
+        )
+    })
+})
+
+describe('zone labels', () => {
+    const ROW: CellId[] = ['3,5', '4,5', '5,5']
+
+    test('stay on one line at full size, slid in from the edge of the map', () => {
+        const [label] = labels([], [area('hardCover', '0,0')])
+        expect(label.text).toBe('HARD COVER')
+        expect(label.x - measure(label) / 2).toBeCloseTo(4)
+        expect(label.size).toBe(30)
+    })
+
+    test('move to the nearest tile with room', () => {
+        const areas = [area('OZ', ...ROW), area('EZ', ...ROW)]
+        expect(tilesOf(labels([object(ROW)], areas))).toEqual({
+            2: '4,5',
+            OZ: '3,5',
+            EZ: '5,5',
         })
+    })
 
-        test('go centered just under the number, smaller', () => {
-            const [number, name] = show(tile({ height: 2, name: 'Hab' }))
-            expect(number).toMatchObject({ x: 350, y: 250 })
-            expect(name).toMatchObject({ kind: 'name', x: 350 })
-            expect(name.size).toBeLessThan(number.size)
-            expect(name.y).toBeGreaterThan(number.y + number.size / 2)
-            expect(name.y + name.size / 2).toBeLessThanOrEqual(300)
+    test('a one-tile zone keeps its tile, and the bigger zone around it moves', () => {
+        const areas = [area('OZ', ...ROW), area('EZ', '4,5')]
+        expect(tilesOf(labels([], areas))).toEqual({ EZ: '4,5', OZ: '3,5' })
+    })
+
+    test('stay in a full hex instead of moving to a half one', () => {
+        const all = labels([object(['0,1'])], [area('EZ', '-1,1', '0,1')], {
+            grid: hexes,
         })
+        expect(tilesOf(all, hexes)).toEqual({ 2: '0,1', EZ: '0,1' })
+        expect(covered(all)).toEqual([])
+        const alone = labels([], [area('EZ', '-1,1')], { grid: hexes })
+        expect(tilesOf(alone, hexes)).toEqual({ EZ: '-1,1' })
+    })
 
-        test('take the number’s place when labels are off', () => {
-            const shown = { labels: false, objectNames: true }
-            const hab = tile({ height: 2, name: 'Hab', zones: ['EZ'] })
-            expect(show(hab, shown)).toMatchObject([
-                { kind: 'name', text: 'Hab', x: 350, y: 250 },
-            ])
-            expect(show(tile({ height: 2, zones: ['EZ'] }), shown)).toEqual([])
+    // Soft Cover used to go over the number, or over another zone's label
+    test.each([
+        ['all of it', block(at(3, 3), 3, 3)],
+        ['its middle row', block(at(3, 4), 3, 1)],
+        ['its middle tile', block(at(4, 4), 1, 1)],
+        ['more than all of it', block(at(2, 2), 5, 5)],
+    ])('five zones on a named object, and Soft Cover on %s', (_, cover) => {
+        const cells = block(at(3, 3), 3, 3)
+        const objects = [object(cells, { height: 3, name: 'Cool name' })]
+        const zones: ZoneKey[] = ['DZ', 'OZ', 'IZ', 'EZ', 'CZ']
+        const areas = [
+            ...zones.map((zone) => area(zone, ...cells)),
+            area('softCover', ...cover),
+        ]
+        const all = labels(objects, areas, { shown: ALL_TEXT })
+        expect(all).toHaveLength(8)
+        expect(all[0]).toMatchObject({ text: '3', x: 450, y: 450 })
+        expect(covered(all)).toEqual([])
+    })
+
+    test('a one-tile object under one zone with a long name', () => {
+        const zone = customZoneKey({
+            name: 'Collapsing reactor, no entry',
+            color: '#ff8800',
         })
-
-        test('stay between the number and any zone labels in the same tile', () => {
-            const shared = show(
-                tile({
-                    height: 2,
-                    name: 'Hab',
-                    zones: ['EZ', 'DZ', 'softCover'],
-                }),
+        for (const grid of [squares, hexes]) {
+            const all = labels(
+                [object(['5,5'], { name: 'Reactor' })],
+                [area(zone, '5,5')],
+                { grid, shown: ALL_TEXT },
             )
-            expect(shared.map(({ text }) => text)).toEqual([
-                '2',
-                'Hab',
-                'EZ',
-                'DZ',
-                'SOFT COVER',
-            ])
-            expectStacked(shared)
-        })
+            expect(all).toHaveLength(3)
+            expect(covered(all)).toEqual([])
+            // It's longer than the tile, and still full size
+            expect(all[2].size).toBe(30)
+            expect(tilesOf(all, grid)).toMatchObject({ [all[2].text]: '5,5' })
+        }
+    })
 
-        test('long ones keep their size past the tile, but not past the map', () => {
-            const text = 'Atmospheric processor, damaged'
-            const [, short] = show(tile({ height: 2, name: 'Hab' }))
-            const [, long] = show(tile({ height: 2, name: text }))
-            expect(long).toMatchObject({ text, size: short.size })
-            expect(measure(long)).toBeGreaterThan(300)
-            const [, atEdge] = show(
-                tile({ height: 2, name: text }),
-                ALL_TEXT,
-                '0,2',
+    test('get smaller when that’s what makes room, but never under 70%', () => {
+        const cells = block(at(3, 3), 3, 3)
+        const zones: ZoneKey[] = ['DZ', 'OZ', 'IZ', 'EZ', 'softCover']
+        const all = labels(
+            [object(cells)],
+            zones.map((zone) => area(zone, ...cells)),
+        )
+        const sizes = Object.fromEntries(all.map((l) => [l.text, l.size]))
+        expect(sizes['DZ']).toBe(30)
+        expect(sizes['SOFT COVER']).toBeLessThan(30)
+        expect(sizes['SOFT COVER']).toBeGreaterThanOrEqual(21)
+        expect(covered(all)).toEqual([])
+    })
+
+    test('cover each other when a tile has too many, but never the number or the name', () => {
+        const all = labels(
+            [object(['5,5'], { name: 'Hab' })],
+            BUILT_IN_ZONE_IDS.map((zone) => area(zone, '5,5')),
+            { shown: ALL_TEXT },
+        )
+        expect(all).toHaveLength(2 + BUILT_IN_ZONE_IDS.length)
+        const pairs = covered(all)
+        expect(pairs).not.toEqual([])
+        expect(pairs.filter((pair) => /^(2|Hab) and/.test(pair))).toEqual([])
+    })
+
+    test('never cover a number or a name, on the most crowded map', () => {
+        for (const kind of ['square', 'hex'] as const) {
+            const grid = kind === 'hex' ? hexes : squares
+            const tiles = new Map(
+                grid.cells.map((cell, i) => [
+                    cellId(cell),
+                    {
+                        color: '#e66e6a',
+                        height: ((i % 7) + 10) as Height,
+                        lastNumber: 1 as const,
+                        name: 'Atmospheric processor',
+                    },
+                ]),
             )
-            expect(atEdge.x - measure(atEdge) / 2).toBeCloseTo(4)
-        })
+            const size = { kind, cols: 10, rows: 10 }
+            const objects = mapObjects({ grid: size, tiles })
+            const patches = grid.cells
+                .filter(({ col, row }) => (col + row) % 3 > 0)
+                .map(cellId)
+            const areas = zoneAreas({
+                grid: size,
+                zones: new Map(
+                    BUILT_IN_ZONE_IDS.map((zone) => [zone, new Set(patches)]),
+                ),
+            })
+            const all = labels(objects, areas, { grid, shown: ALL_TEXT })
+            const zoneLabels = all.filter((label) => label.kind === 'zone')
+            // Every zone has its label
+            expect(zoneLabels).toHaveLength(areas.length)
+            const others = all.filter((label) => label.kind !== 'zone')
+            expect(
+                zoneLabels.filter((label) =>
+                    others.some((other) => touch(label, other)),
+                ),
+            ).toEqual([])
+            for (const { y, size } of zoneLabels) {
+                expect(y - size / 2).toBeGreaterThanOrEqual(0)
+                expect(y + size / 2).toBeLessThanOrEqual(
+                    grid.pixelSize(100).height,
+                )
+            }
+        }
+    })
+
+    test('don’t move while something is painted elsewhere, or when the painting order differs', () => {
+        const cells = block(at(1, 1), 3, 3)
+        const things = {
+            objects: [object(cells)],
+            areas: BUILT_IN_ZONE_IDS.map((zone) => area(zone, ...cells)),
+        }
+        const before = labels(things.objects, things.areas)
+        const after = labels(
+            [...things.objects, object(['8,8'], { height: 1 })],
+            [...things.areas, area('EZ', '7,7', '8,7')],
+        )
+        expect(after).toEqual(expect.arrayContaining(before))
+        const byKey = (all: MapLabel[]) =>
+            all.toSorted((a, b) => (a.key < b.key ? -1 : 1))
+        expect(
+            byKey(labels(things.objects, things.areas.toReversed())),
+        ).toEqual(byKey(before))
     })
 })

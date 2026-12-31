@@ -1,7 +1,7 @@
 import { memo, useId, useMemo, type CSSProperties } from 'react'
 import { gridLinesPath, outlinePath } from '@/lib/grid/outline'
 import type { Grid } from '@/lib/grid/types'
-import { placeText, type MapObject, type ZoneArea } from './derive'
+import type { MapObject, ZoneArea } from './derive'
 import {
     TEXT_OUTLINE,
     ZONE_DASH,
@@ -64,7 +64,7 @@ export const MapLayers = memo(function MapLayers({
             fontReady
                 ? mapLabels(
                       grid,
-                      placeText(grid, objects, areas),
+                      { objects, areas },
                       EXPORT_TILE_SIZE,
                       measureLabel,
                       { labels: true, objectNames: showNames },

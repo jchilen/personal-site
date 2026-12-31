@@ -1,18 +1,14 @@
 import { describe, expect, test } from 'vitest'
-import { hexRowsEvenGrid } from '@/lib/grid/hex-rows-even'
-import { squareGrid } from '@/lib/grid/square'
-import type { CellId, Grid } from '@/lib/grid/types'
+import type { CellId } from '@/lib/grid/types'
 import {
     keepAreas,
     keepObjects,
     mapObjects,
-    placeText,
     zoneAreas,
     type MapObject,
-    type ZoneArea,
 } from './derive'
 import type { TileFill } from './map-state'
-import { customZoneKey, zoneLook, type ZoneKey } from './zones'
+import { customZoneKey, type ZoneKey } from './zones'
 
 const grid = { kind: 'square', cols: 8, rows: 8 } as const
 const WALL: TileFill = { color: '#ff0000', height: 2, lastNumber: 2 }
@@ -102,126 +98,6 @@ describe('zone areas', () => {
             ['EZ', 1],
             [fire, 1],
         ])
-    })
-})
-
-describe('where numbers and labels go', () => {
-    const squares = squareGrid(8, 8)
-    const hexes = hexRowsEvenGrid(8, 8)
-
-    const object = (...cells: CellId[]): MapObject => ({
-        ...WALL,
-        cells: new Set(cells),
-    })
-    const area = (zone: ZoneKey, ...cells: CellId[]): ZoneArea => ({
-        zone,
-        cells: new Set(cells),
-    })
-
-    // Each tile with text in it, like { '1,0': ['2', 'EZ'] }
-    function textIn(
-        on: Grid,
-        objects: MapObject[],
-        areas: ZoneArea[],
-    ): Record<string, string[]> {
-        const entries = [...placeText(on, objects, areas)].map(([id, text]) => [
-            id,
-            [
-                ...(text.object ? [String(text.object.height)] : []),
-                ...text.zones.map(({ zone }) => zoneLook(zone).label),
-            ],
-        ])
-        return Object.fromEntries(entries)
-    }
-
-    test('each in its best tile when nothing is in the way', () => {
-        expect(
-            textIn(
-                squares,
-                [object('0,0', '1,0', '2,0')],
-                [area('EZ', '0,5', '1,5', '2,5')],
-            ),
-        ).toEqual({ '1,0': ['2'], '1,5': ['EZ'] })
-    })
-
-    test('a zone over an object of the same shape moves its label to the next-best tile', () => {
-        const cells: CellId[] = ['0,0', '1,0', '2,0']
-        expect(
-            textIn(squares, [object(...cells)], [area('EZ', ...cells)]),
-        ).toEqual({
-            '1,0': ['2'],
-            '0,0': ['EZ'],
-        })
-    })
-
-    test('two zones of the same shape get separate tiles', () => {
-        const cells: CellId[] = ['0,0', '1,0', '2,0']
-        expect(
-            textIn(squares, [], [area('OZ', ...cells), area('EZ', ...cells)]),
-        ).toEqual({
-            '1,0': ['OZ'],
-            '0,0': ['EZ'],
-        })
-    })
-
-    test('a label moves past every taken tile', () => {
-        const cells: CellId[] = ['0,0', '1,0', '2,0']
-        const areas = [area('OZ', ...cells), area('EZ', ...cells)]
-        expect(textIn(squares, [object(...cells)], areas)).toEqual({
-            '1,0': ['2'],
-            '0,0': ['OZ'],
-            '2,0': ['EZ'],
-        })
-    })
-
-    test('a one-tile zone on a numbered tile shares it', () => {
-        expect(textIn(squares, [object('3,3')], [area('EZ', '3,3')])).toEqual({
-            '3,3': ['2', 'EZ'],
-        })
-    })
-
-    test('two one-tile zones on a numbered tile all share it', () => {
-        const areas = [area('OZ', '3,3'), area('EZ', '3,3')]
-        expect(textIn(squares, [object('3,3')], areas)).toEqual({
-            '3,3': ['2', 'OZ', 'EZ'],
-        })
-    })
-
-    test('a zone shares its best tile when every one of its tiles is taken', () => {
-        const objects = [
-            object('0,0'),
-            { ...object('1,0'), color: '#00ff00' },
-            { ...object('2,0'), color: '#0000ff' },
-        ]
-        expect(
-            textIn(squares, objects, [area('EZ', '0,0', '1,0', '2,0')]),
-        ).toEqual({
-            '0,0': ['2'],
-            '1,0': ['2', 'EZ'],
-            '2,0': ['2'],
-        })
-    })
-
-    test('a one-tile zone keeps its tile, and the bigger zone around it moves', () => {
-        const areas = [area('OZ', '0,0', '1,0', '2,0'), area('EZ', '1,0')]
-        expect(textIn(squares, [], areas)).toEqual({
-            '1,0': ['EZ'],
-            '0,0': ['OZ'],
-        })
-    })
-
-    test('a label shares a full hex instead of moving to a half one', () => {
-        expect(
-            textIn(hexes, [object('0,1')], [area('EZ', '-1,1', '0,1')]),
-        ).toEqual({
-            '0,1': ['2', 'EZ'],
-        })
-    })
-
-    test('a zone on a lone half hex is labeled there', () => {
-        expect(textIn(hexes, [], [area('EZ', '-1,1')])).toEqual({
-            '-1,1': ['EZ'],
-        })
     })
 })
 

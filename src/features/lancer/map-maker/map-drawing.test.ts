@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import type { CellId } from '@/lib/grid/types'
+import { mapObjects, zoneAreas } from './derive'
 import { mapDrawing } from './map-drawing'
-import { newMapDoc, type MapDoc } from './map-state'
+import { mapLabels, type MapLabel } from './map-labels'
+import { gridFor, newMapDoc, type MapDoc } from './map-state'
 import { mapSvg } from './map-svg'
 import type { ExportLayers } from './page-settings'
 import { GRID_LINE_COLOR } from './palette'
@@ -63,6 +65,48 @@ describe('mapDrawing', () => {
         expect(number).toMatchObject({ x: 50, y: 50 + 0.25 * 41, size: 41 })
     })
 })
+
+test.each([
+    { labels: true, objectNames: false },
+    { labels: true, objectNames: true },
+    { labels: false, objectNames: true },
+    { labels: false, objectNames: false },
+])(
+    'text is where the map shows it, labels: $labels, names: $objectNames',
+    (shown) => {
+        const measure = ({
+            text,
+            size,
+        }: Pick<MapLabel, 'text' | 'size'>): number => text.length * size
+        const cells: CellId[] = ['0,0', '1,0', '0,1', '1,1']
+        const map: MapDoc = {
+            ...MAP,
+            tiles: new Map(
+                cells.map((id) => [
+                    id,
+                    { color: '#137ece', height: 2, lastNumber: 2, name: 'Hab' },
+                ]),
+            ),
+            zones: new Map(
+                (['EZ', 'softCover', FIRE] as const).map((zone) => [
+                    zone,
+                    new Set(cells),
+                ]),
+            ),
+        }
+        const things = { objects: mapObjects(map), areas: zoneAreas(map) }
+        const onMap = mapLabels(gridFor(map.grid), things, 100, measure, shown)
+        const drawn = mapDrawing(map, { ...ALL, ...shown }, measure, 0).flatMap(
+            (shape) =>
+                shape.type === 'text'
+                    ? [[shape.text, shape.x, shape.y, shape.size]]
+                    : [],
+        )
+        expect(drawn.sort()).toEqual(
+            onMap.map(({ text, x, y, size }) => [text, x, y, size]).sort(),
+        )
+    },
+)
 
 test('names have the same outline as zone labels, and numbers have none', () => {
     const outlines = draw({ objectNames: true }).flatMap((shape) =>

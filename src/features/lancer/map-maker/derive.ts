@@ -27,12 +27,6 @@ export type MapObject = {
 /** Tiles of one zone type, joined edge to edge */
 export type ZoneArea = { zone: ZoneKey; cells: ReadonlySet<CellId> }
 
-/**
- * The text in one tile. With more than one entry, the object's number goes in the upper part and
- * the zone labels, smaller, below it.
- */
-export type TileText = { object?: MapObject; zones: ZoneArea[] }
-
 // Tiles without one don't count, and the first in reading order wins a tie
 function mostCommon<T>(values: readonly (T | undefined)[]): T | undefined {
     const counts = new Map<T, number>()
@@ -130,37 +124,11 @@ export const keepAreas = (): ((next: readonly ZoneArea[]) => ZoneArea[]) =>
 
 const rankings = new WeakMap<Grid, WeakMap<ReadonlySet<CellId>, Cell[]>>()
 
-/** The best tiles for a group's text, worked out once for as long as the group exists */
-function labelCells(grid: Grid, cells: ReadonlySet<CellId>): Cell[] {
+/** The best tiles for a group's text, best first. Worked out once for as long as the group exists */
+export function labelCells(grid: Grid, cells: ReadonlySet<CellId>): Cell[] {
     const known = rankings.get(grid) ?? new WeakMap()
     rankings.set(grid, known)
     const ranked = known.get(cells) ?? rankLabelCells(grid, cells)
     known.set(cells, ranked)
     return ranked
-}
-
-/**
- * Decides which tile each object's number and each zone's label goes in. Numbers always get their
- * best tile. A zone's label moves to its next-best tile if the best one is taken, and shares a
- * tile only when the zone has none free.
- */
-export function placeText(
-    grid: Grid,
-    objects: readonly MapObject[],
-    areas: readonly ZoneArea[],
-): Map<CellId, TileText> {
-    const text = new Map<CellId, TileText>()
-    for (const object of objects) {
-        const [best] = labelCells(grid, object.cells)
-        text.set(cellId(best), { object, zones: [] })
-    }
-    // Smallest zones first, since they have the fewest tiles to choose from
-    for (const area of areas.toSorted((a, b) => a.cells.size - b.cells.size)) {
-        const ranked = labelCells(grid, area.cells).map(cellId)
-        const free = ranked.find((id) => !text.has(id))
-        const id = free ?? ranked[0]
-        const { object, zones } = text.get(id) ?? { zones: [] }
-        text.set(id, { ...(object && { object }), zones: [...zones, area] })
-    }
-    return text
 }

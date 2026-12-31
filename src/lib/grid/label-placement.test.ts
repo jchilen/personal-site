@@ -153,8 +153,8 @@ describe('other shapes', () => {
     })
 })
 
-describe('next-best tiles', () => {
-    test('go outward from the middle, with ties in reading order', () => {
+describe('the other tiles', () => {
+    test('go outward from the best one, with ties in reading order', () => {
         expect(ranking(squareGrid(10, 10), row(0, 2, 6))).toEqual([
             '4,0',
             '3,0',
@@ -164,29 +164,20 @@ describe('next-best tiles', () => {
         ])
     })
 
-    test('go by depth, then distance, outside the thickest patch', () => {
-        // A 5 × 5 block (3 deep) with a tail. The patch is its middle 3 × 3, so the outer ring and
-        // the tail, all 1 deep, come after it, nearest first
-        const cells = [...block(0, 4, 0, 4), ...row(0, 5, 7)]
-        const ranked = ranking(squareGrid(10, 10), cells)
-        const patch = block(1, 3, 1, 3)
-        expect(ranked[0]).toBe('2,2')
-        expect(ranked.slice(0, 9).sort()).toEqual(patch.sort())
-        expect(ranked.slice(9, 13)).toEqual(['2,0', '0,2', '4,2', '2,4'])
-        expect(ranked.at(-1)).toBe('7,0')
-        expect(ranked).toHaveLength(cells.length)
-    })
-
-    test('put a deeper tile first even when a shallower one is nearer', () => {
-        // The bigger block's patch wins. The smaller block's middle is 2 deep and far away, but
-        // still comes before the bigger block's own 1-deep outer ring
+    test('go by distance alone, however thick the shape is there', () => {
+        // The bigger block wins. The smaller one's middle is thicker than the bigger one's rim, but
+        // farther away
         const wide = squareGrid(20, 10)
         const cells = [
             ...block(0, 4, 0, 4),
             ...row(0, 5, 9),
             ...block(0, 2, 10, 12),
         ]
-        expect(ranking(wide, cells)[9]).toBe('11,1')
+        const ranked = ranking(wide, cells)
+        expect(ranked[0]).toBe('2,2')
+        expect(ranked.slice(0, 25).sort()).toEqual(block(0, 4, 0, 4).sort())
+        expect(ranked.at(-1)).toBe('12,0')
+        expect(ranked).toHaveLength(cells.length)
     })
 
     test('leave out half hexes, unless there is nothing else', () => {

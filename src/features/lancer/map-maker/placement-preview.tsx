@@ -7,7 +7,6 @@ import type {
     Grid,
     LatticePoint,
 } from '@/lib/grid/types'
-import { placeText } from './derive'
 import { mapLabels } from './map-labels'
 import { Labels, ObjectFills, Zone } from './map-layers'
 import type { MapPointer } from './map-pointer'
@@ -166,7 +165,7 @@ function BrushGhost({
     const zones = new Map(areas.map(({ zone }) => [zone, cells]))
     const labels = mapLabels(
         grid,
-        placeText(grid, objects, areas),
+        { objects, areas },
         EXPORT_TILE_SIZE,
         measureLabel,
         { labels: true, objectNames: showNames },
