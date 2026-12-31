@@ -371,7 +371,7 @@ test('the name goes in every file name, and stays with the map', async ({
     await page.getByRole('radio', { name: 'Square' }).click()
     await page.getByRole('button', { name: 'Create map' }).click()
     await expect(
-        page.getByRole('application', { name: '30 × 30 square map' }),
+        page.getByRole('application', { name: '25 × 25 square map' }),
     ).toBeVisible()
     await openExport(page, isMobile)
     await expect(name).toHaveValue('')

@@ -6,11 +6,11 @@ import {
 } from './page-settings'
 
 describe('restoreNewMapChoices', () => {
-    test('the first time: 30 × 30, with no grid type picked', () => {
+    test('the first time: 25 × 25, with no grid type picked', () => {
         expect(restoreNewMapChoices(null)).toEqual({
             kind: null,
-            cols: 30,
-            rows: 30,
+            cols: 25,
+            rows: 25,
         })
     })
 
@@ -24,7 +24,7 @@ describe('restoreNewMapChoices', () => {
             restoreNewMapChoices({ kind: 'triangle', cols: 51, rows: 8 }),
         ).toEqual({
             kind: null,
-            cols: 30,
+            cols: 25,
             rows: 8,
         })
     })

@@ -39,12 +39,12 @@ test('creates a hex map, and remembers its size for the next one', async ({
 }) => {
     await page.goto(PAGE)
     await page.getByRole('radio', { name: 'Hex' }).click()
-    await expect(page.getByText('Export size: 3,050 × 2,627 px')).toBeVisible()
+    await expect(page.getByText('Export size: 2,550 × 2,194 px')).toBeVisible()
     await page.getByRole('textbox', { name: 'Height' }).fill('20')
     await page.getByRole('button', { name: 'Create map' }).click()
 
     await expect(
-        page.getByRole('application', { name: '30 × 20 hex map' }),
+        page.getByRole('application', { name: '25 × 20 hex map' }),
     ).toBeVisible()
 
     // Nothing is painted yet, so there's nothing to warn about
@@ -74,7 +74,7 @@ test('keeps the map after a reload, even one right after a change', async ({
     await createMap(page, 'Square')
     await page.reload()
     await expect(
-        page.getByRole('application', { name: '30 × 30 square map' }),
+        page.getByRole('application', { name: '25 × 25 square map' }),
     ).toBeVisible()
 })
 
@@ -88,7 +88,7 @@ test('keeps the map after closing the page right after a change', async ({
     const reopened = await context.newPage()
     await reopened.goto(PAGE)
     await expect(
-        reopened.getByRole('application', { name: '30 × 30 square map' }),
+        reopened.getByRole('application', { name: '25 × 25 square map' }),
     ).toBeVisible()
 })
 
@@ -119,7 +119,7 @@ test('warns before replacing a painted map', async ({ page }) => {
     await warning.getByRole('button', { name: 'Discard' }).click()
     await createMap(page, 'Square')
     await expect(
-        page.getByRole('application', { name: '30 × 30 square map' }),
+        page.getByRole('application', { name: '25 × 25 square map' }),
     ).toBeVisible()
 })
 
@@ -133,7 +133,7 @@ test('Save first downloads the map, which loads back in', async ({ page }) => {
     expect(file.suggestedFilename()).toBe('map-hex-6x5.json')
     await createMap(page, 'Square')
     await expect(
-        page.getByRole('application', { name: '30 × 30 square map' }),
+        page.getByRole('application', { name: '25 × 25 square map' }),
     ).toBeVisible()
 
     const picker = page.waitForEvent('filechooser')
@@ -297,7 +297,7 @@ test('has no accessibility problems, empty or with a map', async ({ page }) => {
     await expectNoAxeViolations(page)
     await createMap(page, 'Hex')
     await expect(
-        page.getByRole('application', { name: '30 × 30 hex map' }),
+        page.getByRole('application', { name: '25 × 25 hex map' }),
     ).toBeVisible()
     await expectNoAxeViolations(page)
 })
@@ -380,7 +380,7 @@ for (const [width, height] of SCREENS) {
         await expectNoScrolling(page)
         await createMap(page, 'Square')
         const map = page.getByRole('application', {
-            name: '30 × 30 square map',
+            name: '25 × 25 square map',
         })
         await expect(map).toBeInViewport({ ratio: 1 })
         await expectNoScrolling(page)

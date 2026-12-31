@@ -33,7 +33,7 @@ export type ExportLayers = {
 /** What the Export dialog starts with: the last choices made in it */
 export type ExportSettings = ExportLayers & { format: ImageFormat }
 
-const DEFAULT_LENGTH = 30
+const DEFAULT_LENGTH = 25
 
 function field(value: unknown, key: string): unknown {
     if (typeof value !== 'object' || value === null) return undefined

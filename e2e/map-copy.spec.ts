@@ -293,7 +293,7 @@ test.describe('with a mouse and keyboard', () => {
         await form.getByRole('radio', { name: 'Hex' }).click()
         await form.getByRole('button', { name: 'Create map' }).click()
         await expect(
-            page.getByRole('application', { name: '30 × 30 hex map' }),
+            page.getByRole('application', { name: '25 × 25 hex map' }),
         ).toBeFocused()
         await expect(typeNote(page)).toBeVisible()
         await page.keyboard.press('Control+v')
