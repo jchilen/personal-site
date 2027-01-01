@@ -222,7 +222,7 @@ function isSameSelection(a: Selection, b: Selection): boolean {
  */
 export function followStep(
     selection: Selection,
-    { kind, zones, moved }: ChangeRecord,
+    { kind, tiles, zones, moved }: ChangeRecord,
     direction: 'undo' | 'redo',
 ): Selection {
     if (moved) {
@@ -231,10 +231,11 @@ export function followStep(
             direction === 'undo' ? [after, before] : [before, after]
         if (isSameSelection(selection, from)) return to
     }
+    // Only the map's colors, or the types to paint with
+    if (tiles.size === 0 && zones.size === 0) return selection
     return selection.map((part) => {
         // The map changed shape, so an edited part is no longer sure to be a thing of its own
-        if (kind !== 'edit' && kind !== 'map colors')
-            return { ...part, isEdited: false }
+        if (kind !== 'edit') return { ...part, isEdited: false }
         if (part.layer === 'object') return part
         const [first] = part.cells
         // The record says which tiles each zone gained, going forward

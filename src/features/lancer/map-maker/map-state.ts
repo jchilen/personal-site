@@ -73,7 +73,7 @@ export function sameMapColors(a: MapColors, b: MapColors): boolean {
     return a.background === b.background && a.grid === b.grid
 }
 
-/** The map itself: what's painted, without the legend. This is what undo covers. */
+/** The map itself: what's painted, without the types to paint with */
 export type MapContent = {
     grid: GridSize
     colors: MapColors
@@ -82,13 +82,17 @@ export type MapContent = {
     zones: ReadonlyMap<ZoneKey, ReadonlySet<CellId>>
 }
 
-/** The templates to paint with. They're saved with the map, but undo doesn't cover them. */
+/** The templates to paint with. They're saved with the map */
 export type MapTemplates = {
     legend: readonly LegendType[]
     customZoneTypes: readonly CustomZoneType[]
-    /** Built-in zones' footprints, for Stamp and Draw. A zone that isn't listed uses size 1. */
+    /** Built-in zones' footprints, for Stamp and Draw. A zone that isn't listed uses size 1. Undo doesn't cover these */
     zoneStampSizes: Partial<Record<BuiltInZoneId, FootprintSize>>
 }
+
+/** What undo covers */
+export type UndoableMap = MapContent &
+    Pick<MapTemplates, 'legend' | 'customZoneTypes'>
 
 // The most of each that a map can have. Far more than anyone needs, and few enough that a map always
 // loads quickly and fits in a file the page will open
@@ -185,6 +189,49 @@ export function sameFill(a?: TileFill, b?: TileFill): boolean {
         a?.name === b?.name &&
         a?.footprint === b?.footprint
     )
+}
+
+function sameLegendType(a: LegendType, b: LegendType): boolean {
+    return (
+        a.id === b.id &&
+        sameFill(a, b) &&
+        a.footprint === b.footprint &&
+        a.flipped === b.flipped
+    )
+}
+
+function sameCustomZoneType(a: CustomZoneType, b: CustomZoneType): boolean {
+    return (
+        a.id === b.id &&
+        a.name === b.name &&
+        a.color === b.color &&
+        a.stampSize === b.stampSize
+    )
+}
+
+function sameList<T>(
+    a: readonly T[],
+    b: readonly T[],
+    isSame: (a: T, b: T) => boolean,
+): boolean {
+    return (
+        a === b ||
+        (a.length === b.length && a.every((item, i) => isSame(item, b[i])))
+    )
+}
+
+export function sameLegend(
+    a: readonly LegendType[],
+    b: readonly LegendType[],
+): boolean {
+    return sameList(a, b, sameLegendType)
+}
+
+export function sameCustomZoneTypes(
+    a: readonly CustomZoneType[],
+    b: readonly CustomZoneType[],
+): boolean {
+    return sameList(a, b, sameCustomZoneType)
 }
 
 /** True when there's nothing for "Reset legend" to reset */

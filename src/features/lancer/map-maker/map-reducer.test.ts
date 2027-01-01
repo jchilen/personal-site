@@ -15,6 +15,7 @@ import {
     isDefaultLegend,
     type GridSize,
     type Height,
+    type CustomZoneType,
     type LegendType,
     type MapDoc,
     type NumberedHeight,
@@ -781,30 +782,118 @@ describe('strokes', () => {
 describe('legend and zone types', () => {
     const [firstDefault] = DEFAULT_LEGEND
 
-    test('changes aren’t undo steps, and undo leaves them alone', () => {
-        const state = after(
-            start(),
-            paint(RED, '0,0'),
-            { type: 'addLegendType', legendType: TOWER },
+    const SMOKE: CustomZoneType = {
+        id: 's',
+        name: 'Smoke',
+        color: '#aabbcc1a',
+        stampSize: 2,
+    }
+    const FIRE_TYPE: CustomZoneType = { id: 'f', ...FIRE, stampSize: 1 }
+    const types = (state: MapState) => {
+        const { legend, customZoneTypes } = docOf(state)
+        return { legend, customZoneTypes }
+    }
+    const edit = (changes: Partial<LegendType>, group?: string): MapAction => ({
+        type: 'editLegendType',
+        id: firstDefault.id,
+        changes,
+        group,
+    })
+
+    const withTypes = after(
+        start(),
+        { type: 'addCustomZoneType', zoneType: FIRE_TYPE },
+        paint(RED, '0,0'),
+        zone(FIRE_KEY, '0,0'),
+    )
+    const typeSteps: [string, MapAction][] = [
+        ['a type’s height', edit({ height: 4, lastNumber: 4 })],
+        ['a type’s footprint', edit({ footprint: 3 })],
+        ['flipping a type', edit({ flipped: true })],
+        ['a type’s color', edit({ color: '#112233' })],
+        ['a type’s name', edit({ name: 'Hab' })],
+        ['adding a type', { type: 'addLegendType', legendType: TOWER }],
+        ['deleting a type', { type: 'removeLegendType', id: firstDefault.id }],
+        ['loading types', { type: 'addLegendTypes', types: [TOWER] }],
+        ['adding a zone', { type: 'addCustomZoneType', zoneType: SMOKE }],
+        [
+            'changing a zone',
             {
-                type: 'editLegendType',
-                id: 'tower',
-                changes: { height: 4, lastNumber: 4 },
+                type: 'editCustomZoneType',
+                id: 'f',
+                changes: { name: 'Ash', color: '#445566' },
             },
-            {
-                type: 'addCustomZoneType',
-                zoneType: { id: 'f', ...FIRE, stampSize: 1 },
-            },
+        ],
+        ['deleting a zone', { type: 'removeCustomZoneType', id: 'f' }],
+        ['loading zones', { type: 'addCustomZoneTypes', types: [SMOKE] }],
+        ['resetting', { type: 'resetLegend' }],
+    ]
+
+    test.each(typeSteps)('undo and redo cover %s', (_, action) => {
+        const changed = after(withTypes, action)
+        expect(types(changed)).not.toEqual(types(withTypes))
+        expect(changed.history.past).toHaveLength(
+            withTypes.history.past.length + 1,
         )
-        expect(state.history.past).toHaveLength(1)
-        const undone = docOf(after(state, { type: 'undo' }))
-        expect(undone.tiles.size).toBe(0)
-        expect(undone.legend.at(-1)).toEqual({
-            ...TOWER,
-            height: 4,
-            lastNumber: 4,
+        const undone = after(changed, { type: 'undo' })
+        expect(types(undone)).toEqual(types(withTypes))
+        expect(types(after(undone, { type: 'redo' }))).toEqual(types(changed))
+        // None of it touches the map
+        for (const state of [changed, undone]) {
+            expect(content(state)).toEqual(content(withTypes))
+        }
+    })
+
+    test('undo goes back through type and map changes in order', () => {
+        const actions = typeSteps.flatMap(([, action], i) => [
+            action,
+            paint(BLUE, `${i},5`),
+        ])
+        const states = actions.reduce<MapState[]>(
+            (all, action) => [...all, mapReducer(all[all.length - 1], action)],
+            [withTypes],
+        )
+        let state = states[states.length - 1]
+        for (const expected of states.toReversed().slice(1)) {
+            // Some change nothing by the time they run, like editing a deleted type, and add no step
+            if (state.history.past.length === expected.history.past.length)
+                continue
+            state = after(state, { type: 'undo' })
+            expect(docOf(state)).toEqual(docOf(expected))
+        }
+        expect(docOf(state)).toEqual(docOf(withTypes))
+    })
+
+    test('changes with the same group are one step', () => {
+        const tried = after(
+            withTypes,
+            edit({ color: '#111111' }, 'run 1'),
+            edit({ color: '#222222' }, 'run 1'),
+            edit({ color: '#333333' }, 'run 2'),
+        )
+        const once = after(tried, { type: 'undo' })
+        expect(docOf(once).legend[0].color).toBe('#222222')
+        expect(types(after(once, { type: 'undo' }))).toEqual(types(withTypes))
+    })
+
+    test('a change that does nothing adds no step', () => {
+        expect(after(withTypes, edit({ color: firstDefault.color }))).toBe(
+            withTypes,
+        )
+        const fresh = start()
+        expect(after(fresh, { type: 'resetLegend' })).toBe(fresh)
+        expect(after(fresh, { type: 'addLegendTypes', types: [] })).toBe(fresh)
+    })
+
+    test('a built-in zone’s footprint isn’t a step, and undo leaves it alone', () => {
+        const state = after(withTypes, edit({ name: 'Hab' }), {
+            type: 'setZoneStampSize',
+            zone: 'EZ',
+            size: 3,
         })
-        expect(undone.customZoneTypes).toHaveLength(1)
+        const undone = after(state, { type: 'undo' })
+        expect(types(undone)).toEqual(types(withTypes))
+        expect(docOf(undone).zoneStampSizes).toEqual({ EZ: 3 })
     })
 
     test('editing or deleting a type leaves placed pieces alone', () => {

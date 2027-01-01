@@ -25,6 +25,7 @@ import {
     type MapContent,
     type MapDoc,
     type TileFill,
+    type UndoableMap,
 } from './map-state'
 import { cleanColor, recolor, type ColorChange } from './palette'
 import type { Selection } from './selection'
@@ -88,13 +89,17 @@ export type ContentAction =
           group?: string
       }
 
-/** Changes to the legend and zone types. Undo doesn't cover these, and they never touch the map. */
+/**
+ * Changes to the legend and zone types, which never touch the map. Each is one undo step, except for
+ * built-in zones' footprints. `group` works like it does for tiles
+ */
 export type TemplateAction =
     | { type: 'addLegendType'; legendType: LegendType }
     | {
           type: 'editLegendType'
           id: string
           changes: Partial<Omit<LegendType, 'id'>>
+          group?: string
       }
     // From a file. Any past the most there can be are left out
     | { type: 'addLegendTypes'; types: readonly LegendType[] }
@@ -106,15 +111,19 @@ export type TemplateAction =
           type: 'editCustomZoneType'
           id: string
           changes: Partial<Omit<CustomZoneType, 'id'>>
+          group?: string
       }
     | { type: 'removeCustomZoneType'; id: string }
-    | { type: 'setZoneStampSize'; zone: BuiltInZoneId; size: FootprintSize }
     // Back to the default legend, with no custom zone types
     | { type: 'resetLegend' }
+
+type UndoableAction = ContentAction | TemplateAction
 
 export type MapAction =
     | ContentAction
     | TemplateAction
+    // A built-in zone's footprint for Stamp and Draw. Undo doesn't cover it
+    | { type: 'setZoneStampSize'; zone: BuiltInZoneId; size: FootprintSize }
     // Starts empty, but keeps the current legend and zone types
     | { type: 'newMap'; grid: GridSize }
     | { type: 'loadMap'; doc: MapDoc }
@@ -131,7 +140,7 @@ export type MapState = {
     doc: MapDoc | null
     history: History
     /** The step in progress, and the map as it was when the step began */
-    step: { kind: StepKind; start: MapContent } | null
+    step: { kind: StepKind; start: UndoableMap } | null
 }
 
 export const EMPTY_STATE: MapState = {
@@ -140,7 +149,7 @@ export const EMPTY_STATE: MapState = {
     step: null,
 }
 
-const STEP_KINDS: Record<ContentAction['type'], StepKind> = {
+const STEP_KINDS: Record<UndoableAction['type'], StepKind> = {
     paintTiles: 'stamp',
     eraseTiles: 'erase',
     paste: 'paste',
@@ -154,6 +163,15 @@ const STEP_KINDS: Record<ContentAction['type'], StepKind> = {
     deleteZone: 'delete',
     resize: 'resize',
     editMapColors: 'map colors',
+    addLegendType: 'object type change',
+    addLegendTypes: 'object type change',
+    editLegendType: 'object type change',
+    removeLegendType: 'object type change',
+    addCustomZoneType: 'custom zone change',
+    addCustomZoneTypes: 'custom zone change',
+    editCustomZoneType: 'custom zone change',
+    removeCustomZoneType: 'custom zone change',
+    resetLegend: 'reset',
 }
 
 // Colors are compared as text, so each has only one way to be written, and an empty name is none
@@ -349,7 +367,7 @@ function changeContent(map: MapContent, action: ContentAction): MapContent {
     }
 }
 
-function changeTemplates(doc: MapDoc, action: TemplateAction): MapDoc {
+function changeDoc(doc: MapDoc, action: UndoableAction): MapDoc {
     switch (action.type) {
         case 'addLegendType':
             if (doc.legend.length >= MAX_LEGEND_TYPES) return doc
@@ -413,16 +431,10 @@ function changeTemplates(doc: MapDoc, action: TemplateAction): MapDoc {
                     (type) => type.id !== action.id,
                 ),
             }
-        case 'setZoneStampSize':
-            return {
-                ...doc,
-                zoneStampSizes: {
-                    ...doc.zoneStampSizes,
-                    [action.zone]: action.size,
-                },
-            }
         case 'resetLegend':
             return { ...doc, legend: DEFAULT_LEGEND, customZoneTypes: [] }
+        default:
+            return { ...doc, ...changeContent(doc, action) }
     }
 }
 
@@ -488,31 +500,20 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
                 ? state
                 : { ...state, doc: result.map, history: result.history }
         }
-        case 'paintTiles':
-        case 'eraseTiles':
-        case 'paste':
-        case 'move':
-        case 'editTiles':
-        case 'editHeights':
-        case 'deleteTiles':
-        case 'paintZone':
-        case 'eraseZone':
-        case 'editZone':
-        case 'deleteZone':
-        case 'resize':
-        case 'editMapColors': {
+        case 'setZoneStampSize': {
+            const { zone, size } = action
+            const zoneStampSizes = { ...doc.zoneStampSizes, [zone]: size }
+            return { ...state, doc: { ...doc, zoneStampSizes } }
+        }
+        default: {
             const kind = STEP_KINDS[action.type]
             const group = 'group' in action ? action.group : undefined
             const start = startOfChange(doc, history, step ? undefined : group)
-            const content = changeContent(start.map, action)
-            if (!recordChanges(kind, doc, content)) return state
-            const { grid, colors, tiles, zones } = content
-            const next = {
-                ...state,
-                doc: { ...doc, grid, colors, tiles, zones },
-            }
+            const changed = changeDoc(start.map, action)
+            if (!recordChanges(kind, doc, changed)) return state
+            const next = { ...state, doc: changed }
             if (step) return next
-            const record = recordChanges(kind, start.map, content)
+            const record = recordChanges(kind, start.map, changed)
             // Without one, the edits have come back around to where they started
             if (!record) return { ...next, history: start.history }
             return {
@@ -525,10 +526,6 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
                     }),
                 }),
             }
-        }
-        default: {
-            const changed = changeTemplates(doc, action)
-            return changed === doc ? state : { ...state, doc: changed }
         }
     }
 }

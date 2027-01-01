@@ -7,6 +7,7 @@ import {
     newLegendType,
     type HeightEdit,
 } from './legend'
+import type { ChangeRecord } from './history'
 import type { MapAction } from './map-reducer'
 import type { CustomZoneType, LegendType, MapDoc } from './map-state'
 import { autoName, heightTitle, titleOf } from './map-text'
@@ -24,19 +25,28 @@ export type BrushControls = {
     brush: Brush | null
     pickBrush: (choice: BrushChoice | null) => void
 
+    /** Stays on the same custom zone when undo or redo changes its name or color */
+    followBrush: (record: ChangeRecord, direction: 'undo' | 'redo') => void
+
     // A new type becomes the brush. Deleting the brush moves on to the next one
     addLegendType: () => void
-    /** An empty name goes back to the automatic one */
+    /**
+     * An empty name goes back to the automatic one. Each change is an undo step, but ones with the same
+     * `run` are a single step
+     */
     editLegendType: (
         type: LegendType,
         changes: Partial<Omit<LegendType, 'id'>>,
+        run?: number,
     ) => void
+    /** Changes in a row to one type are a single undo step */
     editLegendHeight: (type: LegendType, edit: HeightEdit) => void
     removeLegendType: (type: LegendType) => void
     addCustomZone: () => void
     editCustomZone: (
         type: CustomZoneType,
         changes: Partial<Omit<CustomZoneType, 'id'>>,
+        run?: number,
     ) => void
     removeCustomZone: (type: CustomZoneType) => void
     setZoneStampSize: (zone: BuiltInZoneId, size: FootprintSize) => void
@@ -51,6 +61,10 @@ function typeChoice(type: LegendType | undefined): BrushChoice | null {
 
 function zoneChoice(type: CustomZoneType): BrushChoice {
     return { layer: 'zone', zone: customZoneKey(type) }
+}
+
+function runGroup({ id }: { id: string }, run?: number): string | undefined {
+    return run === undefined ? undefined : `${id} ${run}`
 }
 
 /** What the tools paint with, and changes to the types to pick from */
@@ -68,6 +82,7 @@ export function useBrush(
     function editLegendType(
         type: LegendType,
         changes: Partial<Omit<LegendType, 'id'>>,
+        group?: string,
     ): void {
         const { name = type.name } = changes
         const isOwnName = name !== '' && name !== autoName(type)
@@ -75,12 +90,23 @@ export function useBrush(
             type: 'editLegendType',
             id: type.id,
             changes: { ...changes, name: isOwnName ? name : undefined },
+            group,
         })
     }
 
     return {
         brush,
         pickBrush: setChoice,
+        followBrush: ({ customZoneTypes: change }, direction) => {
+            if (!change) return
+            const [from, to] =
+                direction === 'undo'
+                    ? [change.after, change.before]
+                    : [change.before, change.after]
+            const current = from.find(isBrushZone)
+            const next = to.find(({ id }) => id === current?.id)
+            if (next) setChoice(zoneChoice(next))
+        },
 
         addLegendType: () => {
             if (!doc) return
@@ -89,10 +115,11 @@ export function useBrush(
             setChoice(typeChoice(legendType))
             announce(`Added ${titleOf(legendType)}`)
         },
-        editLegendType,
+        editLegendType: (type, changes, run) =>
+            editLegendType(type, changes, runGroup(type, run)),
         editLegendHeight: (type, edit) => {
             const heights = editHeight(type, edit)
-            editLegendType(type, heights)
+            editLegendType(type, heights, `height ${type.id}`)
             announce(heightTitle(heights.height))
         },
         removeLegendType: (type) => {
@@ -113,11 +140,16 @@ export function useBrush(
             setChoice(zoneChoice(zoneType))
             announce(`Added ${zoneType.name}`)
         },
-        editCustomZone: (type, changes) => {
+        editCustomZone: (type, changes, run) => {
             // A zone is picked by its name and color, so the brush has to follow them
             if (isBrushZone(type))
                 setChoice(zoneChoice({ ...type, ...changes }))
-            dispatch({ type: 'editCustomZoneType', id: type.id, changes })
+            dispatch({
+                type: 'editCustomZoneType',
+                id: type.id,
+                changes,
+                group: runGroup(type, run),
+            })
         },
         removeCustomZone: (type) => {
             if (!doc) return

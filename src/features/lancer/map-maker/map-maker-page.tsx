@@ -270,16 +270,27 @@ export function MapMakerPage() {
         return isDesktop ? mapRef.current : drawerTabRef.current
     }
 
-    /** From the keyboard, focus only moves if what had it goes away with the selection */
-    function withKeys(copyOrCut: () => void): void {
-        if (editor.selected.length === 0) return
+    /** From the keyboard, focus only moves if what had it goes away */
+    function keepFocus(change: () => void): void {
         const { activeElement } = document
-        copyOrCut()
+        change()
         focusAfterRender(() =>
             activeElement instanceof HTMLElement && activeElement.isConnected
                 ? activeElement
                 : focusAfterSelection(),
         )
+    }
+
+    function withKeys(copyOrCut: () => void): void {
+        if (editor.selected.length > 0) keepFocus(copyOrCut)
+    }
+
+    function travel(direction: 'undo' | 'redo'): void {
+        const steps = direction === 'undo' ? history.past : history.future
+        if (steps.length === 0 || editor.isMidStroke()) return
+        // It says what a file added, which this can take away
+        setTypesNotice(null)
+        keepFocus(editor[direction])
     }
 
     function pickFile(wanted: FileKind): void {
@@ -339,8 +350,8 @@ export function MapMakerPage() {
         map: doc,
         canUndo: history.past.length > 0,
         canRedo: history.future.length > 0,
-        onUndo: editor.undo,
-        onRedo: editor.redo,
+        onUndo: () => travel('undo'),
+        onRedo: () => travel('redo'),
         editor,
         onNewMap: startNewMap,
         onResize: () => {
@@ -365,8 +376,8 @@ export function MapMakerPage() {
     )
 
     usePageKeys(doc !== null && dialog === null, {
-        undo: editor.undo,
-        redo: editor.redo,
+        undo: () => travel('undo'),
+        redo: () => travel('redo'),
         copy: () => withKeys(editor.copy),
         cut: () => withKeys(editor.cut),
         paste: editor.paste,

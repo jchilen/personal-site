@@ -631,6 +631,7 @@ export function useMapEditor(
         // The reducer does nothing in the middle of a stroke
         if (!record || step || moving) return
         dispatch({ type: direction })
+        brushControls.followBrush(record, direction)
         if (record.kind === 'resize') forgetPlaces()
         else {
             setSelection((last) => ({

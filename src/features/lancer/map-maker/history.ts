@@ -1,11 +1,15 @@
 import type { CellId } from '@/lib/grid/types'
 import {
+    sameCustomZoneTypes,
     sameFill,
+    sameLegend,
     sameMapColors,
+    type CustomZoneType,
     type GridSize,
+    type LegendType,
     type MapColors,
-    type MapContent,
     type TileFill,
+    type UndoableMap,
 } from './map-state'
 import type { Selection } from './selection'
 import type { ZoneKey } from './zones'
@@ -24,6 +28,9 @@ export type StepKind =
     | 'delete'
     | 'resize'
     | 'map colors'
+    | 'object type change'
+    | 'custom zone change'
+    | 'reset'
 
 type BeforeAfter<T> = { before: T; after: T }
 
@@ -37,6 +44,9 @@ export type ChangeRecord = {
     group?: string
     grid?: BeforeAfter<GridSize>
     colors?: BeforeAfter<MapColors>
+    /** Whole lists, which share every type that didn't change */
+    legend?: BeforeAfter<readonly LegendType[]>
+    customZoneTypes?: BeforeAfter<readonly CustomZoneType[]>
     tiles: ReadonlyMap<CellId, BeforeAfter<TileFill | undefined>>
     /** For each zone type, the tiles it gained (true) or lost (false) */
     zones: ReadonlyMap<ZoneKey, ReadonlyMap<CellId, boolean>>
@@ -69,8 +79,8 @@ function changedZoneCells(
 /** What's different between two versions of a map, or null if nothing is */
 export function recordChanges(
     kind: StepKind,
-    before: MapContent,
-    after: MapContent,
+    before: UndoableMap,
+    after: UndoableMap,
 ): ChangeRecord | null {
     const tiles = new Map<CellId, BeforeAfter<TileFill | undefined>>()
     if (before.tiles !== after.tiles) {
@@ -106,7 +116,19 @@ export function recordChanges(
         before.grid.cols === after.grid.cols &&
         before.grid.rows === after.grid.rows
     const recolored = !sameMapColors(before.colors, after.colors)
-    if (sameSize && !recolored && tiles.size === 0 && zones.size === 0)
+    const newLegend = !sameLegend(before.legend, after.legend)
+    const newZoneTypes = !sameCustomZoneTypes(
+        before.customZoneTypes,
+        after.customZoneTypes,
+    )
+    if (
+        sameSize &&
+        !recolored &&
+        !newLegend &&
+        !newZoneTypes &&
+        tiles.size === 0 &&
+        zones.size === 0
+    )
         return null
     return {
         kind,
@@ -114,12 +136,21 @@ export function recordChanges(
         ...(recolored && {
             colors: { before: before.colors, after: after.colors },
         }),
+        ...(newLegend && {
+            legend: { before: before.legend, after: after.legend },
+        }),
+        ...(newZoneTypes && {
+            customZoneTypes: {
+                before: before.customZoneTypes,
+                after: after.customZoneTypes,
+            },
+        }),
         tiles,
         zones,
     }
 }
 
-function applyRecord<T extends MapContent>(
+function applyRecord<T extends UndoableMap>(
     map: T,
     record: ChangeRecord,
     side: 'before' | 'after',
@@ -146,6 +177,8 @@ function applyRecord<T extends MapContent>(
         ...map,
         grid: record.grid?.[side] ?? map.grid,
         colors: record.colors?.[side] ?? map.colors,
+        legend: record.legend?.[side] ?? map.legend,
+        customZoneTypes: record.customZoneTypes?.[side] ?? map.customZoneTypes,
         tiles,
         zones,
     }
@@ -156,7 +189,7 @@ export function pushRecord({ past }: History, record: ChangeRecord): History {
     return { past: [...past, record].slice(-MAX_UNDO_STEPS), future: [] }
 }
 
-export function undo<T extends MapContent>(
+export function undo<T extends UndoableMap>(
     map: T,
     history: History,
 ): { map: T; history: History } {
@@ -171,7 +204,7 @@ export function undo<T extends MapContent>(
     }
 }
 
-export function redo<T extends MapContent>(
+export function redo<T extends UndoableMap>(
     map: T,
     history: History,
 ): { map: T; history: History } {

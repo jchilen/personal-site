@@ -4,9 +4,11 @@ import { mapObjects, zoneAreas } from './derive'
 import { recordChanges } from './history'
 import {
     DEFAULT_MAP_COLORS,
+    DEFAULT_TEMPLATES,
     type GridSize,
     type MapContent,
     type TileFill,
+    type UndoableMap,
 } from './map-state'
 import {
     addBox,
@@ -32,7 +34,7 @@ const RED: TileFill = {
 }
 const BLUE: TileFill = { color: '#137ece', height: 1, lastNumber: 1 }
 
-type TestMap = MapContent & Parameters<typeof thingsAt>[0]
+type TestMap = UndoableMap & Parameters<typeof thingsAt>[0]
 
 function mapWith(
     objects: [TileFill, CellId[]][],
@@ -47,6 +49,7 @@ function mapWith(
         zones: new Map(zones.map(([zone, ids]) => [zone, new Set(ids)])),
     }
     return {
+        ...DEFAULT_TEMPLATES,
         ...content,
         objects: mapObjects(content),
         areas: zoneAreas(content),
@@ -252,6 +255,15 @@ describe('undo and redo', () => {
     test('undoing a change to the map’s colors leaves the selection as it is', () => {
         const colors = { background: '#ffffff', grid: '#000000' }
         const record = recordChanges('map colors', after, { ...after, colors })
+        if (!record) throw new Error('Nothing changed')
+        expect(followStep(renamed, record, 'undo')).toEqual(renamed)
+    })
+
+    test('undoing a change to the types leaves the selection as it is', () => {
+        const record = recordChanges('object type change', after, {
+            ...after,
+            legend: [],
+        })
         if (!record) throw new Error('Nothing changed')
         expect(followStep(renamed, record, 'undo')).toEqual(renamed)
     })

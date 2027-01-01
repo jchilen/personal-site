@@ -89,9 +89,6 @@ test.describe('with a mouse and keyboard', () => {
             .toBe('#e66e6a')
         // Nothing was drawn
         expect((await savedMap(page)).tiles).toHaveLength(MAP.tiles.length)
-        await expect(
-            page.getByRole('button', { name: 'Undo', exact: true }),
-        ).toHaveAttribute('aria-disabled', 'true')
 
         // It can still be adjusted, and the next click on the map closes it
         await hex(page).fill('#00ff00')
@@ -101,6 +98,14 @@ test.describe('with a mouse and keyboard', () => {
             .toBe('#00ff00')
         await clickTile(page, area, 9, 9)
         await expect(picker(page)).toHaveCount(0)
+        // That click drew a tile too. Everything picked before it was one undo step
+        const undo = page.getByRole('button', { name: 'Undo', exact: true })
+        await undo.click()
+        await expectSays(page, 'Undid draw')
+        await undo.click()
+        await expectSays(page, 'Undid object type change')
+        await expect(colorButton(page)).toContainText('#137ece')
+        await expect(undo).toHaveAttribute('aria-disabled', 'true')
     })
 
     test('takes a zone’s color for what’s selected, which stays selected', async ({

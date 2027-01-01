@@ -278,8 +278,8 @@ function LegendTypeDetails({
     onDelete,
 }: TypeDetailsProps & { type: LegendType }) {
     const { kind } = doc.grid
-    const edit = (changes: Partial<LegendType>): void =>
-        editor.editLegendType(type, changes)
+    const edit = (changes: Partial<LegendType>, run?: number): void =>
+        editor.editLegendType(type, changes, run)
     return (
         <Details>
             <Heading
@@ -315,8 +315,8 @@ function LegendTypeDetails({
                 layer="object"
                 eyedropper={editor.eyedropper}
                 colors={[type.color]}
-                onChange={(change) =>
-                    edit({ color: recolor(type.color, change) })
+                onChange={(change, run) =>
+                    edit({ color: recolor(type.color, change) }, run)
                 }
             />
             <DeleteButton
@@ -372,10 +372,12 @@ function ZoneTypeDetails({
                         layer="zone"
                         eyedropper={editor.eyedropper}
                         colors={[custom.color]}
-                        onChange={(change) =>
-                            editor.editCustomZone(custom, {
-                                color: recolor(custom.color, change),
-                            })
+                        onChange={(change, run) =>
+                            editor.editCustomZone(
+                                custom,
+                                { color: recolor(custom.color, change) },
+                                run,
+                            )
                         }
                     />
                     <DeleteButton

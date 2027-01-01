@@ -591,7 +591,10 @@ test.describe('in the desktop layout', () => {
             await expect(brush(page, 'Lava')).toBeVisible()
             await expect(add).toHaveAttribute('aria-disabled', 'true')
 
-            // Typing a whole name is one step, and the zone stays selected
+            // Adding it is one step and typing a whole name is another, and the zone stays selected
+            await add.press('Control+z')
+            await expect(brush(page, 'Lava')).toHaveCount(0)
+            await expect(nameField(page)).toHaveValue('Lava')
             await add.press('Control+z')
             await expect(nameField(page)).toHaveValue('Fire')
             await add.press('Control+Shift+Z')
