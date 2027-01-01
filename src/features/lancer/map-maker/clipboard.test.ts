@@ -192,16 +192,16 @@ describe('landing', () => {
     test('warns when it would take tiles from an object it doesn’t join', () => {
         const target = mapWith([['5,5', WALL]])
         const single = copyOf(mapWith([['1,1', HAB]]), '1,1')
-        expect(landCopy(target, single, at(5, 5)).replaces).toBe(true)
-        expect(landCopy(target, single, at(6, 5)).replaces).toBe(false)
+        expect(landCopy(target, single, at(5, 5)).replaced).not.toEqual([])
+        expect(landCopy(target, single, at(6, 5)).replaced).toEqual([])
         const wall = copyOf(target, '5,5')
-        expect(landCopy(target, wall, at(5, 5)).replaces).toBe(false)
+        expect(landCopy(target, wall, at(5, 5)).replaced).toEqual([])
         const longer = mapWith([
             ['5,5', WALL],
             ['6,5', WALL],
         ])
-        expect(landCopy(longer, wall, at(5, 5)).replaces).toBe(true)
-        expect(landCopy(longer, wall, at(5, 5), 'all').replaces).toBe(false)
+        expect(landCopy(longer, wall, at(5, 5)).replaced).not.toEqual([])
+        expect(landCopy(longer, wall, at(5, 5), 'all').replaced).toEqual([])
     })
 
     test('leaves out the zones the map has no room for, and places the rest', () => {

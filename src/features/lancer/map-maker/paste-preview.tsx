@@ -23,8 +23,8 @@ import type { MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { measureLabel } from './measure-label'
 import { tileUnder, type Move } from './move'
-import type { Merges } from './objects'
-import { REPLACE_COLOR } from './palette'
+import { colorsOn, type Merges } from './objects'
+import { WARNING_COLOR, warningColor } from './palette'
 import { DashedOutline, Floating } from './placement-preview'
 import type { Viewport } from './viewport-store'
 import { zoneDrawings } from './zone-outlines'
@@ -82,6 +82,15 @@ export function PastePreview({
         return { content, place, held: { grid, middle, tileCenter } }
     }, [copy, noRoom, grip])
 
+    const replaces = landing !== null && landing.replaced.length > 0
+    const warning = (): string =>
+        warningColor(
+            [
+                ...colorsOn(copy.tiles, copy.tiles.keys()),
+                ...colorsOn(map.tiles, landing?.replaced ?? []),
+            ],
+            map.colors.background,
+        )
     const landed = landing && [
         ...landing.tiles.keys(),
         ...[...landing.zones.values()].flatMap((cells) => [...cells]),
@@ -108,21 +117,18 @@ export function PastePreview({
                             new Set(landing.dropped.map(shape.place)),
                             EXPORT_TILE_SIZE,
                         )}
-                        fill={REPLACE_COLOR}
+                        fill={WARNING_COLOR}
                         fillRule="evenodd"
                         data-testid="off-the-map"
                     />
                 )}
             </Floating>
             {landing && landed && landed.length > 0 && (
-                <g
-                    data-testid="landing"
-                    data-replaces={landing.replaces || undefined}
-                >
+                <g data-testid="landing" data-replaces={replaces || undefined}>
                     <DashedOutline
                         grid={grid}
                         cells={new Set<CellId>(landed)}
-                        color={landing.replaces ? REPLACE_COLOR : undefined}
+                        color={replaces ? warning() : undefined}
                     />
                 </g>
             )}

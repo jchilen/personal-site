@@ -8,7 +8,7 @@ import { mapLabels } from './map-labels'
 import { Labels, ObjectBorders, ObjectFills } from './map-layers'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { measureLabel } from './measure-label'
-import { REMOVAL_COLOR, REPLACE_COLOR } from './palette'
+import { REMOVAL_COLOR } from './palette'
 import { DashedPath } from './placement-preview'
 import { RemovalHatch } from './removal-hatch'
 import type { Rotation, Turned } from './rotation'
@@ -119,7 +119,7 @@ export function RotatePreview({
                 <g data-testid="replaced-edge">
                     <DashedPath
                         d={edgesPath(grid, replaced, EXPORT_TILE_SIZE)}
-                        color={REPLACE_COLOR}
+                        color={turned.warning}
                     />
                 </g>
             )}

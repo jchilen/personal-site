@@ -181,6 +181,11 @@ export function replacedTiles(
     ]
 }
 
+/** The colors on some tiles */
+export function colorsOn(tiles: Tiles, cells: Iterable<CellId>): string[] {
+    return [...cells].flatMap((id) => tiles.get(id)?.color ?? [])
+}
+
 /**
  * Places objects over whatever is on their tiles. Their numbers only say which tiles go together. They
  * get new ones, or that of the object they join. Joining a stamped object, or with one, makes it all stamped

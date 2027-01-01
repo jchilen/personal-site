@@ -316,16 +316,16 @@ export function sweptCells(
     return [...new Set(cells.flat())]
 }
 
-/** True if painting here would take tiles from an object that it doesn't become part of */
-export function wouldReplace(
+/** The tiles that painting here would take from objects that it doesn't become part of */
+export function tilesToReplace(
     tiles: MapContent['tiles'],
     cells: readonly CellId[],
     { color, height }: Pick<TileFill, 'color' | 'height'>,
     options: PlaceOptions,
-): boolean {
+): CellId[] {
     const placed = { color: cleanColor(color), height }
     const fills = new Map(cells.map((id) => [id, placed]))
-    return replacedTiles(tiles, fills, options).length > 0
+    return replacedTiles(tiles, fills, options)
 }
 
 /** Which of these tiles the eraser would clear: any with something on them, or only the brush's zone */

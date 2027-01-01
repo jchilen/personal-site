@@ -23,7 +23,7 @@ import {
     footprintShape,
     brushFootprint,
     strokeCells,
-    wouldReplace,
+    tilesToReplace,
     canTurnType,
 } from './tools'
 import { customZoneKey } from './zones'
@@ -205,6 +205,10 @@ describe('footprint shapes for the ghost', () => {
 })
 
 describe('what a tool affects', () => {
+    const wouldReplace = (
+        ...options: Parameters<typeof tilesToReplace>
+    ): boolean => tilesToReplace(...options).length > 0
+
     const cells: CellId[] = ['1,1', '2,1']
 
     test('taking tiles from an object it doesn’t join is replacing', () => {

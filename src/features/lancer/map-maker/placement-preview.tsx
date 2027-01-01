@@ -14,14 +14,14 @@ import type { MapPointer } from './map-pointer'
 import type { MapDoc } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { measureLabel } from './measure-label'
-import type { Merges } from './objects'
-import { REMOVAL_COLOR, REPLACE_COLOR } from './palette'
+import { colorsOn, type Merges } from './objects'
+import { REMOVAL_COLOR, warningColor } from './palette'
 import { RemovalHatch } from './removal-hatch'
 import {
     brushFootprint,
     footprintAt,
     footprintShape,
-    wouldReplace,
+    tilesToReplace,
     type Brush,
     type EraserSize,
     type Footprint,
@@ -96,6 +96,7 @@ export function PlacementPreview({
             <LandingOutline
                 grid={grid}
                 tiles={doc.tiles}
+                background={doc.colors.background}
                 footprint={footprint}
                 brush={tool === 'erase' ? null : brush}
                 merges={merges}
@@ -218,6 +219,7 @@ type LandingOutlineProps = Pick<
     'grid' | 'merges' | 'painted' | 'pointer' | 'keyboardSpot'
 > & {
     tiles: MapDoc['tiles']
+    background: string
     footprint: Footprint
     /** Null for the eraser */
     brush: Brush | null
@@ -226,6 +228,7 @@ type LandingOutlineProps = Pick<
 function LandingOutline({
     grid,
     tiles,
+    background,
     footprint,
     brush,
     merges,
@@ -242,17 +245,22 @@ function LandingOutline({
     })
     if (landing === '') return null
     const cells = landing.split(' ').filter(isCellId)
-    const replaces =
-        brush?.layer === 'object' &&
-        wouldReplace(tiles, cells, brush.type, { merges, painted })
-    const placeColor = replaces ? REPLACE_COLOR : undefined
+    const fill = brush?.layer === 'object' ? brush.type : null
+    const replaced = fill
+        ? tilesToReplace(tiles, cells, fill, { merges, painted })
+        : []
+    const replaces = replaced.length > 0
+    function color(): string | undefined {
+        if (!brush) return REMOVAL_COLOR
+        if (!fill || !replaces) return undefined
+        return warningColor(
+            [fill.color, ...colorsOn(tiles, replaced)],
+            background,
+        )
+    }
     return (
         <g data-testid="landing" data-replaces={replaces || undefined}>
-            <DashedOutline
-                grid={grid}
-                cells={new Set(cells)}
-                color={brush ? placeColor : REMOVAL_COLOR}
-            />
+            <DashedOutline grid={grid} cells={new Set(cells)} color={color()} />
         </g>
     )
 }

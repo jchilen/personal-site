@@ -109,14 +109,17 @@ function over(below: Rgb, color: string): Rgb {
     )
 }
 
+/** How much light a channel gives off, from 0 to 1 */
+function linear(value: number): number {
+    const channel = value / 255
+    return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4
+}
+
 // WCAG's relative luminance: 0 for black, 1 for white
 function luminance(color: Rgb): number {
-    const [red, green, blue] = color.map((value) => {
-        const channel = value / 255
-        return channel <= 0.04045
-            ? channel / 12.92
-            : ((channel + 0.055) / 1.055) ** 2.4
-    })
+    const [red, green, blue] = color.map(linear)
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 }
 
@@ -131,6 +134,25 @@ export function contrastBetween(a: string, b: string): number {
         .map((color) => luminance(rgbOf(color)))
         .sort((one, other) => one - other)
     return (light + 0.05) / (dark + 0.05)
+}
+
+// Björn Ottosson's OKLab, where colors that look equally different are about equally far apart
+function oklab(color: Rgb): Rgb {
+    const [r, g, b] = color.map(linear)
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    return [
+        0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ]
+}
+
+/** How different two colors look: 0 for the same, and 1 for black and white */
+function colorDistance(a: Rgb, b: Rgb): number {
+    const [one, other] = [oklab(a), oklab(b)]
+    return Math.hypot(...one.map((value, i) => value - other[i]))
 }
 
 /** A solid color with some of another one in it: 0 for none, and 1 for only the other */
@@ -165,8 +187,31 @@ export function numberColor(
 
 // The map's own colors, the same in light and dark mode
 
-/** Around where a stamp or copy would cover part of something else, and for tiles that would be off the map */
-export const REPLACE_COLOR = '#ffb020'
+/** For a copy's tiles that would be off the map, and around where something would be replaced */
+export const WARNING_COLOR = '#ffb020'
+// Instead of it, where it would be hard to tell from what it's drawn on. Not white, which means a clear
+// spot, or red, which means off the map
+const OTHER_WARNING_COLORS = ['#8ea2ff', '#29e0ff'] as const
+/** An object or background closer to the warning color than this is too much like it */
+const TOO_CLOSE = 0.14
+
+/**
+ * The color that stands out for a whole preview, from everything in it: the object being placed, the ones
+ * it would replace, and the map's background
+ */
+export function warningColor(
+    fills: Iterable<string>,
+    background: string,
+): string {
+    const behind = over(rgbOf(MAP_BACKGROUND), background)
+    const shown = [behind, ...[...new Set(fills)].map((f) => over(behind, f))]
+    const closest = (color: string): number =>
+        Math.min(...shown.map((other) => colorDistance(rgbOf(color), other)))
+    if (closest(WARNING_COLOR) >= TOO_CLOSE) return WARNING_COLOR
+    const [periwinkle, cyan] = OTHER_WARNING_COLORS
+    return closest(cyan) > closest(periwinkle) ? cyan : periwinkle
+}
+
 /** Whatever is about to be erased, deleted, or cut off by a resize */
 export const REMOVAL_COLOR = '#ff4d4d'
 

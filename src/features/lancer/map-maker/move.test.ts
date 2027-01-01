@@ -130,7 +130,7 @@ describe('landing', () => {
         const both = pressed(pair, select(pair, '1,1', '2,1'), [1, 1])
         if (!both) throw new Error('Nothing to move')
         const to = { col: 2, row: 1 }
-        expect(landCopy(both.rest, both.copy, to).replaces).toBe(false)
+        expect(landCopy(both.rest, both.copy, to).replaced).toEqual([])
         const after = dropped(pair, both, [2, 1]).doc
         expect(after.tiles.get('2,1')).toMatchObject(HAB)
         expect(after.tiles.get('3,1')).toMatchObject(WALL)

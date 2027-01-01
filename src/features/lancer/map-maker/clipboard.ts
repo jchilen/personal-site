@@ -73,8 +73,8 @@ function middleTile(grid: Grid, cells: ReadonlySet<CellId>): Cell | null {
 export type Landing = Contents & {
     /** The copy's own tiles that would be off the map, so they're left out */
     dropped: readonly CellId[]
-    /** True if it would take tiles from an object that it doesn't become part of */
-    replaces: boolean
+    /** The tiles it would take from objects that it doesn't become part of */
+    replaced: readonly CellId[]
 }
 
 /** The copied zones that a map with too many different ones has no room for */
@@ -121,8 +121,8 @@ export function landCopy(
     )
 
     const dropped = [...cellsOf(copy)].filter((id) => moved(id) === null)
-    const replaces = replacedTiles(map.tiles, tiles, { merges }).length > 0
-    return { tiles, zones, dropped, replaces }
+    const replaced = replacedTiles(map.tiles, tiles, { merges })
+    return { tiles, zones, dropped, replaced }
 }
 
 /** A copy on a map of its own, with room for all of it, for the ghost */

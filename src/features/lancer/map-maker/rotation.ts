@@ -9,7 +9,8 @@ import {
     type PlacedTile,
 } from './map-state'
 import { withoutSelected, type Things, type Without } from './move'
-import { replacedTiles, type Merges } from './objects'
+import { colorsOn, replacedTiles, type Merges } from './objects'
+import { warningColor } from './palette'
 import { toSelection, type Selected, type Selection } from './selection'
 
 // Turning an object that's already on the map. Nothing here changes it
@@ -61,12 +62,14 @@ export type Turned = {
     replaced: ReadonlySet<CellId>
     /** The objects those are from */
     replacedObjects: readonly MapObject[]
+    /** Around those, in a color that stands out from everything there */
+    warning: string
     /** What's selected afterwards. Losing tiles can leave it in pieces */
     landed: Selection
 }
 
 export function turnObject(
-    { rest, restThings, tiles, pivot }: Rotation,
+    { object, rest, restThings, tiles, pivot }: Rotation,
     turns: number,
     merges: Merges,
 ): Turned {
@@ -89,6 +92,10 @@ export function turnObject(
         replaced,
         replacedObjects: restThings.objects.filter(({ cells }) =>
             [...replaced].some((id) => cells.has(id)),
+        ),
+        warning: warningColor(
+            [object.color, ...colorsOn(rest.tiles, replaced)],
+            rest.colors.background,
         ),
         landed: connectedGroups(grid, new Set(placed.keys())).map((cells) => ({
             layer: 'object',

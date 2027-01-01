@@ -10,6 +10,8 @@ import {
     opacityOf,
     recolor,
     withOpacity,
+    WARNING_COLOR,
+    warningColor,
 } from './palette'
 
 describe('numberColor', () => {
@@ -125,5 +127,45 @@ describe('on a map with its own background', () => {
         // Under a see-through background there's black
         expect(numberColor('#137ece1a', [], '#ffffffe6')).toBe('#000000')
         expect(numberColor('#137ece1a', [], '#ffffff33')).toBe('#ffffff')
+    })
+})
+
+describe('the warning color', () => {
+    const PERIWINKLE = '#8ea2ff'
+    const CYAN = '#29e0ff'
+    const BLACK = '#000000'
+
+    test('is amber next to anything that isn’t', () => {
+        expect(warningColor(['#137ece', '#58c472'], BLACK)).toBe(WARNING_COLOR)
+        expect(warningColor(['#ff4d4d'], '#ffffff')).toBe(WARNING_COLOR)
+    })
+
+    test('switches for an object, one it replaces, or a background like amber', () => {
+        // The last is 0.136 from amber, just inside the limit, and the pink is 0.144, just outside
+        expect(warningColor(['#fdcabf'], BLACK)).toBe(WARNING_COLOR)
+        for (const close of ['#ffb020', '#d2a408', '#c98a10']) {
+            expect(warningColor([close], BLACK)).not.toBe(WARNING_COLOR)
+            expect(warningColor(['#ff4d4d', close], BLACK)).not.toBe(
+                WARNING_COLOR,
+            )
+            expect(warningColor(['#ff4d4d'], close)).not.toBe(WARNING_COLOR)
+        }
+    })
+
+    test('then takes the one that’s further from everything there', () => {
+        expect(warningColor(['#ffb020', '#74ecfd'], BLACK)).toBe(PERIWINKLE)
+        expect(warningColor(['#ffb020', '#b4acfa'], BLACK)).toBe(CYAN)
+        // Worked out separately: amber is 0.308 from periwinkle and 0.286 from cyan
+        expect(warningColor(['#ffb020'], BLACK)).toBe(PERIWINKLE)
+        // And this is 0.279 and 0.303
+        expect(warningColor(['#c98a10'], BLACK)).toBe(CYAN)
+    })
+
+    test('goes by what see-through colors look like on the map', () => {
+        // On black, faint amber is a dark brown
+        expect(warningColor(['#ffb02033'], BLACK)).toBe(WARNING_COLOR)
+        expect(warningColor(['#ffb020e6'], BLACK)).not.toBe(WARNING_COLOR)
+        // Almost nothing of this one shows but the amber under it
+        expect(warningColor(['#0000ff0d'], '#ffb020')).not.toBe(WARNING_COLOR)
     })
 })

@@ -38,7 +38,7 @@ import {
     severalInText,
     tileCount,
 } from './map-text'
-import { recolor, REMOVAL_COLOR, REPLACE_COLOR } from './palette'
+import { recolor, REMOVAL_COLOR } from './palette'
 import { RotateField } from './rotate-field'
 import type { Selected } from './selection'
 import { SidePanel } from './side-panel'
@@ -327,7 +327,7 @@ function RotationActions({
             )}
         >
             {replaces && (
-                <OutcomeNote color={REPLACE_COLOR}>{replaces}</OutcomeNote>
+                <OutcomeNote color={turned.warning}>{replaces}</OutcomeNote>
             )}
             {loses && <OutcomeNote color={REMOVAL_COLOR}>{loses}</OutcomeNote>}
             <div className="flex gap-2">
