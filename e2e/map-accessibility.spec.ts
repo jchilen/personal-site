@@ -151,7 +151,7 @@ const STATES: State[] = [
     {
         name: 'the menu with the map actions',
         open: async (page, _map, isMobile) => {
-            await button(page, isMobile ? 'More' : 'Map').click()
+            await button(page, isMobile ? 'More' : 'Maps').click()
             await expect(page.getByRole('menu')).toBeVisible()
         },
         part: '[role="menu"]',

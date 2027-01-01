@@ -255,7 +255,7 @@ test('a locked menu item says why, and keeps the menu open', async ({
 }) => {
     await page.goto(PAGE)
     const menuButton = page.getByRole('button', {
-        name: isMobile ? 'More' : 'Map',
+        name: isMobile ? 'More' : 'Maps',
         exact: true,
         // An open menu hides the rest of the page from screen readers
         includeHidden: true,
@@ -269,10 +269,13 @@ test('a locked menu item says why, and keeps the menu open', async ({
     await expect(menuButton).toHaveAttribute('aria-expanded', 'true')
 })
 
-test('the Map menu has New map, Load, and Save', async ({ page, isMobile }) => {
+test('the Maps menu has New map, Load, and Save', async ({
+    page,
+    isMobile,
+}) => {
     test.skip(isMobile, 'the phone layout has its own menu')
     await page.goto(PAGE)
-    await page.getByRole('button', { name: 'Map', exact: true }).click()
+    await page.getByRole('button', { name: 'Maps', exact: true }).click()
     await expect(page.getByRole('menuitem')).toHaveText([
         'New map',
         'Load',
@@ -298,7 +301,7 @@ test('focus returns to the button that opened a dialog', async ({ page }) => {
     await expect(page.getByRole('alertdialog')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(
-        page.getByRole('button', { name: /^(Map|New map)$/ }),
+        page.getByRole('button', { name: /^(Maps|New map)$/ }),
     ).toBeFocused()
 })
 
@@ -402,7 +405,7 @@ for (const [width, height] of SCREENS) {
         const names =
             width >= 1200
                 ? [
-                      'Map',
+                      'Maps',
                       'Undo',
                       'Stamp',
                       'Guide',

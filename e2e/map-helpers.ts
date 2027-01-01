@@ -53,12 +53,12 @@ export async function hexSpot(
     ]
 }
 
-/** Picks an action from the desktop Map menu, or wherever the phone layout keeps it */
+/** Picks an action from the desktop Maps menu, or wherever the phone layout keeps it */
 export async function pickMapAction(page: Page, name: string): Promise<void> {
-    const mapMenu = page.getByRole('button', { name: 'Map', exact: true })
+    const mapsMenu = page.getByRole('button', { name: 'Maps', exact: true })
     const more = page.getByRole('button', { name: 'More' })
-    await expect(mapMenu.or(more)).toBeVisible()
-    if (await mapMenu.isVisible()) await mapMenu.click()
+    await expect(mapsMenu.or(more)).toBeVisible()
+    if (await mapsMenu.isVisible()) await mapsMenu.click()
     else if (name === 'New map')
         return page.getByRole('button', { name }).click()
     else await more.click()

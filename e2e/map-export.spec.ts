@@ -45,7 +45,7 @@ async function openExport(page: Page, isMobile: boolean): Promise<void> {
 async function save(page: Page, isMobile: boolean): Promise<Download> {
     const file = page.waitForEvent('download')
     await page
-        .getByRole('button', { name: isMobile ? 'More' : 'Map', exact: true })
+        .getByRole('button', { name: isMobile ? 'More' : 'Maps', exact: true })
         .click()
     await page.getByRole('menuitem', { name: 'Save' }).click()
     return file
@@ -466,7 +466,7 @@ test('the name goes in every file name, and stays with the map', async ({
     // A new map has none
     await page
         .getByRole('button', {
-            name: isMobile ? 'New map' : 'Map',
+            name: isMobile ? 'New map' : 'Maps',
             exact: true,
         })
         .click()
@@ -485,7 +485,7 @@ test('the name goes in every file name, and stays with the map', async ({
     // Loading the file brings it back
     const picker = page.waitForEvent('filechooser')
     await page
-        .getByRole('button', { name: isMobile ? 'More' : 'Map', exact: true })
+        .getByRole('button', { name: isMobile ? 'More' : 'Maps', exact: true })
         .click()
     await page.getByRole('menuitem', { name: 'Load' }).click()
     await (await picker).setFiles(path)

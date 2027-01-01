@@ -114,7 +114,7 @@ export function DesktopToolbar(props: MapToolbarProps) {
             <ActionMenu actions={[actions.newMap, actions.load, actions.save]}>
                 <Button type="button" variant="framed" size="sm">
                     <IconMap data-icon="inline-start" />
-                    Map
+                    Maps
                     <IconChevronDown data-icon="inline-end" />
                 </Button>
             </ActionMenu>

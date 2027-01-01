@@ -364,7 +364,7 @@ test.describe('with a mouse and keyboard', () => {
     test('a copy from squares can’t be pasted on hexes', async ({ page }) => {
         const area = await openMap(page, MAP)
         await copyHab(page, area)
-        await page.getByRole('button', { name: 'Map', exact: true }).click()
+        await page.getByRole('button', { name: 'Maps', exact: true }).click()
         await page.getByRole('menuitem', { name: 'New map' }).click()
         await page.getByRole('button', { name: 'Discard' }).click()
         const form = page.getByRole('dialog', { name: 'New map' })
