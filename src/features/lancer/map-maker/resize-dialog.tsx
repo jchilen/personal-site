@@ -2,7 +2,6 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { IconChevronDown } from '@tabler/icons-react'
 import { cn } from 'cn'
 import { Input as NumberInput, NumberField } from 'react-aria-components'
-import { Choice } from '@/components/choice'
 import { lockedButtonClass, numberInputClass } from '@/components/field-styles'
 import { Hint } from '@/components/hint'
 import { reducedMotionClass } from '@/components/motion-styles'
@@ -17,7 +16,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog'
 import { scrollBehavior } from '@/lib/motion'
-import type { ResizeChange, ShiftDirection } from '@/lib/grid/types'
+import type { ResizeChange } from '@/lib/grid/types'
 import type { MapObject, ZoneArea } from './derive'
 import { LOCK_REASONS, mapFullReason, mapSmallestReason } from './lock-reasons'
 import { gridFor, type MapContent } from './map-state'
@@ -34,11 +33,7 @@ import {
     sideLimits,
     type ResizeSide,
 } from './resize-preview'
-
-const SHIFT_OPTIONS: [ShiftDirection, string][] = [
-    ['left', 'Left'],
-    ['right', 'Right'],
-]
+import { ShiftChoice } from './shift-choice'
 
 const NO_CHANGE: ResizeChange = { top: 0, right: 0, bottom: 0, left: 0 }
 
@@ -161,26 +156,15 @@ function ResizeForm({ doc, objects, areas, onResize }: ResizeFormProps) {
                         ref={shiftRef}
                         open={needsShift}
                         // Its space is always there. The margin is what the pinned area can grow by
-                        className="mb-11 min-h-28 sm:mb-1 lg:mt-5 lg:mb-0"
+                        className="mb-11 min-h-46 sm:mb-1 lg:mt-5 lg:mb-0"
                     >
                         <CollapsibleContent className={fadeClass}>
-                            <div className="flex flex-col gap-2">
-                                <Choice
-                                    label="Shift existing map"
-                                    value={change.shift ?? null}
-                                    options={SHIFT_OPTIONS}
-                                    onChange={(shift) =>
-                                        setChange((last) => ({
-                                            ...last,
-                                            shift,
-                                        }))
-                                    }
-                                />
-                                <p className="text-muted-foreground">
-                                    An odd number of top rows shifts the map
-                                    half a hex.
-                                </p>
-                            </div>
+                            <ShiftChoice
+                                value={change.shift ?? null}
+                                onChange={(shift) =>
+                                    setChange((last) => ({ ...last, shift }))
+                                }
+                            />
                         </CollapsibleContent>
                     </Collapsible>
                 )}
@@ -240,7 +224,9 @@ function ResizeForm({ doc, objects, areas, onResize }: ResizeFormProps) {
                                     lockedReason && lockedButtonClass,
                                 )}
                             >
-                                Resize
+                                {lockedReason === LOCK_REASONS.noShift
+                                    ? 'Pick left or right first'
+                                    : 'Resize'}
                             </Button>
                         </Hint>
                     </div>

@@ -43,7 +43,10 @@ const dialog = (page: Page): Locator =>
 const box = (page: Page, side: string): Locator =>
     dialog(page).getByRole('textbox', { name: side, exact: true })
 const apply = (page: Page): Locator =>
-    dialog(page).getByRole('button', { name: 'Resize' })
+    dialog(page).getByRole('button', {
+        name: /^(Resize|Pick left or right first)$/,
+    })
+const shiftChoice = (page: Page): Locator => page.getByTestId('shift-choice')
 const direction = (page: Page, name: string): Locator =>
     dialog(page).getByRole('radio', { name })
 
@@ -131,7 +134,7 @@ test('rows on top keep shapes whole, and undo brings the old size back', async (
     await change(page, { Top: '2', Right: '1' })
     await expect(dialog(page)).toContainText('New size: 13 × 12 hex map')
     await expect(dialog(page)).toContainText('Export size: 1,350 ×')
-    await expect(dialog(page)).not.toContainText('Shift existing map')
+    await expect(shiftChoice(page)).toHaveCount(0)
     await apply(page).click()
 
     await expect(dialog(page)).toHaveCount(0)
@@ -163,14 +166,56 @@ for (const [name, hab] of [
         await expect(dialog(page)).toContainText(
             'An odd number of top rows shifts the map half a hex.',
         )
+        await expect(apply(page)).toHaveText('Pick left or right first')
         await expectLocked(page, 'Pick a shift direction before resizing')
         await direction(page, name).click()
         await expect(apply(page)).toHaveAttribute('aria-disabled', 'false')
+        await expect(apply(page)).toHaveText('Resize')
         await apply(page).click()
         await expectSize(page, 12, 11)
         await expectTiles(page, 'Hab block', [...hab])
     })
 }
+
+test('the shift choice stands out in gold until one is picked', async ({
+    page,
+}) => {
+    const borderOf = (at: Locator): Promise<string> =>
+        at.evaluate((element) => getComputedStyle(element).borderTopColor)
+    await openMap(page, HEXES)
+    await openResize(page)
+    // Removing an odd number of top rows shifts it too
+    for (const top of ['-1', '3']) {
+        await change(page, { Top: top })
+        await expect(
+            dialog(page).getByRole('radiogroup', {
+                name: 'Shift the map which way?',
+            }),
+        ).toBeVisible()
+    }
+    const left = direction(page, 'Left')
+    const right = direction(page, 'Right')
+    const gold = await borderOf(shiftChoice(page))
+    const normal = await borderOf(left)
+    expect(gold).not.toBe(normal)
+    expect(await borderOf(right)).toBe(normal)
+
+    await left.click()
+    await expect(left).toBeChecked()
+    await expect.poll(() => borderOf(left)).toBe(gold)
+    await expect.poll(() => borderOf(shiftChoice(page))).toBe(normal)
+    await right.click()
+    await expect.poll(() => borderOf(right)).toBe(gold)
+    await expect.poll(() => borderOf(left)).toBe(normal)
+
+    // One is always picked from here on
+    await right.click()
+    await expect(right).toBeChecked()
+    for (const picture of [left, right]) {
+        const box = await picture.locator('svg').boundingBox()
+        expect(box?.height).toBeGreaterThan(40)
+    }
+})
 
 test('says what a shift cuts, once a direction is picked, and how to keep it', async ({
     page,
@@ -695,14 +740,16 @@ test('on a phone, nothing shows through the pinned area', async ({ page }) => {
     await right.click()
     await right.focus()
     // Puts the focused button right behind Resize
-    const [x, y] = await centerOf(apply(page))
+    const [, y] = await centerOf(apply(page))
+    const resize = await apply(page).boundingBox()
     const [, from] = await centerOf(right)
     await dialog(page).evaluate((element, by) => {
         element.scrollTop -= by
     }, y - from)
     const [behindX, behindY] = await centerOf(right)
     expect(Math.abs(behindY - y)).toBeLessThan(2)
-    expect(behindX).toBeLessThan(x)
+    expect(behindX).toBeGreaterThan(resize?.x ?? Infinity)
+    expect(behindX).toBeLessThan((resize?.x ?? 0) + (resize?.width ?? 0))
     const onTop = await page.evaluate(
         ([atX, atY]) => document.elementFromPoint(atX, atY)?.textContent,
         [behindX, behindY],
