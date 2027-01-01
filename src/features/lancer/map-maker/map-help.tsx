@@ -255,7 +255,8 @@ const CHAPTERS: Chapter[] = [
                     </li>
                     <li>
                         <Name>Footprint</Name> is the shape that Stamp and Draw
-                        paint with.
+                        paint with. The last button opens an editor for a shape
+                        of your own.
                     </li>
                     <li>
                         <Name>Name</Name> is the title at the top of the

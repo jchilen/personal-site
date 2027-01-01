@@ -58,7 +58,9 @@ import type { FileKind, ObjectType, ZoneType } from './saved-map'
 import { DESKTOP_QUERY, SIDEWAYS_QUERY } from './screen-sizes'
 import { PhoneDrawer } from './phone-drawer'
 import { SelectedDetails, SelectedPanel } from './selected-panel'
+import { ShapeDialog } from './shape-dialog'
 import { EraserSizes, ToolButtons } from './toolbar-parts'
+import { editableShape } from './tools'
 import { useEyedropper } from './use-eyedropper'
 import { useMapEditor } from './use-map-editor'
 import { useMapState } from './use-map-state'
@@ -88,6 +90,7 @@ type OpenDialog =
     | 'resize'
     | 'export'
     | 'help'
+    | 'shape'
 
 export function MapMakerPage() {
     const { state, dispatch, movedAside } = useMapState()
@@ -112,6 +115,9 @@ export function MapMakerPage() {
     const [resizeWasOpened, setResizeWasOpened] = useState(false)
     // A loaded map waiting for the discard warning. Without one, the warning leads to a new map
     const [loadedMap, setLoadedMap] = useState<MapDoc | null>(null)
+
+    // The type whose footprint is being drawn. Kept while the dialog fades out
+    const [shapeType, setShapeType] = useState<LegendType | null>(null)
 
     // Kept while the message fades out
     const [loadError, setLoadError] = useState('')
@@ -316,6 +322,10 @@ export function MapMakerPage() {
         editor,
         nameRef,
         deleteTypeRef,
+        onEditShape: (type: LegendType) => {
+            setShapeType(type)
+            openDialog('shape')
+        },
         onDeleteLegendType: (type: LegendType) =>
             deleteType(() => editor.removeLegendType(type)),
         onDeleteCustomZone: (type: CustomZoneType) =>
@@ -577,6 +587,22 @@ export function MapMakerPage() {
                     open={dialog === 'export'}
                     doc={doc}
                     onRename={(name) => dispatch({ type: 'renameMap', name })}
+                />
+            )}
+            {doc && shapeType && (
+                <ShapeDialog
+                    {...dialogProps}
+                    open={dialog === 'shape'}
+                    kind={doc.grid.kind}
+                    start={editableShape(doc.grid.kind, shapeType)}
+                    color={shapeType.color}
+                    onUse={(shape) => {
+                        editor.editLegendType(shapeType, {
+                            footprint: 'custom',
+                            shape,
+                        })
+                        setDialog(null)
+                    }}
                 />
             )}
             <MapHelp {...dialogProps} open={dialog === 'help'} />

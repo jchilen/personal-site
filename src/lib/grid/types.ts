@@ -105,6 +105,9 @@ export type Grid = {
      */
     carry: (cell: Cell, from: Cell, to: Cell) => Cell
 
+    /** How many rings of tiles out one tile is from another. The first ring is the adjacent ones */
+    distance: (a: Cell, b: Cell) => number
+
     /** For comparing distances only: exact for whole numbers, but not in any real unit */
     squaredDistance: (a: LatticePoint, b: LatticePoint) => number
 

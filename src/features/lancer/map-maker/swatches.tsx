@@ -1,14 +1,13 @@
 import { useId } from 'react'
 import { cn } from 'cn'
 import { cellId, parseCellId } from '@/lib/grid/cells'
-import type { FootprintSize } from '@/lib/grid/types'
 import { CheckerPattern } from './checker-pattern'
 import { CHECKER_SIZE } from './checkered'
 import type { GridKind, TileFill } from './map-state'
 import { heightLabel } from './map-text'
 import { numberColor, opacityOf, solidColor } from './palette'
 import type { Thing } from './selection'
-import { footprintShape } from './tools'
+import { footprintShape, type Footprint } from './tools'
 import { zoneLook, type ZoneKey } from './zones'
 
 // The shape of the map's tiles. Both are as wide, so a number has the same room
@@ -103,18 +102,26 @@ const ICON_TILE_FILL = 0.86
 /** A footprint's shape, made of its tiles */
 export function FootprintIcon({
     kind,
-    size,
+    footprint,
 }: {
     kind: GridKind
-    size: FootprintSize
+    footprint: Footprint
 }) {
-    const { grid, cells, middle } = footprintShape(kind, size)
+    const { grid, cells } = footprintShape(kind, footprint)
     const tiles = [...cells].map(parseCellId)
-    const xs = tiles.flatMap(grid.corners).map(({ x }) => x)
-    // In lattice units, where a tile is 2 wide
-    const across = (Math.max(...xs) - Math.min(...xs)) / 2
-    const tileSize = ICON_SIZE / Math.max(ICON_TILES_ACROSS, across)
-    const center = grid.toPixels(middle, tileSize)
+    const corners = tiles
+        .flatMap(grid.corners)
+        .map((corner) => grid.toPixels(corner, 1))
+    const xs = corners.map(({ x }) => x)
+    const ys = corners.map(({ y }) => y)
+    const [left, right] = [Math.min(...xs), Math.max(...xs)]
+    const [top, bottom] = [Math.min(...ys), Math.max(...ys)]
+    const tileSize =
+        ICON_SIZE / Math.max(ICON_TILES_ACROSS, right - left, bottom - top)
+    const center = {
+        x: ((left + right) / 2) * tileSize,
+        y: ((top + bottom) / 2) * tileSize,
+    }
     return (
         <svg
             viewBox={`${-ICON_SIZE / 2} ${-ICON_SIZE / 2} ${ICON_SIZE} ${ICON_SIZE}`}
@@ -138,6 +145,23 @@ export function FootprintIcon({
                     />
                 )
             })}
+        </svg>
+    )
+}
+
+/** A plus in a dashed tile, for a footprint that hasn't been drawn yet */
+export function NewShapeIcon({ kind }: { kind: GridKind }) {
+    return (
+        <svg
+            viewBox="-2 0 30 30"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.75}
+            className="size-6"
+        >
+            <polygon points={TILE_POINTS[kind]} strokeDasharray="4 2.5" />
+            <path d="M13 10.5v9M8.5 15h9" strokeWidth={2} />
         </svg>
     )
 }

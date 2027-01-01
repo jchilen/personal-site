@@ -92,6 +92,17 @@ function tilesOf(all: readonly MapLabel[], grid = squares) {
     )
 }
 
+test('a stamp’s number and name go on its anchor, wherever that is', () => {
+    const wall = object(block(at(1, 1), 6, 1), { name: 'Wall' })
+    const [best] = labels([wall], [])
+    expect(best.x).toBe(350)
+    const held = { ...wall, anchor: '6,1' } as const
+    for (const { x, y } of labels([held], [], { shown: ALL_TEXT })) {
+        expect(x).toBe(650)
+        expect(Math.round(y / 100)).toBe(2)
+    }
+})
+
 describe('fitLabel', () => {
     test('leaves a label alone when it fits', () => {
         expect(fitLabel({ x: 500, size: 30 }, 200, 1000, 4)).toEqual({

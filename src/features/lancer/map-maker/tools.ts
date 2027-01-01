@@ -1,14 +1,14 @@
-import { cellId } from '@/lib/grid/cells'
+import { cellId, parseCellId } from '@/lib/grid/cells'
 import type {
     CellId,
     FootprintSize,
     Grid,
     LatticePoint,
 } from '@/lib/grid/types'
+import { ANCHOR, ANCHOR_ID, reachOf, roomFor, shapeFrom } from './custom-shapes'
 import {
-    gridFor,
+    type CustomShape,
     type GridKind,
-    type GridSize,
     type LegendType,
     type MapContent,
     type MapDoc,
@@ -24,6 +24,9 @@ import {
 } from './zones'
 
 // What each tool does to which tiles. Nothing here changes the map.
+
+// The largest of the usual sizes reaches 3 tiles, and a ghost's text can stick out past that
+const USUAL_REACH = 5
 
 export type Tool = 'stamp' | 'draw' | 'select' | 'erase'
 
@@ -60,13 +63,55 @@ export function findBrush(
         : { layer: 'zone', zone: BUILT_IN_ZONE_IDS[0] }
 }
 
+/** What a stamp covers: one of the usual sizes, or tiles around the anchor of a custom shape */
+export type Footprint = FootprintSize | Pick<CustomShape, 'cells'>
+
+/** A type's own shape, if it has one for this kind of map */
+export function customShapeFor(
+    kind: GridKind,
+    { shape }: Pick<LegendType, 'shape'>,
+): CustomShape | undefined {
+    return shape?.kind === kind ? shape : undefined
+}
+
+/** A type's footprint. One with a shape for the other kind of map has nothing to go by, so it's one tile */
+export function typeFootprint(
+    kind: GridKind,
+    type: Pick<LegendType, 'footprint' | 'shape'>,
+): Footprint {
+    if (type.footprint !== 'custom') return type.footprint
+    return customShapeFor(kind, type) ?? 1
+}
+
+/** What the shape editor starts with: the type's own shape, or else its footprint */
+export function editableShape(kind: GridKind, type: LegendType): CustomShape {
+    const own = customShapeFor(kind, type)
+    if (own) return own
+    const { grid, center } = roomFor(kind, USUAL_REACH)
+    return shapeFrom(
+        kind,
+        footprintAt(grid, grid.center(center), typeFootprint(kind, type)),
+        center,
+    )
+}
+
 /** The footprint picked in the Selected panel, for Stamp and Draw */
 export function brushFootprint(
-    { zoneStampSizes, customZoneTypes }: MapDoc,
+    { grid, zoneStampSizes, customZoneTypes }: MapDoc,
     brush: Brush,
+): Footprint {
+    if (brush.layer === 'object') return typeFootprint(grid.kind, brush.type)
+    return zoneFootprint({ zoneStampSizes, customZoneTypes }, brush.zone)
+}
+
+/** A zone's footprint for Stamp and Draw, which is always one of the usual sizes */
+export function zoneFootprint(
+    {
+        zoneStampSizes,
+        customZoneTypes,
+    }: Pick<MapDoc, 'zoneStampSizes' | 'customZoneTypes'>,
+    zone: ZoneKey,
 ): FootprintSize {
-    if (brush.layer === 'object') return brush.type.footprint
-    const { zone } = brush
     const size = isBuiltInZone(zone)
         ? zoneStampSizes[zone]
         : customZoneTypes.find((type) => customZoneKey(type) === zone)
@@ -78,40 +123,68 @@ export function brushFootprint(
 export function footprintAt(
     grid: Grid,
     point: LatticePoint,
-    size: FootprintSize,
+    footprint: Footprint,
 ): CellId[] {
-    return grid.footprint(size, point).map(cellId)
+    if (typeof footprint === 'number')
+        return grid.footprint(footprint, point).map(cellId)
+    const at = grid.cellAt(point)
+    if (!at) return []
+    return footprint.cells
+        .map((id) => grid.carry(parseCellId(id), ANCHOR, at))
+        .filter(grid.has)
+        .map(cellId)
 }
 
-const SHAPE_GRIDS: Record<GridKind, GridSize> = {
-    hex: { kind: 'hex', cols: 13, rows: 13 },
-    square: { kind: 'square', cols: 13, rows: 13 },
+/** The tile of a stamp that its number goes on, or undefined to work out the best one */
+export function stampAnchor(
+    grid: Grid,
+    point: LatticePoint,
+    footprint: Footprint,
+): CellId | undefined {
+    const at = grid.cellAt(point)
+    const hasAnchor =
+        typeof footprint === 'object' && footprint.cells.includes(ANCHOR_ID)
+    return at && hasAnchor ? cellId(at) : undefined
 }
-const SHAPE_CENTER = { col: 6, row: 6 }
 
 /** A footprint on its own, with room for all of it, and the point it's centered on */
 export type FootprintShape = {
     grid: Grid
     cells: ReadonlySet<CellId>
-    /** The middle of the whole shape, which the mouse holds it by */
+    /** The middle of the whole shape, or a custom shape's anchor. The mouse holds it by this */
     middle: LatticePoint
     /** The middle of the tile it was placed on, which the keyboard holds it by */
     tileCenter: LatticePoint
+    /** The tile its number goes on. Left out to work out the best one */
+    anchor?: CellId
 }
 
 export function footprintShape(
     kind: GridKind,
-    size: FootprintSize,
+    footprint: Footprint,
 ): FootprintShape {
-    const grid = gridFor(SHAPE_GRIDS[kind])
-    const tileCenter = grid.center(SHAPE_CENTER)
-    const cells = grid.footprint(size, tileCenter)
-    const centers = cells.map(grid.center)
+    const reach =
+        typeof footprint === 'number'
+            ? USUAL_REACH
+            : Math.max(USUAL_REACH, reachOf(kind, footprint.cells))
+    const { grid, center } = roomFor(kind, reach)
+    const tileCenter = grid.center(center)
+    const ids = footprintAt(grid, tileCenter, footprint)
+    if (typeof footprint !== 'number') {
+        return {
+            grid,
+            cells: new Set(ids),
+            middle: tileCenter,
+            tileCenter,
+            anchor: stampAnchor(grid, tileCenter, footprint),
+        }
+    }
+    const centers = ids.map(parseCellId).map(grid.center)
     const mean = (values: number[]): number =>
         values.reduce((sum, value) => sum + value, 0) / values.length
     return {
         grid,
-        cells: new Set(cells.map(cellId)),
+        cells: new Set(ids),
         middle: {
             x: mean(centers.map(({ x }) => x)),
             y: mean(centers.map(({ y }) => y)),
@@ -173,16 +246,16 @@ export function sweptCells(
     grid: Grid,
     from: LatticePoint,
     to: LatticePoint,
-    size: FootprintSize,
+    footprint: Footprint,
 ): CellId[] {
-    if (size === 1) return strokeCells(grid, from, to)
+    if (footprint === 1) return strokeCells(grid, from, to)
     const distance = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y))
     const samples = Math.ceil(distance / SAMPLE_GAP)
     const cells = Array.from({ length: samples + 1 }, (_, i) =>
         footprintAt(
             grid,
             between(from, to, samples === 0 ? 0 : i / samples),
-            size,
+            footprint,
         ),
     )
     return [...new Set(cells.flat())]
@@ -192,10 +265,10 @@ export function sweptCells(
 export function wouldReplace(
     tiles: MapContent['tiles'],
     cells: readonly CellId[],
-    fill: TileFill,
+    { color, height }: Pick<TileFill, 'color' | 'height'>,
     options: PlaceOptions,
 ): boolean {
-    const placed = { ...fill, color: cleanColor(fill.color) }
+    const placed = { color: cleanColor(color), height }
     return takesTiles(tiles, new Map(cells.map((id) => [id, placed])), options)
 }
 

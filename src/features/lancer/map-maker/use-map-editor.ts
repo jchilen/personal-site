@@ -63,6 +63,7 @@ import {
     erasable,
     ERASER_SIZES,
     footprintAt,
+    stampAnchor,
     strokeCells,
     sweptCells,
     type Brush,
@@ -339,13 +340,15 @@ export function useMapEditor(
     function paint(
         cells: readonly CellId[],
         target: Brush,
-        isStamp = false,
+        stamped?: { anchor?: CellId },
     ): void {
         if (target.layer === 'zone') {
             return dispatch({ type: 'paintZone', zone: target.zone, cells })
         }
         const { color, height, lastNumber, name, border, footprint } =
             target.type
+        // Only a stamp has the type's footprint, so only it can be "Size 2"
+        const size = stamped && footprint !== 'custom' ? footprint : undefined
         dispatch({
             type: 'paintTiles',
             cells,
@@ -355,11 +358,11 @@ export function useMapEditor(
                 lastNumber,
                 name,
                 border,
-                // Only a stamp has the type's footprint, so only it can be "Size 2"
-                footprint: isStamp ? footprint : undefined,
+                footprint: size,
             },
-            stamped: isStamp,
-            merges: isStamp ? merges.place : merges.draw,
+            stamped: stamped !== undefined,
+            anchor: stamped?.anchor,
+            merges: stamped ? merges.place : merges.draw,
         })
     }
 
@@ -377,10 +380,10 @@ export function useMapEditor(
         target: Brush,
         point: LatticePoint,
     ): void {
-        const size = brushFootprint(map, target)
-        const cells = footprintAt(grid, point, size)
+        const footprint = brushFootprint(map, target)
+        const cells = footprintAt(grid, point, footprint)
         if (cells.length === 0) return
-        paint(cells, target, true)
+        paint(cells, target, { anchor: stampAnchor(grid, point, footprint) })
         const placed =
             target.layer === 'zone'
                 ? zoneLook(target.zone).label
@@ -538,8 +541,8 @@ export function useMapEditor(
             )
         }
         const isErasing = current.tool === 'erase'
-        const size = isErasing ? eraserSize : brushFootprint(doc, brush)
-        const reached = sweptCells(grid, last, point, size)
+        const footprint = isErasing ? eraserSize : brushFootprint(doc, brush)
+        const reached = sweptCells(grid, last, point, footprint)
         // Erased tiles are counted, so ones that were already empty are left out
         const cells = (
             isErasing ? erasable(doc, brush, reached) : reached

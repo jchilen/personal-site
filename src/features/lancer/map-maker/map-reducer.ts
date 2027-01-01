@@ -57,6 +57,8 @@ export type ContentAction =
           cells: Cells
           fill: TileFill
           stamped?: boolean
+          /** The one of the tiles that its number goes on */
+          anchor?: CellId
           merges?: Merges
       }
     // Everything on these tiles, zones included
@@ -228,6 +230,17 @@ function cleanFill({
     }
 }
 
+/** The tile with its look cleaned up, and still the same part of the same object */
+function cleanTile(tile: PlacedTile): PlacedTile {
+    const { object, stamped, anchor } = tile
+    return {
+        ...cleanFill(tile),
+        object,
+        ...(stamped && { stamped }),
+        ...(anchor && { anchor }),
+    }
+}
+
 function withoutTiles(map: MapContent, cells: Cells): MapContent {
     const tiles = new Map(map.tiles)
     for (const id of cells) tiles.delete(id)
@@ -286,11 +299,7 @@ function withCopy(
     const placed = new Map<CellId, PlacedTile>()
     for (const [id, tile] of copy.tiles) {
         if (!grid.has(parseCellId(id))) continue
-        placed.set(id, {
-            ...cleanFill(tile),
-            object: tile.object,
-            stamped: true,
-        })
+        placed.set(id, cleanTile({ ...tile, stamped: true }))
     }
     const tiles = placeObjects(map, placed, {
         merges: copy.merges ?? 'none',
@@ -369,7 +378,9 @@ function changeContent(
             }
             const placed = new Map<CellId, PlacedTile>()
             for (const id of action.cells) {
-                if (grid.has(parseCellId(id))) placed.set(id, tile)
+                if (!grid.has(parseCellId(id))) continue
+                const isAnchor = id === action.anchor
+                placed.set(id, isAnchor ? { ...tile, anchor: true } : tile)
             }
             return {
                 ...map,
@@ -402,11 +413,7 @@ function changeContent(
                 const fill = tiles.get(id)
                 if (!fill) continue
                 const picked = recolor(fill.color, { color, opacity })
-                tiles.set(id, {
-                    ...cleanFill({ ...fill, ...rest, color: picked }),
-                    object: fill.object,
-                    ...(fill.stamped && { stamped: true }),
-                })
+                tiles.set(id, cleanTile({ ...fill, ...rest, color: picked }))
             }
             return { ...map, tiles }
         }

@@ -156,7 +156,7 @@ function canJoin({ stamped }: PlacedTile, merges: Merges): boolean {
 /** True if placing these would take tiles from an object they don't become part of */
 export function takesTiles(
     tiles: Tiles,
-    placed: ReadonlyMap<CellId, TileFill>,
+    placed: ReadonlyMap<CellId, Look>,
     { merges, painted = NO_CELLS }: PlaceOptions,
 ): boolean {
     const covered = new Set<number>()

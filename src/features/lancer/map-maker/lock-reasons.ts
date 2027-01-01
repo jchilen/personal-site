@@ -1,3 +1,4 @@
+import { MAX_SHAPE_REACH, MAX_SHAPE_TILES } from './custom-shapes'
 import {
     MAX_CUSTOM_ZONE_TYPES,
     MAX_HEIGHT,
@@ -31,6 +32,22 @@ export const LOCK_REASONS = {
     zonesFull: `There can't be more than ${MAX_CUSTOM_ZONE_TYPES} custom zones`,
     mergeLooks: 'Objects must have the same color, opacity, height, and border',
     mergeNames: 'Objects must have the same name',
+    emptyShape: {
+        hex: 'Pick at least one hex',
+        square: 'Pick at least one square',
+    },
+    shapeApart: {
+        hex: 'All hexes must connect',
+        square: 'All squares must connect',
+    },
+    shapeTooMany: {
+        hex: `A custom shape can't have more than ${MAX_SHAPE_TILES} hexes`,
+        square: `A custom shape can't have more than ${MAX_SHAPE_TILES} squares`,
+    },
+    shapeTooLong: {
+        hex: `A custom shape can't go more than ${MAX_SHAPE_REACH} hexes from its dot`,
+        square: `A custom shape can't go more than ${MAX_SHAPE_REACH} squares from its dot`,
+    },
     exporting: 'Exporting…',
 } as const
 

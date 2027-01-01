@@ -10,6 +10,7 @@ import {
     VALID_SAVE,
     VALID_ZONE_TYPES,
 } from './hostile-maps.fixture'
+import { shapeFrom } from './custom-shapes'
 import type { Heights } from './legend'
 import { mapDrawing } from './map-drawing'
 import { readSavedFile } from './map-file'
@@ -225,10 +226,42 @@ function goodFill(value: unknown): value is Record<string, unknown> {
         goodNumber(value.lastNumber) &&
         (value.height === 'infinite' || value.height === value.lastNumber) &&
         (value.border === undefined || goodBorder(value.border)) &&
-        (value.name === undefined || goodName(value.name, 30, true)) &&
-        (value.footprint === undefined || whole(value.footprint, 1, 5))
+        (value.name === undefined || goodName(value.name, 30, true))
     )
 }
+const goodSize = (size: unknown): boolean =>
+    size === undefined || whole(size, 1, 5)
+function goodShape(value: unknown): boolean {
+    if (!isObject(value) || !isList(value.cells)) return false
+    const { kind, cells } = value
+    if (kind !== 'hex' && kind !== 'square') return false
+    if (!whole(cells.length, 1, 100) || !allDifferent(cells)) return false
+    if (
+        !cells.every((id) => /^(0|-?[1-9]\d?),(0|-?[1-9]\d?)$/.test(String(id)))
+    )
+        return false
+    if (!cells.every((id) => typeof id === 'string')) return false
+    const isHex = kind === 'hex'
+    const tiles = cells.map((id) => {
+        const [col, y] = String(id).split(',').map(Number)
+        return { x: isHex && y % 2 !== 0 ? col + 0.5 : col, y }
+    })
+    const isNear = tiles.every(({ x, y }) => {
+        const [across, down] = [Math.abs(x), Math.abs(y)]
+        // Each row down or up also gets you half a hex across
+        const steps = isHex
+            ? down + Math.max(0, across - down / 2)
+            : Math.max(across, down)
+        return steps <= 25
+    })
+    return isNear && inOnePiece(tiles, isHex)
+}
+const goodType = (type: unknown): boolean =>
+    goodFill(type) &&
+    (type.shape === undefined || goodShape(type.shape)) &&
+    (type.footprint === 'custom'
+        ? type.shape !== undefined
+        : whole(type.footprint, 1, 5))
 function allDifferent(values: readonly unknown[]): boolean {
     return new Set(values).size === values.length
 }
@@ -237,7 +270,26 @@ const isPair = (entry: unknown): entry is [unknown, unknown] =>
     isList(entry) && entry.length === 2
 type Fill = Record<string, unknown>
 
-/** Goes through each object from one of its tiles, which has to reach the rest */
+type Spot = { x: number; y: number }
+
+/** Goes through it from one of its tiles, which has to reach the rest */
+function inOnePiece(tiles: readonly Spot[], isHex: boolean): boolean {
+    const [first, ...others] = tiles
+    const reached = [first]
+    for (const tile of reached) {
+        for (const other of others) {
+            if (reached.includes(other)) continue
+            const across = Math.abs(tile.x - other.x)
+            const down = Math.abs(tile.y - other.y)
+            const touches =
+                (down === 0 && across === 1) ||
+                (down === 1 && across === (isHex ? 0.5 : 0))
+            if (touches) reached.push(other)
+        }
+    }
+    return reached.length === tiles.length
+}
+
 function goodObjects(
     tiles: [unknown, unknown][],
     isHex: boolean,
@@ -256,18 +308,9 @@ function goodObjects(
         if (!whole(object, 1, tileCount)) return false
         if (![undefined, true].some((it) => it === first.fill.stamped))
             return false
-        const reached = [first]
-        for (const tile of reached) {
-            for (const other of others) {
-                if (reached.includes(other)) continue
-                const across = Math.abs(tile.x - other.x)
-                const down = Math.abs(tile.y - other.y)
-                const touches =
-                    (down === 0 && across === 1) ||
-                    (down === 1 && across === (isHex ? 0.5 : 0))
-                if (touches) reached.push(other)
-            }
-        }
+        const goodAnchor = ({ fill }: { fill: Fill }): boolean =>
+            fill.anchor === undefined ||
+            (fill.anchor === true && fill.stamped === true)
         const look = ({ fill }: { fill: Fill }): string => {
             const { border } = fill
             const line = isObject(border)
@@ -278,8 +321,10 @@ function goodObjects(
                 .toLowerCase()
         }
         return (
-            reached.length === others.length + 1 &&
-            reached.every((tile) => look(tile) === look(first))
+            inOnePiece([first, ...others], isHex) &&
+            [first, ...others].every(
+                (tile) => look(tile) === look(first) && goodAnchor(tile),
+            )
         )
     })
 }
@@ -330,7 +375,10 @@ function followsTheRules(save: unknown): boolean {
     if (!isList(legend) || legend.length > 100) return false
     if (!isList(customZoneTypes) || customZoneTypes.length > 24) return false
     return (
-        tiles.every(([id, fill]) => isOnMap(id) && goodFill(fill)) &&
+        tiles.every(
+            ([id, fill]) =>
+                isOnMap(id) && goodFill(fill) && goodSize(fill.footprint),
+        ) &&
         allDifferent(tiles.map(([id]) => id)) &&
         goodObjects(
             tiles,
@@ -352,7 +400,7 @@ function followsTheRules(save: unknown): boolean {
         }) &&
         allDifferent(zones.map(([key]) => sameWay(key))) &&
         goodIds(legend) &&
-        legend.every((type) => goodFill(type) && whole(type.footprint, 1, 5)) &&
+        legend.every(goodType) &&
         goodIds(customZoneTypes) &&
         customZoneTypes.every(
             (type) =>
@@ -371,17 +419,12 @@ function followsTheRules(save: unknown): boolean {
 }
 
 function typesFollowTheRules(save: unknown): boolean {
-    if (!isObject(save) || !whole(save.version, 1, 3) || !isList(save.types))
+    if (!isObject(save) || !whole(save.version, 1, 4) || !isList(save.types))
         return false
     if (/"(__proto__|constructor|prototype)":/.test(JSON.stringify(save)))
         return false
     if (save.kind === 'object-types')
-        return (
-            save.types.length <= 100 &&
-            save.types.every(
-                (type) => goodFill(type) && whole(type.footprint, 1, 5),
-            )
-        )
+        return save.types.length <= 100 && save.types.every(goodType)
     return (
         save.kind === 'custom-zones' &&
         save.types.length <= 24 &&
@@ -663,6 +706,7 @@ describe('what the page makes itself', () => {
                         cells,
                         fill: { ...fill, footprint: pick([1, 5]) },
                         stamped: true,
+                        anchor: pick([undefined, ...cells]),
                     }),
                     () => ({ type: 'eraseTiles', cells }),
                     () => ({
@@ -699,6 +743,15 @@ describe('what the page makes itself', () => {
                             ...fill,
                             id,
                             footprint: 2,
+                        },
+                    }),
+                    () => ({
+                        type: 'addLegendType',
+                        legendType: {
+                            ...fill,
+                            id,
+                            footprint: 'custom',
+                            shape: shapeFrom('hex', ['3,3', '4,3', '3,4']),
                         },
                     }),
                     () => ({

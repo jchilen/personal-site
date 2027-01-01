@@ -202,6 +202,8 @@ export function squareGrid(cols: number, rows: number): Grid {
         line,
         footprint,
         carry,
+        distance: (a, b) =>
+            Math.max(Math.abs(a.col - b.col), Math.abs(a.row - b.row)),
         squaredDistance,
         needsShift: () => false,
         resize,

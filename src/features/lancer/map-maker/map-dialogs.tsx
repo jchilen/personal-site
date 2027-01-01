@@ -23,7 +23,7 @@ import { NewMapForm } from './new-map-form'
 import type { MergeChoice } from './page-settings'
 import { SettingRow } from './setting-row'
 
-type MapDialogProps = {
+export type MapDialogProps = {
     open: boolean
     onClose: () => void
     /** Puts focus back where it belongs, once the dialog is gone */

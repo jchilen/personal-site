@@ -29,7 +29,7 @@ import { recolor } from './palette'
 import type { Selected } from './selection'
 import { SidePanel } from './side-panel'
 import { ObjectSwatch, ThingSwatch, ZoneSwatch } from './swatches'
-import { brushFootprint } from './tools'
+import { customShapeFor, typeFootprint, zoneFootprint } from './tools'
 import { TitleField } from './title-field'
 import { ColorField, FootprintField } from './type-fields'
 import type { MapEditor } from './use-map-editor'
@@ -54,6 +54,8 @@ export type SelectedDetailsProps = {
     onCutSelected: () => void
     onMergeSelected: () => void
     onDeleteSelected: () => void
+    /** Opens the editor for a type's own footprint */
+    onEditShape: (type: LegendType) => void
     onDeleteLegendType: (type: LegendType) => void
     onDeleteCustomZone: (type: CustomZoneType) => void
 }
@@ -311,9 +313,11 @@ function LegendTypeDetails({
     type,
     nameRef,
     deleteTypeRef,
+    onEditShape,
     onDelete,
 }: TypeDetailsProps & { type: LegendType }) {
     const { kind } = doc.grid
+    const footprint = typeFootprint(kind, type)
     const edit = (changes: Partial<LegendType>, run?: number): void =>
         editor.editLegendType(type, changes, run)
     return (
@@ -336,8 +340,12 @@ function LegendTypeDetails({
             />
             <FootprintField
                 kind={kind}
-                size={type.footprint}
+                size={typeof footprint === 'number' ? footprint : null}
                 onChange={(footprint) => edit({ footprint })}
+                custom={{
+                    shape: customShapeFor(kind, type) ?? null,
+                    onEdit: () => onEditShape(type),
+                }}
             />
             <ColorField
                 layer="object"
@@ -371,7 +379,7 @@ function ZoneTypeDetails({
     deleteTypeRef,
     onDelete,
 }: TypeDetailsProps & { zone: ZoneKey; custom?: CustomZoneType }) {
-    const size = brushFootprint(doc, { layer: 'zone', zone })
+    const size = zoneFootprint(doc, zone)
     return (
         <Details>
             <Heading

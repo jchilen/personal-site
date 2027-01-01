@@ -1,11 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { outlinePath } from '@/lib/grid/outline'
-import type {
-    CellId,
-    FootprintSize,
-    Grid,
-    LatticePoint,
-} from '@/lib/grid/types'
+import type { CellId, Grid, LatticePoint } from '@/lib/grid/types'
 import { mapLabels } from './map-labels'
 import {
     Labels,
@@ -29,6 +24,7 @@ import {
     wouldReplace,
     type Brush,
     type EraserSize,
+    type Footprint,
     type FootprintShape,
     type Tool,
 } from './tools'
@@ -69,8 +65,14 @@ export function PlacementPreview({
     viewport,
 }: PlacementPreviewProps) {
     const { kind } = doc.grid
-    const size = tool === 'erase' ? eraserSize : brushFootprint(doc, brush)
-    const shape = useMemo(() => footprintShape(kind, size), [kind, size])
+    const footprint = useMemo(
+        () => (tool === 'erase' ? eraserSize : brushFootprint(doc, brush)),
+        [tool, eraserSize, doc, brush],
+    )
+    const shape = useMemo(
+        () => footprintShape(kind, footprint),
+        [kind, footprint],
+    )
     return (
         <g data-testid="placement-preview">
             <Floating
@@ -94,7 +96,7 @@ export function PlacementPreview({
             <LandingOutline
                 grid={grid}
                 tiles={doc.tiles}
-                size={size}
+                footprint={footprint}
                 brush={tool === 'erase' ? null : brush}
                 merges={merges}
                 painted={painted}
@@ -156,7 +158,7 @@ export function Floating({
 }
 
 function BrushGhost({
-    shape: { grid, cells },
+    shape: { grid, cells, anchor },
     brush,
     background,
     showNames,
@@ -168,10 +170,11 @@ function BrushGhost({
     showNames: boolean
     viewport: Viewport
 }) {
-    const objects = useMemo(
-        () => (brush.layer === 'object' ? [{ ...brush.type, cells }] : []),
-        [brush, cells],
-    )
+    const objects = useMemo(() => {
+        if (brush.layer !== 'object') return []
+        const { color, height, border, name } = brush.type
+        return [{ cells, anchor, color, height, border, name }]
+    }, [brush, cells, anchor])
     const areas = brush.layer === 'zone' ? [{ zone: brush.zone, cells }] : []
     const drawings = zoneDrawings(
         grid,
@@ -215,7 +218,7 @@ type LandingOutlineProps = Pick<
     'grid' | 'merges' | 'painted' | 'pointer' | 'keyboardSpot'
 > & {
     tiles: MapDoc['tiles']
-    size: FootprintSize
+    footprint: Footprint
     /** Null for the eraser */
     brush: Brush | null
 }
@@ -223,7 +226,7 @@ type LandingOutlineProps = Pick<
 function LandingOutline({
     grid,
     tiles,
-    size,
+    footprint,
     brush,
     merges,
     painted,
@@ -235,7 +238,7 @@ function LandingOutline({
         const point = pointer.mapPoint()
         const spot =
             keyboardSpot ?? (point && grid.toLattice(point, EXPORT_TILE_SIZE))
-        return spot ? footprintAt(grid, spot, size).join(' ') : ''
+        return spot ? footprintAt(grid, spot, footprint).join(' ') : ''
     })
     if (landing === '') return null
     const cells = landing.split(' ').filter(isCellId)

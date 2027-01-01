@@ -69,15 +69,26 @@ export type PlacedTile = TileFill & {
     object: number
     /** Its object was stamped, pasted, or moved, so Draw stays out of it. Left out for a drawn one */
     stamped?: true
+    /** Where Stamp placed a custom footprint, which is where the object's number goes */
+    anchor?: true
+}
+
+/** A footprint of someone's own. Hexes and squares don't fit together the same way, so it's for one of them */
+export type CustomShape = {
+    kind: GridKind
+    /** Joined edge to edge, in reading order, as if its anchor were the tile at 0,0. That can be a gap */
+    cells: readonly CellId[]
 }
 
 /**
  * A template for stamping objects. Placed tiles keep their own copy of its color and height. Without
  * a name of its own, it goes by its size or height (see titleOf)
  */
-export type LegendType = TileFill & {
+export type LegendType = Omit<TileFill, 'footprint'> & {
     id: string
-    footprint: FootprintSize
+    footprint: FootprintSize | 'custom'
+    /** Kept while another footprint is picked, so it can be picked again */
+    shape?: CustomShape
 }
 
 /** A template for placing custom zones, which keep their own copy of its name and color */
@@ -213,12 +224,17 @@ export function sameBorder(a?: Border, b?: Border): boolean {
 
 /** True if both hold the same thing (or both are empty) */
 export function sameFill(a?: TileFill, b?: TileFill): boolean {
+    return sameLook(a, b) && a?.footprint === b?.footprint
+}
+
+type Look = Omit<TileFill, 'footprint'>
+
+function sameLook(a?: Look, b?: Look): boolean {
     return (
         a?.color === b?.color &&
         a?.height === b?.height &&
         a?.lastNumber === b?.lastNumber &&
         a?.name === b?.name &&
-        a?.footprint === b?.footprint &&
         sameBorder(a?.border, b?.border)
     )
 }
@@ -226,12 +242,28 @@ export function sameFill(a?: TileFill, b?: TileFill): boolean {
 /** True if both hold the same part of the same object (or both are empty) */
 export function sameTile(a?: PlacedTile, b?: PlacedTile): boolean {
     return (
-        a?.object === b?.object && a?.stamped === b?.stamped && sameFill(a, b)
+        a?.object === b?.object &&
+        a?.stamped === b?.stamped &&
+        a?.anchor === b?.anchor &&
+        sameFill(a, b)
+    )
+}
+
+function sameShape(a?: CustomShape, b?: CustomShape): boolean {
+    return a?.kind === b?.kind && a?.cells.join(' ') === b?.cells.join(' ')
+}
+
+/** True if both make the same objects */
+function sameTemplate(a: LegendType, b: LegendType): boolean {
+    return (
+        sameLook(a, b) &&
+        a.footprint === b.footprint &&
+        sameShape(a.shape, b.shape)
     )
 }
 
 function sameLegendType(a: LegendType, b: LegendType): boolean {
-    return a.id === b.id && sameFill(a, b) && a.footprint === b.footprint
+    return a.id === b.id && sameTemplate(a, b)
 }
 
 function sameCustomZoneType(a: CustomZoneType, b: CustomZoneType): boolean {
@@ -283,13 +315,7 @@ export function isDefaultLegend({
     return (
         customZoneTypes.length === 0 &&
         legend.length === DEFAULT_LEGEND.length &&
-        legend.every((type, i) => {
-            const original = DEFAULT_LEGEND[i]
-            return (
-                sameFill(type, original) &&
-                type.footprint === original.footprint
-            )
-        })
+        legend.every((type, i) => sameTemplate(type, DEFAULT_LEGEND[i]))
     )
 }
 

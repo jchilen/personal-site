@@ -12,6 +12,7 @@ import {
     type MapDoc,
     type TileFill,
 } from './map-state'
+import { MAX_SHAPE_TILES, shapeFrom } from './custom-shapes'
 import { editHeight, MAX_NAME_LENGTH } from './legend'
 import { mapObjects } from './derive'
 import { MAX_FILE_BYTES, parseMap, SAVE_VERSION, toSaved } from './saved-map'
@@ -199,7 +200,14 @@ describe('parseMap', () => {
             legend: Array.from({ length: MAX_LEGEND_TYPES }, (_, i) => ({
                 ...fill(i),
                 id: id(i),
-                footprint: 5,
+                footprint: 'custom',
+                shape: shapeFrom(
+                    'hex',
+                    gridFor({ kind: 'hex', cols: 9, rows: 10 })
+                        .cells.slice(0, MAX_SHAPE_TILES)
+                        .map(cellId),
+                    { col: 12, row: 12 },
+                ),
             })),
             customZoneTypes: Array.from(
                 { length: MAX_CUSTOM_ZONE_TYPES },

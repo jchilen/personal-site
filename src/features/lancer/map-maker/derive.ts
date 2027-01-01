@@ -18,6 +18,8 @@ export type MapObject = {
     name?: string
     /** The most common footprint among its stamped tiles */
     footprint?: FootprintSize
+    /** The tile its number goes on, if Stamp placed it with a custom footprint */
+    anchor?: CellId
 }
 
 /** Tiles of one zone type, joined edge to edge */
@@ -47,6 +49,10 @@ export function objectOf(
         .map((cell) => tiles.get(cellId(cell)))
     const name = mostCommon(fills.map((tile) => tile?.name))
     const footprint = mostCommon(fills.map((tile) => tile?.footprint))
+    // Several that were merged go back to the best tile
+    const [anchor, ...otherAnchors] = [...cells].filter(
+        (id) => tiles.get(id)?.anchor,
+    )
     const { color, height, border } = fill
     return {
         cells,
@@ -55,6 +61,7 @@ export function objectOf(
         ...(border && { border }),
         ...(name && { name }),
         ...(footprint && { footprint }),
+        ...(anchor && otherAnchors.length === 0 && { anchor }),
     }
 }
 
@@ -88,6 +95,7 @@ const objectKey = ({
     border,
     name,
     footprint,
+    anchor,
 }: MapObject): string =>
     JSON.stringify([
         color,
@@ -97,6 +105,7 @@ const objectKey = ({
         border?.color,
         name,
         footprint,
+        anchor,
     ])
 const zoneKey = ({ zone }: ZoneArea): string => zone
 
@@ -137,4 +146,12 @@ export function labelCells(grid: Grid, cells: ReadonlySet<CellId>): Cell[] {
     const ranked = known.get(cells) ?? rankLabelCells(grid, cells)
     known.set(cells, ranked)
     return ranked
+}
+
+/** The tile an object's number goes on */
+export function numberCell(
+    grid: Grid,
+    { cells, anchor }: Pick<MapObject, 'cells' | 'anchor'>,
+): Cell {
+    return anchor ? parseCellId(anchor) : labelCells(grid, cells)[0]
 }

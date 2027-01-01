@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { cellId, parseCellId } from '@/lib/grid/cells'
 import type { CellId } from '@/lib/grid/types'
 import { mapObjects, zoneAreas } from './derive'
 import { MAX_UNDO_STEPS } from './history'
@@ -20,6 +21,7 @@ import {
     type LegendType,
     type MapDoc,
     type NumberedHeight,
+    type PlacedTile,
     type TileFill,
 } from './map-state'
 import { titleOf } from './map-text'
@@ -1056,6 +1058,7 @@ describe('strokes', () => {
 
 describe('legend and zone types', () => {
     const [firstDefault] = DEFAULT_LEGEND
+    const { color, height, lastNumber } = firstDefault
 
     const SMOKE: CustomZoneType = {
         id: 's',
@@ -1182,7 +1185,7 @@ describe('legend and zone types', () => {
                 type: 'addCustomZoneType',
                 zoneType: { id: 'f', ...FIRE, stampSize: 1 },
             },
-            paint(firstDefault, '0,0'),
+            paint({ color, height, lastNumber }, '0,0'),
             zone(FIRE_KEY, '0,0'),
         )
         const edited = after(
@@ -1364,5 +1367,68 @@ describe('resizing', () => {
             change: { ...none, right: 46 },
         })
         expect(docOf(largest).grid.cols).toBe(50)
+    })
+})
+
+describe('a stamp with its number on one of its tiles', () => {
+    const WALL: TileFill = { color: '#137ece', height: 2, lastNumber: 2 }
+    const placed = after(start(), {
+        type: 'paintTiles',
+        fill: WALL,
+        cells: ['0,0', '1,0', '2,0'],
+        stamped: true,
+        anchor: '2,0',
+    })
+    const anchors = (state: MapState): (CellId | undefined)[] =>
+        mapObjects(docOf(state)).map(({ anchor }) => anchor)
+
+    test('keeps it there when it’s edited, and when undo brings it back', () => {
+        expect(anchors(placed)).toEqual(['2,0'])
+        const edited = after(
+            placed,
+            { type: 'editTiles', cells: ['0,0'], changes: { name: 'Wall' } },
+            {
+                type: 'editTiles',
+                cells: ['0,0', '1,0', '2,0'],
+                changes: { color: '#ff0000' },
+            },
+            {
+                type: 'editHeights',
+                edits: [
+                    { cells: ['0,0', '1,0', '2,0'], height: 5, lastNumber: 5 },
+                ],
+            },
+        )
+        expect(anchors(edited)).toEqual(['2,0'])
+        const back = after(edited, { type: 'deleteTiles', cells: ['2,0'] })
+        expect(anchors(back)).toEqual([undefined])
+        expect(anchors(after(back, { type: 'undo' }))).toEqual(['2,0'])
+    })
+
+    test('takes it along when it’s copied or moved', () => {
+        const { tiles } = docOf(placed)
+        const copy = new Map<CellId, PlacedTile>()
+        for (const [id, tile] of tiles) {
+            const { col, row } = parseCellId(id)
+            copy.set(cellId({ col, row: row + 3 }), tile)
+        }
+        const pasted = after(placed, {
+            type: 'paste',
+            tiles: copy,
+            zones: new Map(),
+        })
+        expect(anchors(pasted)).toEqual(['2,0', '2,3'])
+    })
+
+    test('goes back to the best tile once two are merged', () => {
+        const both = after(placed, {
+            type: 'paintTiles',
+            fill: WALL,
+            cells: ['0,1', '1,1'],
+            stamped: true,
+            anchor: '0,1',
+            merges: 'all',
+        })
+        expect(anchors(both)).toEqual([undefined])
     })
 })

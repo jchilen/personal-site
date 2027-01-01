@@ -37,7 +37,7 @@ import { footprintLabel, titleOf, zoneTitle, type TypesKind } from './map-text'
 import { solidColor } from './palette'
 import { ObjectSwatch } from './swatches'
 import { IconButton } from './toolbar-parts'
-import type { Brush, BrushChoice } from './tools'
+import { typeFootprint, type Brush, type BrushChoice } from './tools'
 import { TrashButton } from './trash-button'
 import type { MapEditor } from './use-map-editor'
 import {
@@ -306,7 +306,10 @@ export function BrushPicker({
                                             <span className="text-xs text-muted-foreground">
                                                 {footprintLabel(
                                                     grid.kind,
-                                                    type.footprint,
+                                                    typeFootprint(
+                                                        grid.kind,
+                                                        type,
+                                                    ),
                                                 )}
                                             </span>
                                         </span>

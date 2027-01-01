@@ -19,13 +19,13 @@ import { checkered } from './checkered'
 import { nextRun } from './edit-runs'
 import type { ColorUse, Eyedropper } from './eyedropper'
 import { sharedValue } from './legend'
-import type { GridKind } from './map-state'
+import type { CustomShape, GridKind } from './map-state'
 import { footprintLabel } from './map-text'
 import { loadRecentColors, storeRecentColor } from './page-settings-storage'
 import type { ColorChange } from './palette'
 import { pictureClass } from './panel-styles'
 import { DESKTOP_QUERY } from './screen-sizes'
-import { FootprintIcon } from './swatches'
+import { FootprintIcon, NewShapeIcon } from './swatches'
 import { useEyedropper } from './use-eyedropper'
 
 // Most of the page's code, so it's downloaded only once a color button is about to be used
@@ -41,24 +41,39 @@ function preloadColorPicker(): void {
 
 // The Selected panel's controls, some shared with the Map window. Labels sit beside their fields, to save height.
 
+const CUSTOM = 'custom'
+
 type FootprintFieldProps = {
     kind: GridKind
-    size: FootprintSize
+    /** Null while a custom one is picked */
+    size: FootprintSize | null
     onChange: (size: FootprintSize) => void
+    /** Left out for zones, which only have the usual sizes */
+    custom?: {
+        /** Null until there is one */
+        shape: CustomShape | null
+        onEdit: () => void
+    }
 }
 
 export function FootprintField({
     kind,
     size: current,
     onChange,
+    custom,
 }: FootprintFieldProps) {
+    // Six of them only fit in the desktop panel if they're a little smaller
+    const itemClass = cn(pictureClass, custom && 'min-[1200px]:size-7')
+    const customLabel = custom?.shape
+        ? 'Edit custom shape'
+        : 'Draw your own shape'
     return (
         <div className="flex flex-col gap-1.5 short-desktop:gap-0.5">
             <span className={cn(eyebrowClass, 'leading-none')}>Footprint</span>
             <ToggleGroup.Root
                 type="single"
                 aria-label="Footprint"
-                value={String(current)}
+                value={current === null ? CUSTOM : String(current)}
                 onValueChange={(value) => {
                     const size = FOOTPRINT_SIZES.find(
                         (size) => String(size) === value,
@@ -74,13 +89,32 @@ export function FootprintField({
                             <ToggleGroup.Item
                                 value={String(size)}
                                 aria-label={label}
-                                className={pictureClass}
+                                className={itemClass}
                             >
-                                <FootprintIcon kind={kind} size={size} />
+                                <FootprintIcon kind={kind} footprint={size} />
                             </ToggleGroup.Item>
                         </Hint>
                     )
                 })}
+                {custom && (
+                    <Hint label={customLabel}>
+                        <ToggleGroup.Item
+                            value={CUSTOM}
+                            aria-label={customLabel}
+                            onClick={custom.onEdit}
+                            className={itemClass}
+                        >
+                            {custom.shape ? (
+                                <FootprintIcon
+                                    kind={kind}
+                                    footprint={custom.shape}
+                                />
+                            ) : (
+                                <NewShapeIcon kind={kind} />
+                            )}
+                        </ToggleGroup.Item>
+                    </Hint>
+                )}
             </ToggleGroup.Root>
         </div>
     )

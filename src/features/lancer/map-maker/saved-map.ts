@@ -1,6 +1,11 @@
 import { cellId } from '@/lib/grid/cells'
-import { FOOTPRINT_SIZES, type CellId } from '@/lib/grid/types'
+import {
+    FOOTPRINT_SIZES,
+    type CellId,
+    type FootprintSize,
+} from '@/lib/grid/types'
 import { isOneOf } from '@/lib/one-of'
+import { MAX_SHAPE_TILES, shapeFrom, shapeProblem } from './custom-shapes'
 import { MAX_NAME_LENGTH } from './legend'
 import {
     BORDER_STYLES,
@@ -15,6 +20,7 @@ import {
     MAX_MAP_NAME_LENGTH,
     MAX_PLACED_ZONES,
     type Border,
+    type CustomShape,
     type CustomZoneType,
     type GridSize,
     type LegendType,
@@ -48,7 +54,7 @@ import {
  * - 6: the map has its own background and grid colors
  * - 7: object types have no `flipped`, which a page from before would call a broken file
  * - 8: objects have numbers, so two that look the same can touch. Before, those were one object. They
- *   can also have a border, and a stamped one says so
+ *   can also have a border, a stamped one says so, and types can have a custom footprint
  */
 export const SAVE_VERSION = 8
 
@@ -82,8 +88,9 @@ export function toSaved(doc: MapDoc): SavedMap {
  * - 1: object types had a `flipped`, which is ignored
  * - 2: they don't
  * - 3: they can have a border, which a page from before would leave out
+ * - 4: they can have a custom footprint, which a page from before would call a broken file
  */
-export const TYPES_VERSION = 3
+export const TYPES_VERSION = 4
 
 // Without IDs, since each type gets a new one where it's loaded
 export type ObjectType = Omit<LegendType, 'id'>
@@ -108,12 +115,21 @@ export function toSavedObjectTypes({ legend }: MapTemplates): SavedTypes {
         kind: 'object-types',
         version: TYPES_VERSION,
         types: legend.map(
-            ({ name, color, height, lastNumber, footprint, border }) => ({
+            ({
                 name,
                 color,
                 height,
                 lastNumber,
                 footprint,
+                shape,
+                border,
+            }) => ({
+                name,
+                color,
+                height,
+                lastNumber,
+                footprint,
+                shape,
                 border,
             }),
         ),
@@ -387,7 +403,26 @@ function readColor(value: unknown): string {
     return color
 }
 
-function readFootprint(value: unknown): LegendType['footprint'] {
+// Whole numbers from -99 to 99, each written the only way the page writes it
+const SHAPE_CELL = /^(0|-?[1-9]\d?),(0|-?[1-9]\d?)$/
+
+function readShape(value: unknown): CustomShape {
+    const saved = readFields(value)
+    const kind = field(saved, 'kind')
+    check(isOneOf(kind, GRID_KINDS))
+    const ids = readList(field(saved, 'cells'), MAX_SHAPE_TILES).map((id) => {
+        check(typeof id === 'string' && SHAPE_CELL.test(id))
+        const [col, row] = id.split(',').map(Number)
+        return cellId({ col, row })
+    })
+    check(new Set(ids).size === ids.length)
+    const shape = shapeFrom(kind, ids)
+    // It has tiles, they all connect, and none is too far out
+    check(shapeProblem(shape) === null)
+    return shape
+}
+
+function readFootprint(value: unknown): FootprintSize {
     check(isOneOf(value, FOOTPRINT_SIZES))
     return value
 }
@@ -432,12 +467,12 @@ function readBorder(value: unknown): Border {
     }
 }
 
-function readFill(fill: Fields): TileFill {
+/** What a tile and a type both have */
+function readLook(fill: Fields): Omit<TileFill, 'footprint'> {
     const border = field(fill, 'border')
     const height = field(fill, 'height')
     const lastNumber = field(fill, 'lastNumber')
     const savedName = field(fill, 'name')
-    const footprint = field(fill, 'footprint')
     check(isHeight(height) && isHeight(lastNumber) && lastNumber !== 'infinite')
     check(height === 'infinite' || lastNumber === height)
     // The page saves a name that was cleared as an empty one
@@ -449,6 +484,13 @@ function readFill(fill: Fields): TileFill {
         lastNumber,
         ...(border !== undefined && { border: readBorder(border) }),
         ...(name !== '' && { name }),
+    }
+}
+
+function readFill(tile: Fields): TileFill {
+    const footprint = field(tile, 'footprint')
+    return {
+        ...readLook(tile),
         ...(footprint !== undefined && {
             footprint: readFootprint(footprint),
         }),
@@ -472,10 +514,16 @@ function readObjectNumber(tile: Fields, known: KnownCells): number {
     return Number(object)
 }
 
-function readStamped(tile: Fields): boolean {
+/** How its object was placed. Only a stamped one has an anchor */
+function readPlacing(tile: Fields): Pick<PlacedTile, 'stamped' | 'anchor'> {
     const stamped = field(tile, 'stamped')
+    const anchor = field(tile, 'anchor')
     check(stamped === undefined || stamped === true)
-    return stamped === true
+    check(anchor === undefined || (anchor === true && stamped === true))
+    return {
+        ...(stamped && { stamped }),
+        ...(anchor && { anchor }),
+    }
 }
 
 function readTiles(
@@ -494,7 +542,7 @@ function readTiles(
         tiles.set(id, {
             ...readFill(tile),
             object: hasObjects ? readObjectNumber(tile, known) : 0,
-            ...(hasObjects && readStamped(tile) && { stamped: true }),
+            ...(hasObjects && readPlacing(tile)),
         })
     }
     if (!hasObjects) return numberByLook(grid, tiles)
@@ -536,9 +584,15 @@ function readZones(value: unknown, known: KnownCells): MapDoc['zones'] {
 }
 
 function readObjectType(type: Fields): ObjectType {
+    const footprint = field(type, 'footprint')
+    const shape = field(type, 'shape')
+    // One with a custom footprint has to have the shape for it
+    check(footprint !== 'custom' || shape !== undefined)
     return {
-        ...readFill(type),
-        footprint: readFootprint(field(type, 'footprint')),
+        ...readLook(type),
+        footprint:
+            footprint === 'custom' ? footprint : readFootprint(footprint),
+        ...(shape !== undefined && { shape: readShape(shape) }),
     }
 }
 

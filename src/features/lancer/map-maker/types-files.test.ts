@@ -28,6 +28,14 @@ const HAB: LegendType = {
     footprint: 2,
     border: { style: 'double', thickness: 'L', color: '#ffffff80' },
 }
+const WALL: LegendType = {
+    id: 'wall',
+    color: '#137ece',
+    height: 2,
+    lastNumber: 2,
+    footprint: 'custom',
+    shape: { kind: 'hex', cells: ['0,0', '1,0', '0,1'] },
+}
 const FIRE: CustomZoneType = {
     id: 'fire',
     name: 'Fire',
@@ -36,7 +44,7 @@ const FIRE: CustomZoneType = {
 }
 const DOC = {
     ...newMapDoc({ kind: 'hex', cols: 6, rows: 5 }),
-    legend: [...DEFAULT_LEGEND, HAB],
+    legend: [...DEFAULT_LEGEND, HAB, WALL],
     customZoneTypes: [FIRE],
 }
 
@@ -86,6 +94,12 @@ describe('files with only object types or custom zones', () => {
         })
     })
 
+    test('a file from before custom footprints loads', () => {
+        const types = [...DEFAULT_LEGEND, HAB].map(withoutId)
+        const text = JSON.stringify({ kind: 'object-types', version: 3, types })
+        expect(parseFile(text)).toEqual({ kind: 'objectTypes', types })
+    })
+
     test('custom zones come back with every setting, and no built-in ones', () => {
         const text = JSON.stringify(toSavedCustomZones(DOC))
         expect(parseFile(text)).toEqual({
@@ -125,7 +139,7 @@ describe('adding loaded types', () => {
         ])
         expect(added).toEqual([{ ...sturdy, id: expect.any(String) }])
         expect(added[0].id).not.toBe(HAB.id)
-        expect([alreadyHere, noRoom]).toEqual([5, 0])
+        expect([alreadyHere, noRoom]).toEqual([6, 0])
     })
 
     test('any setting that shows makes it a different type', () => {
@@ -142,6 +156,16 @@ describe('adding loaded types', () => {
         ] satisfies Partial<LegendType>[])
             expect(
                 objectTypesToAdd([HAB], [{ ...HAB, ...change }]).added,
+            ).toHaveLength(1)
+        const square = { kind: 'square', cells: ['0,0', '1,0'] } as const
+        const shorter = { kind: 'hex', cells: ['0,0', '1,0'] } as const
+        for (const change of [
+            { footprint: 1 },
+            { shape: square },
+            { shape: shorter },
+        ] satisfies Partial<LegendType>[])
+            expect(
+                objectTypesToAdd([WALL], [{ ...WALL, ...change }]).added,
             ).toHaveLength(1)
         // This one can't be seen
         const other = { ...HAB, lastNumber: 5 }
@@ -195,7 +219,7 @@ describe('adding loaded types', () => {
             type: 'addLegendTypes',
             types: [{ ...HAB, id: 'new' }],
         }).doc?.legend
-        expect(legend?.map(({ id }) => id).slice(-2)).toEqual(['hab', 'new'])
+        expect(legend?.map(({ id }) => id).slice(-2)).toEqual(['wall', 'new'])
     })
 })
 

@@ -4,6 +4,8 @@
 const TILE = { color: '#137ece', height: 2, lastNumber: 2 }
 const BORDER = { style: 'double', thickness: 'M', color: '#0a3f6780' }
 const OBJECT_TYPE = { ...TILE, footprint: 2, border: BORDER }
+const SHAPE = { kind: 'hex', cells: ['0,-1', '0,0', '1,0', '0,1'] }
+const CUSTOM_TYPE = { ...TILE, footprint: 'custom', shape: SHAPE }
 const LEGEND_TYPE = { id: 'a', ...OBJECT_TYPE }
 const CUSTOM_ZONE = { name: 'Fire', color: '#ff88001a', stampSize: 3 }
 const ZONE_TYPE = { id: 'z', ...CUSTOM_ZONE }
@@ -18,7 +20,10 @@ export const VALID_SAVE = {
         ['0,0', { ...TILE, name: 'Crate', footprint: 1, object: 1 }],
         ['1,0', { ...TILE, object: 1 }],
         // It touches the other one and looks the same
-        ['0,1', { ...TILE, object: 2, border: BORDER, stamped: true }],
+        [
+            '0,1',
+            { ...TILE, object: 2, border: BORDER, stamped: true, anchor: true },
+        ],
         [
             '-1,1',
             {
@@ -33,12 +38,82 @@ export const VALID_SAVE = {
         ['EZ', ['0,0', '1,0']],
         ['custom:#ff88001a:Fire', ['2,2']],
     ],
-    legend: [{ ...LEGEND_TYPE, name: 'Hab' }],
+    legend: [
+        { ...LEGEND_TYPE, name: 'Hab' },
+        { id: 'b', ...CUSTOM_TYPE },
+        // Kept while another footprint is picked
+        { id: 'c', ...OBJECT_TYPE, shape: { ...SHAPE, kind: 'square' } },
+    ],
     customZoneTypes: [ZONE_TYPE],
     zoneStampSizes: { EZ: 4 },
 }
 
 type Changes = Record<string, unknown>
+
+const shapeWith = (changes: Changes): Changes => ({
+    footprint: 'custom',
+    shape: { ...SHAPE, ...changes },
+})
+
+/** What each bad footprint tries, for the types in a map and in a file of their own */
+const BAD_SHAPES: readonly (readonly [string, Changes])[] = [
+    ['a custom footprint without its shape', { footprint: 'custom' }],
+    ['another word for a footprint', { footprint: 'toString' }],
+    ...[null, 7, 'hex', [], {}].map(
+        (shape) =>
+            [
+                `the shape ${JSON.stringify(shape)}`,
+                { footprint: 'custom', shape },
+            ] as const,
+    ),
+    // Even while another footprint is picked
+    ['a broken shape that’s not in use', { footprint: 2, shape: {} }],
+    ['a shape for an unknown grid', shapeWith({ kind: 'triangle' })],
+    ['a shape with no tiles', shapeWith({ cells: [] })],
+    ['a shape whose tiles are text', shapeWith({ cells: '0,0' })],
+    ['a shape in two pieces', shapeWith({ cells: ['0,0', '2,0'] })],
+    ['a shape with a tile twice', shapeWith({ cells: ['0,0', '0,0'] })],
+    [
+        'a shape of 101 tiles',
+        shapeWith({
+            kind: 'square',
+            cells: Array.from(
+                { length: 101 },
+                (_, i) => `${i % 11},${Math.floor(i / 11)}`,
+            ),
+        }),
+    ],
+    [
+        'a shape of 100,000 tiles',
+        shapeWith({ cells: Array(100_000).fill('0,0') }),
+    ],
+    [
+        'a shape that goes too far out',
+        shapeWith({ cells: Array.from({ length: 27 }, (_, i) => `${i},0`) }),
+    ],
+    ...[
+        '99,99',
+        '100,0',
+        '99999999,0',
+        '1.5,0',
+        '01,0',
+        '-0,0',
+        '1e0,0',
+        '0, 0',
+        '0',
+        '',
+        '__proto__',
+        0,
+        null,
+        [0, 0],
+    ].map(
+        (cell) =>
+            [
+                `a shape with a tile at ${JSON.stringify(cell)}`,
+                shapeWith({ cells: ['0,0', cell] }),
+            ] as const,
+    ),
+]
 
 /** The valid save with some fields replaced, as a file's text */
 export function saveWith(changes: Changes): string {
@@ -199,6 +274,14 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
             [
                 `stamped as ${JSON.stringify(stamped)}`,
                 withTile({ stamped }),
+            ] as const,
+    ),
+    ['an anchor in something drawn', withTile({ anchor: true })],
+    ...[false, null, 0, 1, 'true', {}].map(
+        (anchor) =>
+            [
+                `anchor as ${JSON.stringify(anchor)}`,
+                withTile({ stamped: true, anchor }),
             ] as const,
     ),
     [
@@ -466,6 +549,10 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
         (id) => [`ID ${JSON.stringify(id)}`, withType({ id })] as const,
     ),
     ['a legend type without a footprint', withType({ footprint: undefined })],
+    ...BAD_SHAPES.map(
+        ([title, changes]) => [title, withType(changes)] as const,
+    ),
+    ['a custom footprint on a tile', withTile(shapeWith({}))],
     [
         '101 legend types',
         saveWith({
@@ -510,14 +597,14 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
 /** A file with only object types, which loads */
 export const VALID_OBJECT_TYPES = {
     kind: 'object-types',
-    version: 3,
-    types: [{ ...OBJECT_TYPE, name: 'Hab' }, OBJECT_TYPE],
+    version: 4,
+    types: [{ ...OBJECT_TYPE, name: 'Hab' }, OBJECT_TYPE, CUSTOM_TYPE],
 }
 
 /** A file with only custom zones, which loads */
 export const VALID_ZONE_TYPES = {
     kind: 'custom-zones',
-    version: 3,
+    version: 4,
     types: [CUSTOM_ZONE],
 }
 
@@ -598,6 +685,7 @@ export const HOSTILE_TYPES: readonly (readonly [string, string])[] = [
             ],
             ['no footprint', { footprint: undefined }],
             ['footprint 6', { footprint: 6 }],
+            ...BAD_SHAPES,
         ] as const
     ).map(
         ([title, changes]) =>

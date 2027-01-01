@@ -324,6 +324,7 @@ export function hexRowsEvenGrid(cols: number, rows: number): Grid {
         line,
         footprint,
         carry,
+        distance: hexDistance,
         squaredDistance,
         needsShift: isOdd,
         resize,

@@ -15,7 +15,10 @@ import {
     erasable,
     sweptCells,
     findBrush,
+    editableShape,
     footprintAt,
+    stampAnchor,
+    typeFootprint,
     footprintShape,
     brushFootprint,
     strokeCells,
@@ -23,13 +26,13 @@ import {
 } from './tools'
 import { customZoneKey } from './zones'
 
-const CRATES: LegendType = {
+const CRATES = {
     id: 'crates',
     color: '#137ece',
     height: 1,
     lastNumber: 1,
     footprint: 3,
-}
+} satisfies LegendType
 const FIRE = { id: 'fire', name: 'Fire', color: '#ff8800' }
 
 const doc: MapDoc = {
@@ -279,5 +282,56 @@ describe('what a tool affects', () => {
             '2,1',
         ])
         expect(erasable(map, { layer: 'zone', zone: 'DZ' }, cells)).toEqual([])
+    })
+})
+
+describe('custom footprints', () => {
+    const shape = { kind: 'hex', cells: ['0,0', '1,0', '0,1'] } as const
+    const WALL = { ...CRATES, id: 'wall', footprint: 'custom', shape } as const
+
+    test('land around the tile under the pointer, in the same shape on every row', () => {
+        const grid = hexRowsEvenGrid(10, 10)
+        const at = (col: number, row: number): CellId[] =>
+            footprintAt(grid, grid.center({ col, row }), shape)
+        expect(at(4, 4)).toEqual(['4,4', '5,4', '4,5'])
+        expect(at(4, 5)).toEqual(['4,5', '5,5', '5,6'])
+        // What's off the map is left out
+        expect(at(9, 9)).toEqual(['9,9'])
+        expect(footprintAt(grid, { x: -3, y: 5 }, shape)).toEqual([])
+    })
+
+    test('keep their number on the anchor, unless it’s a gap', () => {
+        const grid = hexRowsEvenGrid(10, 10)
+        const point = grid.center({ col: 4, row: 4 })
+        expect(stampAnchor(grid, point, shape)).toBe('4,4')
+        expect(stampAnchor(grid, point, { cells: ['1,0'] })).toBeUndefined()
+        expect(stampAnchor(grid, point, 3)).toBeUndefined()
+        expect(footprintShape('hex', shape).anchor).toBeDefined()
+    })
+
+    test('are one tile on the other kind of map, which they don’t fit', () => {
+        expect(typeFootprint('hex', WALL)).toEqual(shape)
+        expect(typeFootprint('square', WALL)).toBe(1)
+        // The shape waits while another footprint is picked
+        expect(typeFootprint('hex', { ...WALL, footprint: 2 })).toBe(2)
+    })
+
+    test('sweep along a stroke with no gaps', () => {
+        const grid = hexRowsEvenGrid(10, 10)
+        const swept = sweptCells(
+            grid,
+            grid.center({ col: 1, row: 4 }),
+            grid.center({ col: 7, row: 4 }),
+            shape,
+        )
+        expect(connectedGroups(grid, new Set(swept))).toHaveLength(1)
+        // 1 to 8 on the anchor's row, and 1 to 7 on the one below
+        expect(swept).toHaveLength(15)
+    })
+
+    test('the editor starts from the type’s footprint, or its own shape', () => {
+        expect(editableShape('hex', { ...CRATES }).cells).toHaveLength(7)
+        expect(editableShape('hex', { ...WALL, footprint: 1 })).toEqual(shape)
+        expect(editableShape('square', WALL).cells).toEqual(['0,0'])
     })
 })

@@ -1,6 +1,6 @@
 import { cellId, readingOrder } from '@/lib/grid/cells'
 import type { Cell, CellId, Grid } from '@/lib/grid/types'
-import { labelCells, type MapObject, type ZoneArea } from './derive'
+import { labelCells, numberCell, type MapObject, type ZoneArea } from './derive'
 import { TEXT_OUTLINE } from './layer-styles'
 import { heightLabel } from './map-text'
 import { MAP_BACKGROUND, numberColor, solidColor } from './palette'
@@ -73,12 +73,13 @@ type Line = Pick<MapLabel, 'kind' | 'text' | 'size' | 'color'> & {
 
 function objectLines(
     grid: Grid,
-    { cells, height, color, name }: MapObject,
+    object: MapObject,
     zoneColors: ReadonlyMap<CellId, readonly string[]>,
     background: string,
     { labels, objectNames }: ShownText,
 ): Line[] {
-    const [cell] = labelCells(grid, cells)
+    const { height, color, name } = object
+    const cell = numberCell(grid, object)
     const lines: Line[] = []
     if (labels) {
         lines.push({
@@ -208,7 +209,7 @@ export function mapLabels(
 
     const zoneColors = zoneColorsAt(
         areas,
-        new Set(objects.map(({ cells }) => cellId(labelCells(grid, cells)[0]))),
+        new Set(objects.map((object) => cellId(numberCell(grid, object)))),
     )
     const objectText = new PlacedText(tileSize)
     const allText = new PlacedText(tileSize)

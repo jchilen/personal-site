@@ -1,0 +1,238 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import {
+    COLS,
+    expectNoAxeViolations,
+    expectObjects,
+    expectSays,
+    hexSpot,
+    openMap,
+    ROWS,
+    savedMap,
+    spot,
+} from './map-helpers'
+
+// Footprints of someone's own, and where they end up
+
+const WALL = { color: '#137ece', height: 33, lastNumber: 33, name: 'Wall' }
+
+function mapWith(type: object = {}, kind = 'hex') {
+    return {
+        version: 8,
+        name: '',
+        grid: { kind, cols: COLS, rows: ROWS },
+        colors: { background: '#000000', grid: '#5b5f66' },
+        tiles: [],
+        zones: [],
+        legend: [{ id: 'a', ...WALL, footprint: 1, ...type }],
+        customZoneTypes: [],
+        zoneStampSizes: {},
+    }
+}
+
+const button = (page: Page, name: string): Locator =>
+    page.getByRole('button', { name, exact: true })
+const footprint = (page: Page, name: string): Locator =>
+    page
+        .getByRole('radiogroup', { name: 'Footprint' })
+        .getByRole('radio', { name, exact: true })
+const editor = (page: Page): Locator =>
+    page.getByRole('dialog', { name: 'Custom footprint' })
+const tile = (page: Page, name: string): Locator =>
+    editor(page).getByRole('checkbox', { name })
+const use = (page: Page): Locator => button(page, 'Use this shape')
+
+/** On a phone, the panel is in the drawer */
+async function openSelected(page: Page, isMobile: boolean): Promise<void> {
+    if (!isMobile) return
+    await button(page, 'Wall Objects').click()
+    await page.getByRole('tab', { name: 'Selected' }).click()
+}
+
+async function closeDrawer(page: Page, isMobile: boolean): Promise<void> {
+    if (!isMobile) return
+    await button(page, 'Close').click()
+    await expect(
+        page.getByRole('dialog', { name: 'Brush and selection' }),
+    ).toHaveCount(0)
+}
+
+test('a shape of your own can be drawn, stamped, and changed', async ({
+    page,
+    isMobile,
+}) => {
+    const area = await openMap(page, mapWith())
+    await openSelected(page, isMobile)
+    await footprint(page, 'Draw your own shape').click()
+    await expect(editor(page)).toHaveAccessibleDescription(
+        'Click hexes to add or remove them. The dot is where Stamp places the shape.',
+    )
+    await expect(editor(page).getByRole('checkbox')).toHaveCount(37)
+    await expect(editor(page)).toContainText('1 hex')
+    await expect(
+        tile(page, 'Row 4, hex 4, where Stamp places it'),
+    ).toBeChecked()
+
+    // The two to the right, and one below
+    await tile(page, 'Row 4, hex 5').click()
+    await tile(page, 'Row 4, hex 6').click()
+    await tile(page, 'Row 5, hex 4').click()
+    await expect(editor(page)).toContainText('4 hexes')
+    await expectNoAxeViolations(page)
+    await use(page).click()
+    await expect(editor(page)).toHaveCount(0)
+    await expect(footprint(page, 'Edit custom shape')).toBeChecked()
+    await expect(footprint(page, 'Edit custom shape')).toBeFocused()
+
+    await closeDrawer(page, isMobile)
+    await page.mouse.click(...(await hexSpot(area, 4, 4)))
+    await expectObjects(page, [['4,4', '5,4', '6,4', '4,5']])
+    // Its number is on the anchor, not on the thickest part
+    const number = area
+        .locator('text:not([data-testid="ghost"] text)')
+        .filter({ hasText: /^33$/ })
+    const box = await number.boundingBox()
+    const [x, y] = await hexSpot(area, 4, 4)
+    expect((box?.x ?? 0) + (box?.width ?? 0) / 2).toBeCloseTo(x, -0.5)
+    expect((box?.y ?? 0) + (box?.height ?? 0) / 2).toBeCloseTo(y, -0.5)
+
+    // Drawing it was one step, and so was the stamp
+    await page.reload()
+    await expect(number).toHaveCount(1)
+    await openSelected(page, isMobile)
+    await footprint(page, 'Edit custom shape').click()
+    await expect(editor(page)).toContainText('4 hexes')
+    await tile(page, 'Row 4, hex 6').click()
+    await use(page).click()
+    await expect
+        .poll(async () => (await savedMap(page)).legend)
+        .toEqual([
+            {
+                id: 'a',
+                ...WALL,
+                footprint: 'custom',
+                shape: { kind: 'hex', cells: ['0,0', '1,0', '0,1'] },
+            },
+        ])
+})
+
+test('a shape has to have a tile, and be in one piece', async ({
+    page,
+    isMobile,
+}) => {
+    await openMap(page, mapWith({}, 'square'))
+    await openSelected(page, isMobile)
+    await footprint(page, 'Draw your own shape').click()
+    await expect(editor(page).getByRole('checkbox')).toHaveCount(49)
+    await tile(page, 'Row 4, square 4').click()
+    await expect(editor(page)).toContainText('0 squares')
+    await expect(use(page)).toHaveAttribute('aria-disabled', 'true')
+    await use(page).click({ force: true })
+    await expect(editor(page)).toBeVisible()
+    if (!isMobile) {
+        await page.mouse.move(0, 0)
+        await use(page).hover()
+        await expect(page.getByRole('tooltip')).toHaveText(
+            'Pick at least one square',
+        )
+    }
+
+    // These only touch at a corner
+    await tile(page, 'Row 4, square 5').click()
+    await tile(page, 'Row 5, square 4').click()
+    await expect(use(page)).toHaveAttribute('aria-disabled', 'true')
+    if (!isMobile) {
+        await use(page).hover()
+        await expect(page.getByRole('tooltip')).toHaveText(
+            'All squares must connect',
+        )
+    }
+    await tile(page, 'Row 5, square 5').click()
+    await expect(use(page)).toHaveAttribute('aria-disabled', 'false')
+    await use(page).click()
+    await expect(footprint(page, 'Edit custom shape')).toBeChecked()
+})
+
+test('the editor works from the keyboard, and Escape changes nothing', async ({
+    page,
+    isMobile,
+}) => {
+    test.skip(isMobile, 'Phones have no keys')
+    await openMap(page, mapWith())
+    await footprint(page, 'Draw your own shape').press('Enter')
+    await expect(tile(page, 'Row 4, hex 4')).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Space')
+    await expect(tile(page, 'Row 4, hex 5')).toBeChecked()
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('Enter')
+    await expect(editor(page)).toContainText('3 hexes')
+    await page.keyboard.press('Escape')
+    await expect(editor(page)).toHaveCount(0)
+    await expect(footprint(page, 'Draw your own shape')).toBeFocused()
+    await expect(footprint(page, '1 hex')).toBeChecked()
+    await expect(button(page, 'Undo')).toHaveAttribute('aria-disabled', 'true')
+})
+
+test('picking another footprint keeps the shape for later', async ({
+    page,
+    isMobile,
+}) => {
+    const shape = { kind: 'hex', cells: ['0,0', '1,0'] }
+    await openMap(page, mapWith({ footprint: 'custom', shape }))
+    await openSelected(page, isMobile)
+    await expect(footprint(page, 'Edit custom shape')).toBeChecked()
+    await footprint(page, '7 hexes').click()
+    await expect(footprint(page, '7 hexes')).toBeChecked()
+    await footprint(page, 'Edit custom shape').click()
+    await expect(editor(page)).toContainText('2 hexes')
+    await use(page).click()
+    await expect(footprint(page, 'Edit custom shape')).toBeChecked()
+    await closeDrawer(page, isMobile)
+    await button(page, 'Undo').click()
+    await expectSays(page, /^Undid object type change/)
+    await openSelected(page, isMobile)
+    await expect(footprint(page, '7 hexes')).toBeChecked()
+})
+
+test('a hex shape on a square map is one square, until one is drawn', async ({
+    page,
+    isMobile,
+}) => {
+    const shape = { kind: 'hex', cells: ['0,0', '1,0'] }
+    const area = await openMap(
+        page,
+        mapWith({ footprint: 'custom', shape }, 'square'),
+    )
+    await page.mouse.click(...(await spot(area, 3, 3)))
+    await expectObjects(page, [['3,3']])
+    await openSelected(page, isMobile)
+    await expect(footprint(page, '1 square')).toBeChecked()
+    await expect(footprint(page, 'Draw your own shape')).toBeVisible()
+})
+
+test('a shape goes along in an object types file', async ({
+    page,
+    isMobile,
+}) => {
+    test.skip(isMobile, 'The same file as on desktop')
+    const shape = { kind: 'hex', cells: ['0,0', '1,0'] }
+    await openMap(page, mapWith({ footprint: 'custom', shape }))
+    const download = page.waitForEvent('download')
+    await button(page, 'Save object types').click()
+    const path = await (await download).path()
+    const text = (await readFile(path)).toString()
+    expect(JSON.parse(text)).toEqual({
+        kind: 'object-types',
+        version: 4,
+        types: [{ ...WALL, footprint: 'custom', shape }],
+    })
+    await page.getByRole('radio', { name: 'Wall' }).press('Delete')
+    await expect(page.getByRole('radio', { name: 'Wall' })).toHaveCount(0)
+    const chooser = page.waitForEvent('filechooser')
+    await button(page, 'Load object types').click()
+    await (await chooser).setFiles(path)
+    await expect(
+        page.getByRole('radio', { name: 'Wall', exact: false }),
+    ).toContainText('2 hexes')
+})

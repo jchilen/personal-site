@@ -1,5 +1,5 @@
 import { cellId } from '@/lib/grid/cells'
-import type { Cell, FootprintSize, Size } from '@/lib/grid/types'
+import type { Cell, Size } from '@/lib/grid/types'
 import type { MapObject, ZoneArea } from './derive'
 import type { StepKind } from './history'
 import type { TypesToAdd } from './legend'
@@ -10,12 +10,13 @@ import {
     type GridKind,
     type GridSize,
     type Height,
+    type LegendType,
     type TileFill,
 } from './map-state'
 import type { ImageFormat } from './page-settings'
 import type { FileKind, LoadedFile } from './saved-map'
 import type { Selected, Thing } from './selection'
-import { footprintShape } from './tools'
+import { footprintShape, type Footprint } from './tools'
 import { zoneLook, type ZoneKey } from './zones'
 
 /** Pixels per hex, flat side to flat side, or per square. Foundry's grid size is 100 by default */
@@ -149,16 +150,15 @@ export function heightTitle(height: Height): string {
     return `Height ${heightLabel(height)}`
 }
 
-type Named = Pick<TileFill, 'name' | 'height' | 'footprint'>
+type Named = Pick<TileFill, 'name' | 'height'> & {
+    footprint?: LegendType['footprint']
+}
 
 /**
  * What a type or piece is called until it's given a name: "Size 2" if its footprint matches, or
  * "Height 2". In Lancer, a size comes with a footprint and a height doesn't, and no size is below zero
  */
-export function autoName({
-    height,
-    footprint,
-}: Pick<TileFill, 'height' | 'footprint'>): string {
+export function autoName({ height, footprint }: Omit<Named, 'name'>): string {
     // Sizes ½ and 1 both take one tile
     const size = height === 'half' ? 1 : height
     return size === footprint
@@ -202,8 +202,12 @@ export function justThisTile(thing: Thing): string {
 }
 
 /** A footprint's size: "1 hex", "7 hexes", or "9 squares" */
-export function footprintLabel(kind: GridKind, size: FootprintSize): string {
-    const count = footprintShape(kind, size).cells.size
+export function footprintLabel(kind: GridKind, footprint: Footprint): string {
+    return countOfKind(kind, footprintShape(kind, footprint).cells.size)
+}
+
+/** "1 hex" or "4 squares" */
+export function countOfKind(kind: GridKind, count: number): string {
     const many = kind === 'hex' ? 'hexes' : 'squares'
     return `${count} ${count === 1 ? kind : many}`
 }

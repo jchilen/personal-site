@@ -293,7 +293,7 @@ export function EraserSizes({
                                 phoneLayout && 'size-11',
                             )}
                         >
-                            <FootprintIcon kind={gridKind} size={size} />
+                            <FootprintIcon kind={gridKind} footprint={size} />
                         </ToggleGroup.Item>
                     </Hint>
                 )
