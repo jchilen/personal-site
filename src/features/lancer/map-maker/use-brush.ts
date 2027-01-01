@@ -30,6 +30,8 @@ export type BrushControls = {
 
     // A new type becomes the brush. Deleting the brush moves on to the next one
     addLegendType: () => void
+    /** Adds one that's already made */
+    addToLegend: (legendType: Omit<LegendType, 'id'>) => void
     /**
      * An empty name goes back to the automatic one. Each change is an undo step, but ones with the same
      * `run` are a single step
@@ -94,6 +96,13 @@ export function useBrush(
         })
     }
 
+    function addToLegend(made: Omit<LegendType, 'id'>): void {
+        const legendType = { ...made, id: crypto.randomUUID() }
+        dispatch({ type: 'addLegendType', legendType })
+        setChoice(typeChoice(legendType))
+        announce(`Added ${titleOf(legendType)}`)
+    }
+
     return {
         brush,
         pickBrush: setChoice,
@@ -109,12 +118,9 @@ export function useBrush(
         },
 
         addLegendType: () => {
-            if (!doc) return
-            const legendType = newLegendType(doc.legend)
-            dispatch({ type: 'addLegendType', legendType })
-            setChoice(typeChoice(legendType))
-            announce(`Added ${titleOf(legendType)}`)
+            if (doc) addToLegend(newLegendType(doc.legend))
         },
+        addToLegend,
         editLegendType: (type, changes, run) =>
             editLegendType(type, changes, runGroup(type, run)),
         editLegendHeight: (type, edit) => {

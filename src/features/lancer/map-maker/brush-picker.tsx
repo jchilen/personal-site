@@ -1,4 +1,9 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import {
+    useRef,
+    type KeyboardEvent,
+    type ReactNode,
+    type RefObject,
+} from 'react'
 import {
     IconDeviceFloppy,
     IconPlus,
@@ -35,10 +40,11 @@ import {
 } from './map-state'
 import { footprintLabel, titleOf, zoneTitle, type TypesKind } from './map-text'
 import { solidColor } from './palette'
-import { ObjectSwatch } from './swatches'
+import { FootprintIcon, ObjectSwatch } from './swatches'
 import { IconButton } from './toolbar-parts'
 import { typeFootprint, type Brush, type BrushChoice } from './tools'
 import { TrashButton } from './trash-button'
+import type { TypeFromObject } from './type-from-object'
 import type { MapEditor } from './use-map-editor'
 import {
     BUILT_IN_ZONE_IDS,
@@ -84,6 +90,7 @@ const TYPES_FILE_LABELS = {
 } as const
 
 type BrushPickerProps = TypesFiles & {
+    legendRef?: RefObject<HTMLDivElement | null>
     /** The phone layout has a tab for each part, titled by the tab. Desktop shows both */
     part?: 'legend' | 'zones'
     doc: MapDoc
@@ -95,6 +102,7 @@ type BrushPickerProps = TypesFiles & {
 
 /** The legend and the zones. Together they're one choice: what the tools paint with */
 export function BrushPicker({
+    legendRef,
     part,
     doc,
     brush,
@@ -256,105 +264,115 @@ export function BrushPicker({
             aria-label="Brush"
             className="flex flex-col gap-(--card-spacing)"
         >
-            {!part && (
-                <div className="relative">
-                    <PanelHeader label="Objects" />
-                    <div className={headerButtonsClass}>
-                        {resetButton('ghost', 'size-7')}
-                        {fileButtons('objectTypes', 'ghost', 'size-7')}
-                    </div>
-                </div>
-            )}
-            {!part && notice('objectTypes', 'mx-3')}
             {part !== 'zones' && (
-                <div className="flex flex-col gap-1 px-3">
-                    <ToggleGroup.Root
-                        {...groupProps}
-                        aria-label="Objects"
-                        className="flex flex-col gap-1"
-                    >
-                        {legend.map((type) => {
-                            const { value } = objectOption(type.id)
-                            const title = titleOf(type)
-                            return (
-                                <DeletableRow
-                                    key={type.id}
-                                    title={title}
-                                    rowRef={flip.ref(value)}
-                                    onDelete={() => deleteType(type)}
-                                    showsTrash={showsTrash(value)}
-                                    className={appearClass}
-                                >
-                                    <ToggleGroup.Item
-                                        ref={rowRef(value)}
-                                        value={value}
-                                        aria-keyshortcuts="Delete"
-                                        className={cn(
-                                            choiceItemClass,
-                                            focusClass,
-                                            'flex h-auto w-full items-center gap-3 border-transparent py-2 pr-10 pl-3 text-left',
-                                        )}
-                                    >
-                                        <ObjectSwatch
-                                            kind={grid.kind}
-                                            {...type}
-                                        />
-                                        <span className="flex min-w-0 flex-col">
-                                            <span className="text-sm font-semibold wrap-break-word text-foreground">
-                                                {title}
-                                            </span>
-                                            <span className="text-xs text-muted-foreground">
-                                                {footprintLabel(
-                                                    grid.kind,
-                                                    typeFootprint(
-                                                        grid.kind,
-                                                        type,
-                                                    ),
-                                                )}
-                                            </span>
-                                        </span>
-                                    </ToggleGroup.Item>
-                                </DeletableRow>
-                            )
-                        })}
-                    </ToggleGroup.Root>
-                    <div
-                        ref={flip.ref('add type')}
-                        className="mt-1 flex gap-1.5"
-                    >
-                        <Hint
-                            label={
-                                legendIsFull ? LOCK_REASONS.legendFull : null
-                            }
+                <div
+                    ref={legendRef}
+                    className="flex flex-col gap-(--card-spacing)"
+                >
+                    {!part && (
+                        <div className="relative">
+                            <PanelHeader label="Objects" />
+                            <div className={headerButtonsClass}>
+                                {resetButton('ghost', 'size-7')}
+                                {fileButtons('objectTypes', 'ghost', 'size-7')}
+                            </div>
+                        </div>
+                    )}
+                    {!part && notice('objectTypes', 'mx-3')}
+                    <div className="flex flex-col gap-1 px-3">
+                        <ToggleGroup.Root
+                            {...groupProps}
+                            aria-label="Objects"
+                            className="flex flex-col gap-1"
                         >
-                            <Button
-                                ref={addTypeRef}
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                aria-disabled={legendIsFull}
-                                className={cn(
-                                    'flex-1',
-                                    legendIsFull && lockedButtonClass,
-                                )}
-                                onClick={() => {
-                                    if (legendIsFull) return
-                                    flip.measure()
-                                    editor.addLegendType()
-                                }}
-                            >
-                                <IconPlus data-icon="inline-start" />
-                                Add type
-                            </Button>
-                        </Hint>
-                        {part && (
-                            <>
-                                {resetButton('outline')}
-                                {fileButtons('objectTypes', 'outline')}
-                            </>
+                            {legend.map((type) => {
+                                const { value } = objectOption(type.id)
+                                const title = titleOf(type)
+                                return (
+                                    <DeletableRow
+                                        key={type.id}
+                                        title={title}
+                                        rowRef={flip.ref(value)}
+                                        onDelete={() => deleteType(type)}
+                                        showsTrash={showsTrash(value)}
+                                        className={appearClass}
+                                    >
+                                        <ToggleGroup.Item
+                                            ref={rowRef(value)}
+                                            value={value}
+                                            aria-keyshortcuts="Delete"
+                                            className={cn(
+                                                choiceItemClass,
+                                                focusClass,
+                                                'flex h-auto w-full items-center gap-3 border-transparent py-2 pr-10 pl-3 text-left',
+                                            )}
+                                        >
+                                            <ObjectSwatch
+                                                kind={grid.kind}
+                                                {...type}
+                                            />
+                                            <span className="flex min-w-0 flex-col">
+                                                <span className="text-sm font-semibold wrap-break-word text-foreground">
+                                                    {title}
+                                                </span>
+                                                <span className="text-xs text-muted-foreground">
+                                                    {footprintLabel(
+                                                        grid.kind,
+                                                        typeFootprint(
+                                                            grid.kind,
+                                                            type,
+                                                        ),
+                                                    )}
+                                                </span>
+                                            </span>
+                                        </ToggleGroup.Item>
+                                    </DeletableRow>
+                                )
+                            })}
+                        </ToggleGroup.Root>
+                        {editor.isOverLegend && editor.newType && (
+                            <DropArea newType={editor.newType} />
                         )}
+                        <div
+                            ref={flip.ref('add type')}
+                            className="mt-1 flex gap-1.5"
+                        >
+                            <Hint
+                                label={
+                                    legendIsFull
+                                        ? LOCK_REASONS.legendFull
+                                        : null
+                                }
+                            >
+                                <Button
+                                    ref={addTypeRef}
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    aria-disabled={legendIsFull}
+                                    className={cn(
+                                        'flex-1',
+                                        legendIsFull && lockedButtonClass,
+                                    )}
+                                    onClick={() => {
+                                        if (legendIsFull) return
+                                        flip.measure()
+                                        editor.addLegendType()
+                                    }}
+                                >
+                                    <IconPlus data-icon="inline-start" />
+                                    Add type
+                                </Button>
+                            </Hint>
+                            {part && (
+                                <>
+                                    {resetButton('outline')}
+                                    {fileButtons('objectTypes', 'outline')}
+                                </>
+                            )}
+                        </div>
+                        {part && notice('objectTypes', 'mt-1')}
                     </div>
-                    {part && notice('objectTypes', 'mt-1')}
                 </div>
             )}
             {!part && (
@@ -465,6 +483,39 @@ export function BrushPicker({
                     {part && notice('customZones')}
                 </div>
             )}
+        </div>
+    )
+}
+
+/** Where an object dragged here from the map would go */
+function DropArea({ newType }: { newType: TypeFromObject }) {
+    const { shape, color } = newType
+    const canAdd = 'add' in newType
+    function text(): string {
+        if ('add' in newType) return 'Drop to add as an object type'
+        return 'match' in newType
+            ? `Matches ${titleOf(newType.match)}`
+            : newType.lockedReason
+    }
+    return (
+        <div
+            // At the end of a long list, it can be out of view
+            ref={(node) => node?.scrollIntoView({ block: 'nearest' })}
+            data-testid="drop-area"
+            className={cn(
+                'flex flex-col items-center gap-1 border border-dashed px-3 py-2.5 text-center text-sm',
+                canAdd
+                    ? 'border-primary bg-primary/10 text-primary'
+                    : 'border-muted-foreground text-muted-foreground',
+            )}
+        >
+            {text()}
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span style={{ color: solidColor(color) }}>
+                    <FootprintIcon kind={shape.kind} footprint={shape} />
+                </span>
+                {footprintLabel(shape.kind, shape)}
+            </span>
         </div>
     )
 }

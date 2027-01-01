@@ -129,3 +129,15 @@ export function borderLines(
 function loopsAround(grid: Grid, cells: ReadonlySet<CellId>): EdgeChain[] {
     return chainEdges(outlineEdges(grid, cells))
 }
+
+type Bordered = Pick<MapObject, 'border' | 'color'>
+
+/** True if their borders look the same, even if only one of them has its color picked */
+export function sameBorderLook(a: Bordered, b: Bordered): boolean {
+    if (!a.border || !b.border) return a.border === b.border
+    return (
+        a.border.style === b.border.style &&
+        a.border.thickness === b.border.thickness &&
+        borderColor(a.border, a) === borderColor(b.border, b)
+    )
+}

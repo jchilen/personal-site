@@ -133,6 +133,7 @@ export function MapMakerPage() {
     // What the file being picked is for
     const wantedFile = useRef<FileKind>('map')
     const mapRef = useRef<HTMLDivElement>(null)
+    const legendRef = useRef<HTMLDivElement>(null)
     const formTitleRef = useRef<HTMLElement>(null)
     const nameRef = useRef<HTMLTextAreaElement>(null)
     const deleteTypeRef = useRef<HTMLButtonElement>(null)
@@ -343,6 +344,10 @@ export function MapMakerPage() {
             editor.mergeSelected()
             focusAfterSelection()?.focus()
         },
+        onAddNewType: () => {
+            editor.addNewType()
+            focusAfterSelection()?.focus()
+        },
         onDeleteSelected: () => {
             editor.deleteSelected()
             focusAfterSelection()?.focus()
@@ -439,7 +444,13 @@ export function MapMakerPage() {
                         : ['mt-3', isSideways && 'mt-1.5'],
                 )}
             >
-                {isDesktop && <LegendZonesPanel doc={doc} {...picker} />}
+                {isDesktop && (
+                    <LegendZonesPanel
+                        doc={doc}
+                        legendRef={legendRef}
+                        {...picker}
+                    />
+                )}
                 <div
                     className={cn(
                         'relative flex min-h-0 min-w-0',
@@ -455,6 +466,7 @@ export function MapMakerPage() {
                             doc={doc}
                             viewport={viewport}
                             mapRef={mapRef}
+                            legendRef={legendRef}
                             showRulers={showRulers}
                             showNames={settings.objectNames}
                             swapZoom={settings.swapZoom}

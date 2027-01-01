@@ -70,6 +70,7 @@ import {
     type EraserSize,
     type Tool,
 } from './tools'
+import { typeFromObject, type TypeFromObject } from './type-from-object'
 import { useBrush, type BrushControls } from './use-brush'
 import {
     customZoneKey,
@@ -178,6 +179,16 @@ export type MapEditor = BrushControls & {
      * again is one undo step, unless `run` is different
      */
     editSelected: (changes: SelectedChanges, run?: number) => void
+    /** The selected object as a new type, or null unless it's all of a single one */
+    newType: TypeFromObject | null
+    /** Adds it to the legend, and picks it to stamp. Does nothing if it can't be one */
+    addNewType: () => void
+    /** True while the selection is being dragged over the legend, which would add it there */
+    isOverLegend: boolean
+    setIsOverLegend: (isOver: boolean) => void
+    /** Ends a move by leaving everything where it was, and adds the new type */
+    dropOnLegend: () => void
+
     /** Changes the height of every selected object, as part of the same undo step each time */
     editSelectedHeights: (edit: HeightEdit) => void
 
@@ -269,6 +280,16 @@ function selectedObjectsMerge(
     )
 }
 
+function selectedObjectType(
+    doc: MapDoc,
+    selected: readonly Selected[],
+): TypeFromObject | null {
+    const [only] = selected
+    if (selected.length !== 1 || !only.isWhole) return null
+    const { thing } = only
+    return thing.layer === 'object' ? typeFromObject(doc, thing.object) : null
+}
+
 /** The current tool, brush, guide and selection, and everything the tools do to the map */
 export function useMapEditor(
     { doc, history, step }: MapState,
@@ -302,6 +323,7 @@ export function useMapEditor(
     const pasting = isPasting ? copied : null
     const [boxStart, setBoxStart] = useState<LatticePoint | null>(null)
     const [moving, setMoving] = useState<Move | null>(null)
+    const [isOverLegend, setIsOverLegend] = useState(false)
     const [announcement, setAnnouncement] = useState('')
     const stroke = useRef<Stroke | null>(null)
     // The zone being edited, as it was when its last undo step began
@@ -313,6 +335,7 @@ export function useMapEditor(
     const { brush } = brushControls
     const selected = doc ? findSelected(things, selection.parts, doc.tiles) : []
     const merge = doc && selectedObjectsMerge(doc, selected)
+    const newType = doc && selectedObjectType(doc, selected)
     const isAdding = hasAddToggle && selection.isAdding && selected.length > 0
 
     function announce(text: string): void {
@@ -469,6 +492,7 @@ export function useMapEditor(
 
     function dropMove(): void {
         stroke.current = null
+        setIsOverLegend(false)
         setMoving(null)
     }
 
@@ -613,6 +637,13 @@ export function useMapEditor(
         dispatch({ type: 'merge', parts, landed })
         setSelection((last) => ({ ...last, id: last.id + 1, parts: landed }))
         announce(`Merged ${objects.length} objects`)
+    }
+
+    function addNewType(): void {
+        if (!newType || !('add' in newType)) return
+        const { add } = newType
+        showBrush(() => brushControls.addToLegend(add))
+        setTool('stamp')
     }
 
     function editSelected(changes: SelectedChanges, run = 0): void {
@@ -807,6 +838,14 @@ export function useMapEditor(
             if (selected.length === 0 || moving) return
             deleteAll(selected)
             setSelected([])
+        },
+        newType,
+        addNewType,
+        isOverLegend,
+        setIsOverLegend,
+        dropOnLegend: () => {
+            dropMove()
+            addNewType()
         },
         editSelected,
         editSelectedHeights,

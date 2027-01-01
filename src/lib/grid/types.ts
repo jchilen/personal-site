@@ -105,6 +105,11 @@ export type Grid = {
      */
     carry: (cell: Cell, from: Cell, to: Cell) => Cell
 
+    /** How many turns bring a shape all the way around: 6 of 60°, or 4 of 90° */
+    turns: 6 | 4
+    /** Where a tile goes when its group turns to the right around one of them. It can end up off the map */
+    turn: (cell: Cell, around: Cell, turns: number) => Cell
+
     /** How many rings of tiles out one tile is from another. The first ring is the adjacent ones */
     distance: (a: Cell, b: Cell) => number
 

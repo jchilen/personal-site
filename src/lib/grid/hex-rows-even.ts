@@ -100,6 +100,18 @@ function carry(cell: Cell, from: Cell, to: Cell): Cell {
     return fromAxial({ q: q + end.q - start.q, r: r + end.r - start.r })
 }
 
+const TURNS = 6
+
+/** Any number of sixths of a turn to the right */
+function turn(cell: Cell, around: Cell, turns: number): Cell {
+    const middle = toAxial(around)
+    const from = toAxial(cell)
+    let step: Axial = { q: from.q - middle.q, r: from.r - middle.r }
+    for (let i = ((turns % TURNS) + TURNS) % TURNS; i > 0; i--)
+        step = { q: -step.r, r: step.q + step.r }
+    return fromAxial({ q: middle.q + step.q, r: middle.r + step.r })
+}
+
 /** Every hex within `radius` steps of the center */
 function hexesWithin(center: Cell, radius: number): Cell[] {
     const { q, r } = toAxial(center)
@@ -324,6 +336,8 @@ export function hexRowsEvenGrid(cols: number, rows: number): Grid {
         line,
         footprint,
         carry,
+        turns: TURNS,
+        turn,
         distance: hexDistance,
         squaredDistance,
         needsShift: isOdd,

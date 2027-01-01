@@ -47,6 +47,8 @@ type RightPress = {
 
 type ToolPointerOptions = {
     mapRef: RefObject<HTMLElement | null>
+    /** Isn't on the page in the phone layout */
+    legendRef: RefObject<HTMLElement | null>
     pointer: MapPointer
     editor: MapEditor
     /** Space is down, so the left button pans */
@@ -74,6 +76,7 @@ function distance(a: PixelPoint, b: PixelPoint): number {
 /** Uses the current tool with the left mouse button or one finger. Panning is useMapGestures' job */
 export function useToolPointer({
     mapRef,
+    legendRef,
     pointer,
     editor,
     spaceHeld,
@@ -97,6 +100,17 @@ export function useToolPointer({
             x: event.clientX - (box?.left ?? 0),
             y: event.clientY - (box?.top ?? 0),
         }
+    }
+
+    function isOverLegend({ clientX, clientY }: MouseEvent): boolean {
+        const box = legendRef.current?.getBoundingClientRect()
+        return (
+            box !== undefined &&
+            clientX >= box.left &&
+            clientX <= box.right &&
+            clientY >= box.top &&
+            clientY <= box.bottom
+        )
     }
 
     function isDoubleClick(at: PixelPoint, by: 'mouse' | 'touch'): boolean {
@@ -247,6 +261,7 @@ export function useToolPointer({
                 editor.startDragging(toLattice(press.start), press)
             }
             if (mouseIsDown.current) editor.drag(toLattice(at))
+            if (editor.moving) editor.setIsOverLegend(isOverLegend(event))
         },
         onPointerUp: (event) => {
             if (event.pointerType === 'touch') return endTouch(event, false)
@@ -263,6 +278,8 @@ export function useToolPointer({
             const press = selectPress.current
             selectPress.current = null
             if (!press) {
+                if (editor.moving && isOverLegend(event))
+                    return editor.dropOnLegend()
                 // The wheel can move the map under a pointer that stays still
                 if (editor.moving) editor.drag(toLattice(onMap(event)))
                 return editor.release()

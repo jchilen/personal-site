@@ -85,8 +85,11 @@ export function typeFootprint(
 
 /** What the shape editor starts with: the type's own shape, or else its footprint */
 export function editableShape(kind: GridKind, type: LegendType): CustomShape {
-    const own = customShapeFor(kind, type)
-    if (own) return own
+    return customShapeFor(kind, type) ?? ownShape(kind, type)
+}
+
+/** What a type's footprint covers, as a shape of its own */
+export function ownShape(kind: GridKind, type: LegendType): CustomShape {
     const { grid, center } = roomFor(kind, USUAL_REACH)
     return shapeFrom(
         kind,

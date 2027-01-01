@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 import { PanelHeader } from '@/components/panel-header'
 import { BrushPicker, type TypesFiles } from './brush-picker'
 import type { MapDoc } from './map-state'
@@ -7,10 +8,12 @@ import type { MapEditor } from './use-map-editor'
 export function LegendZonesPanel({
     doc,
     editor,
+    legendRef,
     onAddZone,
     onResetLegend,
     ...typesFiles
 }: TypesFiles & {
+    legendRef: RefObject<HTMLDivElement | null>
     doc: MapDoc | null
     editor: MapEditor
     onAddZone: () => void
@@ -24,6 +27,7 @@ export function LegendZonesPanel({
                     doc={doc}
                     brush={brush}
                     editor={editor}
+                    legendRef={legendRef}
                     onAddZone={onAddZone}
                     onResetLegend={onResetLegend}
                     {...typesFiles}

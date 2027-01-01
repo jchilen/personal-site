@@ -10,6 +10,7 @@ import {
     ROWS,
     savedMap,
     spot,
+    tool,
 } from './map-helpers'
 
 // Footprints of someone's own, and where they end up
@@ -235,4 +236,159 @@ test('a shape goes along in an object types file', async ({
     await expect(
         page.getByRole('radio', { name: 'Wall', exact: false }),
     ).toContainText('2 hexes')
+})
+
+/** One bent object, with its number on its second tile */
+const BENT_IDS = ['4,4', '5,4', '6,4', '6,5']
+const BUNKER = {
+    color: '#e66e6a80',
+    height: 33,
+    lastNumber: 33,
+    name: 'Bunker',
+    border: { style: 'solid', thickness: 'L' },
+}
+const withBunker = (type: object = {}): object => ({
+    ...mapWith(type),
+    tiles: BENT_IDS.map((id) => [
+        id,
+        {
+            ...BUNKER,
+            object: 1,
+            stamped: true,
+            ...(id === '5,4' && { anchor: true }),
+        },
+    ]),
+})
+const ADDED = {
+    id: expect.any(String),
+    ...BUNKER,
+    name: 'Custom 1',
+    footprint: 'custom',
+    shape: { kind: 'hex', cells: ['-1,0', '0,0', '1,0', '1,1'] },
+}
+const addButton = (page: Page): Locator => button(page, 'Add custom object')
+
+async function selectBunker(page: Page, area: Locator): Promise<void> {
+    await tool(page, 'Select').click()
+    await page.mouse.click(...(await hexSpot(area, 5, 4)))
+    await expectSays(page, 'Selected Bunker')
+}
+
+test('an object on the map can become a type, ready to stamp', async ({
+    page,
+    isMobile,
+}) => {
+    const area = await openMap(page, withBunker())
+    await selectBunker(page, area)
+    if (isMobile) await button(page, 'Bunker Selected').click()
+    else {
+        await addButton(page).hover()
+        await expect(page.getByRole('tooltip')).toHaveText(
+            'Add this shape to Objects',
+        )
+    }
+    await addButton(page).click()
+    await expectSays(page, 'Added Custom 1')
+    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(
+        'Custom 1',
+    )
+    await expect(footprint(page, 'Edit custom shape')).toBeChecked()
+    await expect
+        .poll(async () => (await savedMap(page)).legend.at(-1))
+        .toEqual(ADDED)
+    await closeDrawer(page, isMobile)
+    await expect(tool(page, 'Stamp')).toHaveAttribute('aria-pressed', 'true')
+    await page.mouse.click(...(await hexSpot(area, 3, 8)))
+    await expectObjects(page, [BENT_IDS, ['2,8', '3,8', '4,8', '4,9']])
+
+    // Now it's like a type that's there
+    await selectBunker(page, area)
+    if (isMobile) await button(page, 'Bunker Selected').click()
+    await expect(page.getByText('Matches Custom 1')).toBeVisible()
+    await expect(addButton(page)).toHaveCount(0)
+    await closeDrawer(page, isMobile)
+
+    await button(page, 'Undo').click()
+    await expectSays(page, 'Undid stamp')
+    await button(page, 'Undo').click()
+    await expectSays(page, 'Undid object type change')
+    await expect.poll(async () => (await savedMap(page)).legend.length).toBe(1)
+})
+
+test('only one whole object can become a type', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'The same panel as on desktop')
+    const area = await openMap(page, withBunker())
+    await selectBunker(page, area)
+    await expect(addButton(page)).toBeVisible()
+    await page.mouse.dblclick(...(await hexSpot(area, 6, 4)))
+    await expect(page.getByText('1 tile selected')).toBeVisible()
+    await expect(addButton(page)).toHaveCount(0)
+})
+
+test('a selected object dragged into Objects becomes a type, and stays put', async ({
+    page,
+    isMobile,
+}) => {
+    test.skip(isMobile, 'Phones have the button')
+    const area = await openMap(page, withBunker())
+    await selectBunker(page, area)
+    const drop = page.getByTestId('drop-area')
+    const wall = await page.getByRole('radio', { name: 'Wall' }).boundingBox()
+    if (!wall) throw new Error('Not on the page')
+    const overObjects = [wall.x + wall.width / 2, wall.y + 5] as const
+
+    // Escape stops it
+    await page.mouse.move(...(await hexSpot(area, 5, 4)))
+    await page.mouse.down()
+    await page.mouse.move(...overObjects, { steps: 5 })
+    await expect(drop).toContainText('Drop to add as an object type')
+    await expect(drop).toContainText('4 hexes')
+    await page.keyboard.press('Escape')
+    await expect(drop).toHaveCount(0)
+    await page.mouse.up()
+    expect((await savedMap(page)).legend).toHaveLength(1)
+
+    // So does going back to the map, where it's an ordinary move again
+    await page.mouse.move(...(await hexSpot(area, 5, 4)))
+    await page.mouse.down()
+    await page.mouse.move(...overObjects, { steps: 5 })
+    await expect(drop).toBeVisible()
+    await page.mouse.move(...(await hexSpot(area, 5, 4)), { steps: 5 })
+    await expect(drop).toHaveCount(0)
+    await page.mouse.move(...overObjects, { steps: 5 })
+    await page.mouse.up()
+    await expectSays(page, 'Added Custom 1')
+    await expect(drop).toHaveCount(0)
+    await expect
+        .poll(async () => (await savedMap(page)).legend.at(-1))
+        .toEqual(ADDED)
+    await expectObjects(page, [BENT_IDS])
+    await expect(tool(page, 'Stamp')).toHaveAttribute('aria-pressed', 'true')
+    await button(page, 'Undo').click()
+    await expect.poll(async () => (await savedMap(page)).legend.length).toBe(1)
+    await expect(button(page, 'Undo')).toHaveAttribute('aria-disabled', 'true')
+})
+
+test('an object that’s a type already can’t be dropped as another', async ({
+    page,
+    isMobile,
+}) => {
+    test.skip(isMobile, 'Phones have the button')
+    // The same bend, turned halfway around
+    const shape = { kind: 'hex', cells: ['0,0', '0,1', '1,1', '2,1'] }
+    const area = await openMap(
+        page,
+        withBunker({ ...BUNKER, name: 'Hook', footprint: 'custom', shape }),
+    )
+    await selectBunker(page, area)
+    await expect(page.getByText('Matches Hook')).toBeVisible()
+    const hook = await page.getByRole('radio', { name: 'Hook' }).boundingBox()
+    if (!hook) throw new Error('Not on the page')
+    await page.mouse.move(...(await hexSpot(area, 5, 4)))
+    await page.mouse.down()
+    await page.mouse.move(hook.x + 30, hook.y + 5, { steps: 5 })
+    await expect(page.getByTestId('drop-area')).toContainText('Matches Hook')
+    await page.mouse.up()
+    await expect(page.getByTestId('drop-area')).toHaveCount(0)
+    expect((await savedMap(page)).legend).toHaveLength(1)
 })

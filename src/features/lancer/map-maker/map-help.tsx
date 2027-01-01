@@ -276,6 +276,11 @@ const CHAPTERS: Chapter[] = [
                         color and three thicknesses.
                     </li>
                     <li>
+                        <Name>Add custom object</Name> turns a selected object's
+                        shape into a new object type. On a computer, you can
+                        also drag a selected object into Objects.
+                    </li>
+                    <li>
                         <Name>Merge</Name> joins selected objects that touch
                         into one. They need the same color, opacity, height, and
                         border.

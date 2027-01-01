@@ -53,6 +53,7 @@ export type SelectedDetailsProps = {
     onCopySelected: () => void
     onCutSelected: () => void
     onMergeSelected: () => void
+    onAddNewType: () => void
     onDeleteSelected: () => void
     /** Opens the editor for a type's own footprint */
     onEditShape: (type: LegendType) => void
@@ -572,6 +573,7 @@ function WholeDetails(props: SelectionDetailsProps) {
                     }
                 />
                 <CopyAndCut {...props} />
+                <AddToObjects {...props} />
                 <DeleteButton
                     label="Delete object"
                     onClick={onDeleteSelected}
@@ -622,6 +624,41 @@ function WholeDetails(props: SelectionDetailsProps) {
             <CopyAndCut {...props} />
             <DeleteButton label="Delete zone" onClick={onDeleteSelected} />
         </Details>
+    )
+}
+
+/** Makes a type from the object, unless there's one just like it */
+function AddToObjects({
+    editor: { newType },
+    onAddNewType,
+}: SelectedDetailsProps) {
+    if (!newType) return null
+    if ('match' in newType) {
+        return (
+            <p className="text-sm text-muted-foreground">
+                Matches {titleOf(newType.match)}
+            </p>
+        )
+    }
+    const lockedReason = 'lockedReason' in newType ? newType.lockedReason : null
+    return (
+        <Hint label={lockedReason ?? 'Add this shape to Objects'}>
+            <Button
+                type="button"
+                variant="outline"
+                aria-disabled={lockedReason !== null}
+                onClick={() => {
+                    if (!lockedReason) onAddNewType()
+                }}
+                className={cn(
+                    'h-8 short-desktop:h-7',
+                    lockedReason && lockedButtonClass,
+                )}
+            >
+                <IconPlus data-icon="inline-start" />
+                Add custom object
+            </Button>
+        </Hint>
     )
 }
 

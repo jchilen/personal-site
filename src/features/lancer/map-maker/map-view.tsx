@@ -55,6 +55,8 @@ type MapViewProps = {
     doc: MapDoc
     viewport: Viewport
     mapRef: RefObject<HTMLDivElement | null>
+    /** The desktop panel's legend, where dropping an object makes a type of it */
+    legendRef: RefObject<HTMLElement | null>
     showRulers: boolean
     showNames: boolean
     swapZoom: boolean
@@ -70,6 +72,7 @@ export function MapView({
     doc,
     viewport,
     mapRef,
+    legendRef,
     showRulers,
     showNames,
     swapZoom,
@@ -181,6 +184,7 @@ export function MapView({
     })
     const toolPointer = useToolPointer({
         mapRef,
+        legendRef,
         pointer,
         editor,
         spaceHeld,

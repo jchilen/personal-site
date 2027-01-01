@@ -65,6 +65,35 @@ export function shapeFrom(
     }
 }
 
+/** The shape turned to the right around its anchor, in steps of 60° or 90° */
+export function turnedShape(
+    { kind, cells }: CustomShape,
+    turns: number,
+): CustomShape {
+    const { grid } = roomFor(kind, 0)
+    return shapeFrom(
+        kind,
+        cells.map((id) => cellId(grid.turn(parseCellId(id), ANCHOR, turns))),
+    )
+}
+
+/** The same for every shape that looks like this one, wherever it's held */
+function lookOf(shape: CustomShape): string {
+    const [first] = shape.cells
+    const { cells } = shapeFrom(shape.kind, shape.cells, parseCellId(first))
+    return cells.join(' ')
+}
+
+/** True if turning one of them can make it look like the other */
+export function sameWhenTurned(a: CustomShape, b: CustomShape): boolean {
+    if (a.kind !== b.kind || a.cells.length !== b.cells.length) return false
+    const { grid } = roomFor(a.kind, 0)
+    const look = lookOf(a)
+    return Array.from({ length: grid.turns }, (_, turns) => turns).some(
+        (turns) => lookOf(turnedShape(b, turns)) === look,
+    )
+}
+
 /** What keeps some tiles from being a footprint */
 export type ShapeProblem = 'empty' | 'apart' | 'tooMany' | 'tooLong'
 

@@ -43,6 +43,16 @@ function carry(cell: Cell, from: Cell, to: Cell): Cell {
     return step(cell, { col: to.col - from.col, row: to.row - from.row })
 }
 
+const TURNS = 4
+
+/** Any number of quarter turns to the right */
+function turn(cell: Cell, around: Cell, turns: number): Cell {
+    let by = { col: cell.col - around.col, row: cell.row - around.row }
+    for (let i = ((turns % TURNS) + TURNS) % TURNS; i > 0; i--)
+        by = { col: -by.row, row: by.col }
+    return step(around, by)
+}
+
 function centerOf({ col, row }: Cell): LatticePoint {
     return { x: 2 * col + 1, y: 2 * row + 1 }
 }
@@ -202,6 +212,8 @@ export function squareGrid(cols: number, rows: number): Grid {
         line,
         footprint,
         carry,
+        turns: TURNS,
+        turn,
         distance: (a, b) =>
             Math.max(Math.abs(a.col - b.col), Math.abs(a.row - b.row)),
         squaredDistance,

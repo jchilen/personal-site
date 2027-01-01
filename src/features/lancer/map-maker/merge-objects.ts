@@ -2,7 +2,7 @@ import { connectedGroups } from '@/lib/grid/groups'
 import type { CellId } from '@/lib/grid/types'
 import { objectOf, type MapObject } from './derive'
 import { gridFor, type MapContent } from './map-state'
-import { borderColor } from './object-borders'
+import { sameBorderLook } from './object-borders'
 import { sameLook } from './objects'
 
 // Joining objects by hand, which works however they were made
@@ -14,15 +14,6 @@ export type ObjectMerge = {
     cells: ReadonlySet<CellId>
     /** What keeps them from being merged: something that differs between them */
     differ: 'look' | 'name' | null
-}
-
-function sameBorderLook(a: MapObject, b: MapObject): boolean {
-    if (!a.border || !b.border) return a.border === b.border
-    return (
-        a.border.style === b.border.style &&
-        a.border.thickness === b.border.thickness &&
-        borderColor(a.border, a) === borderColor(b.border, b)
-    )
 }
 
 function firstDifference(objects: readonly MapObject[]): ObjectMerge['differ'] {
