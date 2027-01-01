@@ -17,7 +17,9 @@ export function PageStart() {
     // on the page you're already on are left to the browser, so this is an Effect Event: it reads
     // the hash without the effect below running again each time the hash changes
     const scrollToStart = useEffectEvent(() => {
-        const section = document.getElementById(hash.slice(1))
+        // Most addresses don't name one, and Firefox warns about looking up an empty ID
+        const id = hash.slice(1)
+        const section = id ? document.getElementById(id) : null
         if (section) return scrollToSection(section)
         window.scrollTo(0, 0)
     })
