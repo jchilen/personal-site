@@ -5,7 +5,7 @@ import {
     saveWith,
     SCRIPT_NAMES,
 } from '../src/features/lancer/map-maker/hostile-maps.fixture'
-import { expectNoAxeViolations, openMap, tool } from './map-helpers'
+import { expectNoAxeViolations, openMap, savedMap, tool } from './map-helpers'
 import { PAINTED_MAP } from './seed-map'
 
 const NOT_A_MAP = "That file isn't a map from this page."
@@ -216,7 +216,7 @@ test('names that look like code load as plain text, and export as text', async (
     await expectNoTrouble()
 })
 
-test('an autosave that isn’t a map is reported once, and can be downloaded', async ({
+test('an autosave that isn’t a map is reported until that’s dismissed, and can be downloaded', async ({
     page,
 }) => {
     const broken = '{"version":3,"tiles":"oops"}'
@@ -227,11 +227,15 @@ test('an autosave that isn’t a map is reported once, and can be downloaded', a
     }, broken)
     await page.goto('/lancer/map-maker')
     const notice = page.getByText(
-        "Your last map couldn't be opened, so a new one was started.",
+        "A saved map couldn't be opened, so it was moved aside in this browser. To try it again, download it and open the file with Load.",
     )
     await expect(notice).toBeVisible()
     await expect(page.getByRole('button', { name: 'Create map' })).toBeVisible()
     await expectNoAxeViolations(page)
+
+    // A reload before anyone has read it
+    await page.reload()
+    await expect(notice).toBeVisible()
 
     const download = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Download old map' }).click()
@@ -243,6 +247,10 @@ test('an autosave that isn’t a map is reported once, and can be downloaded', a
     await page.getByRole('radio', { name: 'Hex' }).click()
     await page.getByRole('button', { name: 'Create map' }).click()
     const map = page.getByRole('application')
+    await expect(map).toBeVisible()
+    await expect(notice).toBeVisible()
+    await expect.poll(() => savedMap(page)).toBeTruthy()
+    await page.reload()
     await expect(map).toBeVisible()
     await expect(notice).toBeVisible()
     await page.getByRole('button', { name: 'Dismiss' }).click()

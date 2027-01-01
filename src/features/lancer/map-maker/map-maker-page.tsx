@@ -18,6 +18,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { useFocusAfterRender } from '@/hooks/use-focus-after-render'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { cn } from 'cn'
+import { dismissBackup } from './autosave'
 import { BrushBar } from './brush-bar'
 import { BrushPicker, type TypesNotice } from './brush-picker'
 import { PEEK, TALL, type DrawerTab } from './drawer'
@@ -89,8 +90,8 @@ type OpenDialog =
     | 'help'
 
 export function MapMakerPage() {
-    const { state, dispatch, rejected } = useMapState()
-    const [noticeIsOpen, setNoticeIsOpen] = useState(rejected !== null)
+    const { state, dispatch, movedAside } = useMapState()
+    const [noticeIsOpen, setNoticeIsOpen] = useState(movedAside !== null)
     const { doc, history } = state
     const isDesktop = useMediaQuery(DESKTOP_QUERY)
     const isShort = useMediaQuery(SIDEWAYS_QUERY)
@@ -400,10 +401,11 @@ export function MapMakerPage() {
                         tools={isSideways && phoneTools}
                     />
                 )}
-                {noticeIsOpen && rejected !== null && (
+                {noticeIsOpen && movedAside !== null && (
                     <RejectedMapNotice
-                        saved={rejected}
+                        saved={movedAside}
                         onDismiss={() => {
+                            dismissBackup()
                             setNoticeIsOpen(false)
                             focusAfterRender(
                                 () => mapRef.current ?? formTitleRef.current,

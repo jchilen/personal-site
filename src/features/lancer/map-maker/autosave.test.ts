@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
     AUTOSAVE_DELAY_MS,
     createAutosave,
+    dismissBackup,
     loadAutosave,
     setAside,
+    undismissedBackup,
 } from './autosave'
 import { HOSTILE_MAPS } from './hostile-maps.fixture'
 import { newMapDoc, type MapDoc } from './map-state'
@@ -112,6 +114,18 @@ describe('an autosave that won’t load', () => {
         expect(stored.get('map-maker-map-backup')).toBe('first')
         setAside('second')
         expect(stored.get('map-maker-map-backup')).toBe('second')
+    })
+
+    test('it’s reported on every visit until that’s dismissed, and so is the next one', () => {
+        expect(undismissedBackup()).toBeNull()
+        setAside('first')
+        expect(undismissedBackup()).toBe('first')
+        expect(undismissedBackup()).toBe('first')
+        dismissBackup()
+        expect(undismissedBackup()).toBeNull()
+        expect(stored.get('map-maker-map-backup')).toBe('first')
+        setAside('second')
+        expect(undismissedBackup()).toBe('second')
     })
 
     test('if there’s no room for a copy, the original stays', () => {

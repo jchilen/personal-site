@@ -1,5 +1,10 @@
 import { useEffect, useReducer, useState, type Dispatch } from 'react'
-import { createAutosave, loadAutosave, setAside } from './autosave'
+import {
+    createAutosave,
+    loadAutosave,
+    setAside,
+    undismissedBackup,
+} from './autosave'
 import {
     EMPTY_STATE,
     mapReducer,
@@ -11,10 +16,11 @@ import {
 export function useMapState(): {
     state: MapState
     dispatch: Dispatch<MapAction>
-    /** The last visit's map, as it was stored, if it didn't load */
-    rejected: string | null
+    /** A map that didn't load, as it was stored, now or on a visit whose message wasn't dismissed */
+    movedAside: string | null
 } {
     const [last] = useState(loadAutosave)
+    const [movedAside] = useState(() => last.rejected ?? undismissedBackup())
     const [state, dispatch] = useReducer(mapReducer, {
         ...EMPTY_STATE,
         doc: last.doc,
@@ -46,5 +52,5 @@ export function useMapState(): {
         }
     }, [autosave])
 
-    return { state, dispatch, rejected }
+    return { state, dispatch, movedAside }
 }

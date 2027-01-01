@@ -9,7 +9,7 @@ type RejectedMapNoticeProps = {
     onDismiss: () => void
 }
 
-/** Says the last map is gone from the page, and hands over what's left of it */
+/** Says a saved map was moved aside, and how to get it back */
 export function RejectedMapNotice({
     saved,
     onDismiss,
@@ -22,7 +22,9 @@ export function RejectedMapNotice({
             )}
         >
             <p role="alert" className="min-w-0 flex-1 basis-64">
-                Your last map couldn't be opened, so a new one was started.
+                A saved map couldn't be opened, so it was moved aside in this
+                browser. To try it again, download it and open the file with
+                Load.
             </p>
             <div className="flex flex-wrap gap-1">
                 <Button
