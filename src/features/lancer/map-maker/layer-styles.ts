@@ -7,6 +7,10 @@ export const ZONE_GLOW = 12
 export const ZONE_EDGE = 1.4
 export const ZONE_DASH = 7
 
+/** Between two touching objects, in map pixels at 100% zoom */
+export const TOUCHING_LINE = 3
+export const TOUCHING_LINE_OPACITY = 0.7
+
 export const ZONE_GLOW_OPACITY = 0.3
 export const ZONE_EDGE_OPACITY = 0.8
 

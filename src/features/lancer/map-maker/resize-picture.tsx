@@ -10,7 +10,7 @@ import { gridLinesPath, outlinePath } from '@/lib/grid/outline'
 import type { Grid, Size } from '@/lib/grid/types'
 import { mapObjects, type MapObject } from './derive'
 import { MapBackground } from './map-background'
-import { ObjectFills, ZoneLines, ZoneTints } from './map-layers'
+import { ObjectFills, TouchingLines, ZoneLines, ZoneTints } from './map-layers'
 import { MAP_LINE, MAP_LINE_EDGE, mapLineStyle } from './map-lines'
 import { gridFor, type MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
@@ -224,6 +224,7 @@ function Shapes({
                 vectorEffect="non-scaling-stroke"
             />
             <ZoneTints zones={zones} />
+            <TouchingLines grid={grid} tiles={content.tiles} />
             <ZoneLines zones={zones} />
         </>
     )

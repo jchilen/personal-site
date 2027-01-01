@@ -145,6 +145,13 @@ function ExportForm({ open, onClose, doc, onRename }: ExportFormProps) {
                     onChange={(gridLines) => change({ gridLines })}
                 />
                 <SettingRow
+                    label="Borders"
+                    hint="Lines between objects and object borders"
+                    checked={settings.borders}
+                    lockedReason={lockedReason}
+                    onChange={(borders) => change({ borders })}
+                />
+                <SettingRow
                     label="Transparent background"
                     hint="Leaves the background out of the export"
                     checked={settings.transparentBackground}

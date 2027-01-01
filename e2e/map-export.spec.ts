@@ -296,6 +296,57 @@ test('every kind of file has the map’s colors, or no background', async ({
     }
 })
 
+test('the line between two objects is in every kind of file, until Borders is off', async ({
+    page,
+    isMobile,
+}) => {
+    const look = { color: BLUE, height: 1, lastNumber: 1 }
+    await openMap(page, {
+        ...mapOf('square', 3, 2),
+        version: 8,
+        name: '',
+        colors: { background: '#f5f0e6', grid: '#ffffff00' },
+        tiles: [
+            ['0,0', { ...look, object: 1 }],
+            ['1,0', { ...look, object: 2 }],
+            ['2,0', { ...look, object: 2 }],
+        ],
+        zones: [],
+    })
+    const borders = layer(page, 'Borders')
+    for (const name of isMobile ? ['PNG', 'SVG'] : ['PNG', 'WebP', 'SVG']) {
+        await test.step(name, async () => {
+            // Between the two objects, and between two tiles of one
+            const darkness = async (): Promise<number[]> => {
+                const { bytes } = await download(page)
+                const type = name === 'SVG' ? 'svg+xml' : name.toLowerCase()
+                const seen = await pixels(page, bytes, `image/${type}`, [
+                    [100, 50],
+                    [200, 50],
+                ])
+                return seen.map((color) => Number(color.split(',')[2]))
+            }
+            await openExport(page, isMobile)
+            await format(page, name).click()
+            await expect(borders).toBeChecked()
+            const [line, inside] = await darkness()
+            expect(line).toBeLessThan(100)
+            expect(inside).toBeGreaterThan(200)
+
+            await openExport(page, isMobile)
+            await borders.click()
+            const [gone] = await darkness()
+            expect(gone).toBeGreaterThan(200)
+
+            // Remembered, like the other switches
+            await openExport(page, isMobile)
+            await expect(borders).not.toBeChecked()
+            await borders.click()
+            await page.keyboard.press('Escape')
+        })
+    }
+})
+
 test('a see-through background is see-through in every kind of file', async ({
     page,
     isMobile,

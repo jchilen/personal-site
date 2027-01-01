@@ -10,7 +10,13 @@ import {
 } from './clipboard'
 import { mapObjects, zoneAreas } from './derive'
 import { mapLabels } from './map-labels'
-import { Labels, ObjectFills, ZoneLines, ZoneTints } from './map-layers'
+import {
+    Labels,
+    ObjectFills,
+    TouchingLines,
+    ZoneLines,
+    ZoneTints,
+} from './map-layers'
 import type { MapPointer } from './map-pointer'
 import type { MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
@@ -189,6 +195,7 @@ function CopyGhost({
         <>
             <ObjectFills grid={grid} objects={objects} />
             <ZoneTints zones={zones} />
+            <TouchingLines grid={grid} tiles={content.tiles} />
             <ZoneLines zones={zones} />
             <Labels labels={labels} viewport={viewport} />
         </>

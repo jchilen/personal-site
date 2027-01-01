@@ -29,6 +29,8 @@ export type ImageFormat = (typeof IMAGE_FORMATS)[number]
 /** The parts of the map that can be left out of an image */
 export type ExportLayers = {
     gridLines: boolean
+    /** The lines between touching objects */
+    borders: boolean
     zones: boolean
     /** Heights and zone names */
     labels: boolean
@@ -73,8 +75,9 @@ export function restoreMapSettings(saved: unknown): MapSettings {
 export function restoreExportSettings(saved: unknown): ExportSettings {
     return {
         format: oneOf(field(saved, 'format'), IMAGE_FORMATS, 'png'),
-        // The grid and zones are on unless turned off. The rest is off until it's turned on
+        // The grid, borders, and zones are on unless turned off. The rest is off until it's turned on
         gridLines: field(saved, 'gridLines') !== false,
+        borders: field(saved, 'borders') !== false,
         zones: field(saved, 'zones') !== false,
         transparentBackground: field(saved, 'transparentBackground') === true,
         labels: field(saved, 'labels') === true,

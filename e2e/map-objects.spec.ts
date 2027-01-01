@@ -131,6 +131,31 @@ test('erasing the middle of one leaves two, each with its number', async ({
     await expectObjects(page, [LEFT, ['4,2'], ['6,2']])
 })
 
+test('two that touch have a line between them, until one is erased', async ({
+    page,
+}) => {
+    const area = await openMap(page, TWO)
+    const line = area.getByTestId('touching-lines')
+    // The left side of tile (4, 2)
+    await expect(line).toHaveAttribute('d', /^M400 [23]00L400 [23]00$/)
+    await tool(page, 'Erase').click()
+    await expect(
+        page.getByRole('radiogroup', { name: 'Eraser size' }),
+    ).toBeVisible()
+    const number = await numbers(area).first().boundingBox()
+    if (!number) throw new Error('Not on the page')
+    // Its number is on its left tile, so this leaves the one beside the line
+    const [x, y] = [number.x + number.width / 2, number.y + number.height / 2]
+    await page.mouse.click(x, y)
+    await expectObjects(page, [['3,2'], RIGHT])
+    await expect(line).toHaveAttribute('d', /^M400/)
+    const other = await numbers(area).first().boundingBox()
+    if (!other) throw new Error('Not on the page')
+    await page.mouse.click(other.x + other.width / 2, y)
+    await expectObjects(page, [RIGHT])
+    await expect(line).toHaveAttribute('d', '')
+})
+
 test('the merge setting is remembered, and changes nothing that’s already there', async ({
     page,
 }) => {

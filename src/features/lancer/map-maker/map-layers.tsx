@@ -4,6 +4,8 @@ import type { Grid } from '@/lib/grid/types'
 import type { MapObject, ZoneArea } from './derive'
 import {
     TEXT_OUTLINE,
+    TOUCHING_LINE,
+    TOUCHING_LINE_OPACITY,
     ZONE_DASH,
     ZONE_EDGE,
     ZONE_EDGE_OPACITY,
@@ -20,6 +22,7 @@ import {
     measureLabel,
     ZONE_LETTER_SPACING,
 } from './measure-label'
+import { touchingLinesPath } from './object-lines'
 import { opacityOf, solidColor } from './palette'
 import { useMapFont } from './use-map-font'
 import { useViewport } from './use-viewport'
@@ -29,8 +32,8 @@ import { zoneDrawings, type ZoneDash, type ZoneDrawing } from './zone-outlines'
 // Smaller than this on screen, text is only specks
 const SMALLEST_READABLE = 7
 
-// --zone-scale enlarges a zone's lines and glow when zoomed out, so they stay visible
-function zoneSize(size: number): string {
+// --zone-scale enlarges lines and glows when zoomed out, so they stay visible
+function lineSize(size: number): string {
     return `calc(${size}px * var(--zone-scale))`
 }
 
@@ -93,6 +96,7 @@ export const MapLayers = memo(function MapLayers({
                 data-testid="grid-lines"
             />
             <ZoneTints zones={zones} />
+            <TouchingLines grid={grid} tiles={content.tiles} />
             <Labels
                 labels={labels.filter(({ kind }) => kind === 'number')}
                 viewport={viewport}
@@ -106,7 +110,7 @@ export const MapLayers = memo(function MapLayers({
                     fill="none"
                     stroke="#000000"
                     strokeOpacity={ZONE_EDGE_OPACITY}
-                    style={{ strokeWidth: zoneSize(ZONE_EDGE) }}
+                    style={{ strokeWidth: lineSize(ZONE_EDGE) }}
                 />
             ))}
             <Labels
@@ -155,11 +159,31 @@ const ObjectFill = memo(function ObjectFill({
     )
 })
 
+/** A thin line wherever two objects share an edge, so that ones that look the same can be told apart */
+export const TouchingLines = memo(function TouchingLines({
+    grid,
+    tiles,
+}: {
+    grid: Grid
+    tiles: MapContent['tiles']
+}) {
+    return (
+        <path
+            d={touchingLinesPath(grid, tiles, EXPORT_TILE_SIZE)}
+            fill="none"
+            stroke="#000000"
+            strokeOpacity={TOUCHING_LINE_OPACITY}
+            style={{ strokeWidth: lineSize(TOUCHING_LINE) }}
+            data-testid="touching-lines"
+        />
+    )
+})
+
 function dashStyle(dash: ZoneDash | null): CSSProperties {
     if (!dash) return {}
     return {
-        strokeDasharray: `${zoneSize(ZONE_DASH)} ${zoneSize(ZONE_DASH * (dash.of - 1))}`,
-        strokeDashoffset: zoneSize(-ZONE_DASH * dash.turn),
+        strokeDasharray: `${lineSize(ZONE_DASH)} ${lineSize(ZONE_DASH * (dash.of - 1))}`,
+        strokeDashoffset: lineSize(-ZONE_DASH * dash.turn),
     }
 }
 
@@ -199,14 +223,14 @@ function ZoneLine({
             <path
                 d={outline}
                 strokeOpacity={ZONE_GLOW_OPACITY}
-                style={{ strokeWidth: zoneSize(ZONE_GLOW) }}
+                style={{ strokeWidth: lineSize(ZONE_GLOW) }}
             />
             {lines.map(({ path, dash }, i) => (
                 <path
                     key={i}
                     d={path}
                     style={{
-                        strokeWidth: zoneSize(ZONE_LINE),
+                        strokeWidth: lineSize(ZONE_LINE),
                         ...dashStyle(dash),
                     }}
                 />

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { CellId } from '@/lib/grid/types'
 import { mapObjects, zoneAreas } from './derive'
-import { mapDrawing } from './map-drawing'
+import { mapDrawing, type Shape } from './map-drawing'
 import { mapLabels, type MapLabel } from './map-labels'
 import { gridFor, newMapDoc, type MapDoc } from './map-state'
 import { mapSvg } from './map-svg'
@@ -28,6 +28,7 @@ const MAP: MapDoc = {
 }
 const ALL: ExportLayers = {
     gridLines: true,
+    borders: true,
     zones: true,
     labels: true,
     objectNames: false,
@@ -62,6 +63,36 @@ describe('mapDrawing', () => {
         expect(textIn({ labels: false, objectNames: true })).toEqual(['R&D'])
         expect(colorsIn({ gridLines: false })).not.toContain(GRID_LINE_COLOR)
         expect(colorsIn({ zones: false })).not.toContain('#ff8800')
+    })
+
+    test('two objects that touch have a line between them, over the fills and under the text', () => {
+        const look = { color: '#137ece', height: 2, lastNumber: 2 } as const
+        const map: MapDoc = {
+            ...MAP,
+            tiles: new Map([
+                ['0,0', { ...look, object: 1 }],
+                ['1,0', { ...look, object: 2 }],
+            ]),
+            zones: new Map([['EZ', new Set<CellId>(['0,0'])]]),
+        }
+        const shapes = (layers: Partial<ExportLayers>) =>
+            mapDrawing(map, { ...ALL, ...layers }, () => 10, 0)
+        const isLine = (shape: Shape): boolean =>
+            shape.type === 'path' && shape.path === 'M100 0L100 100'
+        const all = shapes({})
+        const line = all.findIndex(isLine)
+        expect(all[line]).toMatchObject({ stroke: { color: '#000000' } })
+        const under = all.slice(0, line)
+        expect(under.every(({ type }) => type === 'path')).toBe(true)
+        const fills = (list: readonly Shape[]): number =>
+            list.filter((shape) => shape.type === 'path' && shape.fill).length
+        expect(fills(under)).toBe(3)
+        expect(fills(all)).toBe(3)
+        expect(under.some((shape) => 'clip' in shape)).toBe(false)
+        expect(shapes({ borders: false }).some(isLine)).toBe(false)
+        expect(shapes({ gridLines: false, zones: false }).some(isLine)).toBe(
+            true,
+        )
     })
 
     test('without zones, their labels go too, and numbers stay', () => {

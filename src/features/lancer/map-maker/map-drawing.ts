@@ -3,6 +3,8 @@ import type { Grid } from '@/lib/grid/types'
 import { mapObjects, zoneAreas } from './derive'
 import {
     TEXT_OUTLINE,
+    TOUCHING_LINE,
+    TOUCHING_LINE_OPACITY,
     ZONE_DASH,
     ZONE_EDGE,
     ZONE_EDGE_OPACITY,
@@ -14,6 +16,7 @@ import { mapLabels, type MapLabel, type MeasureLabel } from './map-labels'
 import { gridFor, type MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { ZONE_LETTER_SPACING } from './measure-label'
+import { touchingLinesPath } from './object-lines'
 import type { ExportLayers } from './page-settings'
 import { opacityOf, solidColor } from './palette'
 import { zoneDrawings, type ZoneDrawing } from './zone-outlines'
@@ -85,6 +88,20 @@ function gridLines(grid: Grid, color: string): PathShape {
     }
 }
 
+/** Nothing if no objects touch */
+function touchingLines(grid: Grid, tiles: MapContent['tiles']): PathShape[] {
+    const path = touchingLinesPath(grid, tiles, EXPORT_TILE_SIZE)
+    if (path === '') return []
+    return [
+        {
+            type: 'path',
+            path,
+            stroke: { color: '#000000', width: TOUCHING_LINE },
+            opacity: TOUCHING_LINE_OPACITY,
+        },
+    ]
+}
+
 function zoneLines({ color, outline, lines }: ZoneDrawing): PathShape[] {
     const inside = { type: 'path', clip: outline } as const
     return [
@@ -152,6 +169,7 @@ export function mapDrawing(
             fill: color,
             opacity,
         })),
+        ...(layers.borders ? touchingLines(grid, map.tiles) : []),
         ...labelsOf('number'),
         ...zones.flatMap(zoneLines),
         ...zones.map(({ outline }): PathShape => ({

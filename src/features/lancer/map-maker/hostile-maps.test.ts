@@ -131,6 +131,7 @@ describe('names that look like code', () => {
         expect(doc.name).toBe(name)
         const layers = {
             gridLines: true,
+            borders: true,
             zones: true,
             labels: true,
             objectNames: true,

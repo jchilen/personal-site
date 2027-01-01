@@ -63,6 +63,7 @@ test('export choices: anything missing or broken gets its default', () => {
     const defaults = {
         format: 'png',
         gridLines: true,
+        borders: true,
         transparentBackground: false,
         zones: true,
         labels: false,
@@ -73,6 +74,7 @@ test('export choices: anything missing or broken gets its default', () => {
     const chosen = {
         format: 'svg',
         gridLines: false,
+        borders: false,
         transparentBackground: true,
         zones: false,
         labels: true,
