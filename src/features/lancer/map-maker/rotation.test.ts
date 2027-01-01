@@ -133,7 +133,7 @@ describe('turning a placed object', () => {
             'Replaces 1 tile of Bunker.',
         )
         expect(turned(mapOf(LINE, unnamed), 1).notes.replaces).toBe(
-            'Replaces 1 tile of height 1.',
+            'Replaces 1 tile of Height 1.',
         )
         expect(turned(mapOf(LINE, other, unnamed), 1).notes.replaces).toBe(
             'Replaces 2 tiles of 2 objects.',
@@ -174,7 +174,7 @@ describe('turning a placed object', () => {
             turned(mapOf({ ...one, look: { ...WALL, name: undefined } }), 3)
                 .notes.loses,
         ).toBe(
-            '1 hex is off the map. Applying removes it, leaving a 1-hex object.',
+            '1 hex is off the map. Applying removes it, leaving a 1-hex Height 2.',
         )
     })
 

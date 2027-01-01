@@ -270,7 +270,7 @@ test('a map can be made, painted, resized and exported with only the keyboard', 
     const map = page.getByRole('application')
     await expect(map).toBeFocused()
     await keyboard.press('Enter')
-    await expectSays(page, 'Placed size ½')
+    await expectSays(page, 'Placed Size ½')
 
     // Another type from the legend, then a zone of its own
     await tabTo(page, brush(page, 'Size ½'))
@@ -281,7 +281,7 @@ test('a map can be made, painted, resized and exported with only the keyboard', 
     await tabTo(page, map)
     await keyboard.press('ArrowRight')
     await keyboard.press('Enter')
-    await expectSays(page, 'Placed size 1')
+    await expectSays(page, 'Placed Size 1')
     await tabTo(page, button(page, 'Add custom zone'))
     await keyboard.press('Enter')
     await expect(page.getByRole('textbox', { name: 'Name' })).toBeFocused()

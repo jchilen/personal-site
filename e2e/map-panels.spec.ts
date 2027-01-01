@@ -165,7 +165,7 @@ test.describe('in the desktop layout', () => {
             await expectAutoName(page, 'Height ½')
             await expect(brush(page, 'Height ½')).toBeChecked()
             await page.mouse.click(...(await spot(area, 5, 5)))
-            await expectSays(page, 'Placed height ½')
+            await expectSays(page, 'Placed Height ½')
 
             await footprint(page, '1 hex').click()
             await expectAutoName(page, 'Size ½')
@@ -177,7 +177,7 @@ test.describe('in the desktop layout', () => {
             const area = await openMap(page, { ...DEFAULT_MAP, tiles: [] })
             await brush(page, 'Size 1').click()
             await page.mouse.click(...(await spot(area, 3, 2)))
-            await expectSays(page, 'Placed size 1')
+            await expectSays(page, 'Placed Size 1')
             await nameField(page).fill('Crate')
             await tool(page, 'Draw').click()
             await nameField(page).fill('')
@@ -273,7 +273,7 @@ test.describe('in the desktop layout', () => {
             legend: [{ ...MAP.legend[2], height: 1, footprint: 2 }],
         })
         await page.mouse.click(...(await spot(area, 5, 5)))
-        await expectSays(page, 'Placed height 1')
+        await expectSays(page, 'Placed Height 1')
         await tool(page, 'Select').click()
         await page.mouse.click(...(await spot(area, 5, 5)))
         await button(page, 'Raise height').click()
@@ -416,7 +416,7 @@ test.describe('in the desktop layout', () => {
             await expect(brush(page, 'Height −2')).toBeChecked()
             await expectAutoName(page, 'Height −2')
             await page.mouse.click(...(await spot(area, 5, 5)))
-            await expectSays(page, 'Placed height −2')
+            await expectSays(page, 'Placed Height −2')
             const onMap = area.getByText('−2', { exact: true }).first()
             await expect(onMap).toBeVisible()
 

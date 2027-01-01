@@ -149,15 +149,14 @@ test.describe('with a mouse', () => {
         })
     }
 
-    test('tiles that end up off the map show in the ghost, and are left out', async ({
+    test('tiles that end up off the map show in red, and are left out', async ({
         page,
     }) => {
         const area = await selectHab(page)
         await drag(page, await spot(area, 2, 1), await spot(area, 0, 5))
-        await expect(page.getByTestId('off-the-map')).toHaveAttribute(
-            'fill',
-            '#ffb020',
-        )
+        await expect(
+            page.getByTestId('off-the-map').locator('path[stroke-dasharray]'),
+        ).toHaveAttribute('stroke', '#ff4d4d')
         await page.mouse.up()
         await expectTiles(page, 'Hab block', ['0,5', '1,5'])
         await page.keyboard.press('Control+z')

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import {
+    brush,
     COLS,
     expectNoAxeViolations,
     expectObjects,
@@ -566,3 +567,64 @@ test('each object in the list shows its footprint and its height', async ({
     await hook.getByText('33', { exact: true }).hover()
     await expect(page.getByRole('tooltip')).toHaveText('Height')
 })
+
+for (const kind of ['hex', 'square'] as const) {
+    test(`${kind} shapes of any size fill their icons`, async ({
+        page,
+        isMobile,
+    }) => {
+        const line = ['0,0', '1,0', '2,0', '3,0', '4,0', '5,0']
+        const shape = { kind, cells: line }
+        const types = [
+            { footprint: 1 },
+            { footprint: 2 },
+            { footprint: 4 },
+            { footprint: 'custom', shape },
+            { footprint: 'custom', shape, rotation: kind === 'hex' ? 60 : 90 },
+        ]
+        const map = mapWith()
+        await openMap(page, {
+            ...map,
+            grid: { ...map.grid, kind },
+            legend: types.map((type, i) => ({
+                ...WALL,
+                name: `Type ${i}`,
+                id: `${i}`,
+                ...type,
+            })),
+        })
+        if (isMobile) await button(page, 'Type 0 Objects').click()
+        // How much of an icon its shape takes up, and how far that is from its middle
+        const fit = (icon: Locator): Promise<number[]> =>
+            icon.evaluate((svg) => {
+                const box = svg.getBoundingClientRect()
+                const path = svg.querySelector('path')?.getBoundingClientRect()
+                if (!path) return []
+                const off = (a: DOMRect, b: DOMRect) => [
+                    a.x + a.width / 2 - b.x - b.width / 2,
+                    a.y + a.height / 2 - b.y - b.height / 2,
+                ]
+                return [
+                    Math.max(path.width, path.height) / box.width,
+                    ...off(path, box),
+                ].map((value) => Math.round(value * 10) / 10 + 0)
+            })
+        const icons = page
+            .getByRole('radiogroup', { name: 'Objects' })
+            .getByTestId('shape-icon')
+        await expect(icons).toHaveCount(types.length)
+        for (const icon of await icons.all())
+            await expect.poll(() => fit(icon)).toEqual([1, 0, 0])
+
+        await brush(page, 'Type 3').click()
+        if (isMobile) await page.getByRole('tab', { name: 'Selected' }).click()
+        const chip = page.getByRole('radio', { name: 'Edit custom shape' })
+        await expect
+            .poll(() => fit(chip.getByTestId('custom-shape-icon')))
+            .toEqual([1, 0, 0])
+        if (!isMobile)
+            await expect
+                .poll(() => fit(page.getByTestId('shape-icon').last()))
+                .toEqual([1, 0, 0])
+    })
+}

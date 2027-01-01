@@ -110,6 +110,19 @@ export function outlinePath(
     return edgesPath(grid, outlineEdges(grid, cells), tileSize)
 }
 
+/** A tile's corners, moved toward the middle of its visible part */
+export function insetCorners(
+    grid: Grid,
+    cell: Cell,
+    scale: number,
+): LatticePoint[] {
+    const middle = grid.labelPoint(cell)
+    return grid.corners(cell).map(({ x, y }) => ({
+        x: middle.x + (x - middle.x) * scale,
+        y: middle.y + (y - middle.y) * scale,
+    }))
+}
+
 /** An SVG path with each tile on its own, shrunk toward the middle of its visible part */
 export function insetTilesPath(
     grid: Grid,
@@ -119,17 +132,8 @@ export function insetTilesPath(
 ): string {
     return [...cells]
         .map((id) => {
-            const cell = parseCellId(id)
-            const middle = grid.labelPoint(cell)
-            const points = grid.corners(cell).map(({ x, y }) =>
-                pathPoint(
-                    grid,
-                    {
-                        x: middle.x + (x - middle.x) * scale,
-                        y: middle.y + (y - middle.y) * scale,
-                    },
-                    tileSize,
-                ),
+            const points = insetCorners(grid, parseCellId(id), scale).map(
+                (point) => pathPoint(grid, point, tileSize),
             )
             return `M${points.join('L')}Z`
         })

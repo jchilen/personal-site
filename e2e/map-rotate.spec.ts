@@ -91,7 +91,7 @@ test('turning shows a preview, and Apply makes it one undo step', async ({
     await expect(button(page, 'Copy')).toHaveCount(0)
     await expect(button(page, 'Cut')).toHaveCount(0)
     await expect(page.getByTestId('replaced-edge')).toHaveCount(0)
-    await expect(page.getByTestId('beyond-the-map')).toHaveCount(0)
+    await expect(page.getByTestId('off-the-map')).toHaveCount(0)
     await expectNoAxeViolations(page)
 
     // Nothing's changed yet
@@ -217,7 +217,7 @@ test('hexes past the edge come into view, and Apply removes them', async ({
             '2 hexes are off the map. Applying removes them, leaving a 2-hex Wall.',
         ),
     ).toBeVisible()
-    const beyond = page.getByTestId('beyond-the-map')
+    const beyond = page.getByTestId('off-the-map')
     // Without the width of its dashes, which the locator's own box has too
     const top = (shape: Locator): Promise<number> =>
         shape.evaluate((element) => element.getBoundingClientRect().top)

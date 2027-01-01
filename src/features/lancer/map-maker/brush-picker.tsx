@@ -47,7 +47,7 @@ import {
     heightLabel,
 } from './map-text'
 import { solidColor } from './palette'
-import { FootprintIcon, TypeSwatch } from './swatches'
+import { CustomShapeIcon, TypeSwatch } from './swatches'
 import { IconButton } from './toolbar-parts'
 import { typeFootprint, type Brush, type BrushChoice } from './tools'
 import { TrashButton } from './trash-button'
@@ -537,7 +537,7 @@ function DropArea({ newType }: { newType: TypeFromObject }) {
             {text()}
             <span className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span style={{ color: solidColor(color) }}>
-                    <FootprintIcon kind={shape.kind} footprint={shape} />
+                    <CustomShapeIcon {...shape} />
                 </span>
                 {footprintLabel(shape.kind, shape)}
             </span>

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { outlinePath } from '@/lib/grid/outline'
 import type { CellId, Grid, LatticePoint } from '@/lib/grid/types'
+import { DashedPath, WarningPath } from './landing-lines'
 import { mapLabels } from './map-labels'
 import {
     Labels,
@@ -9,7 +10,6 @@ import {
     ZoneLines,
     ZoneTints,
 } from './map-layers'
-import { MAP_LINE, MAP_LINE_EDGE } from './map-lines'
 import type { MapPointer } from './map-pointer'
 import type { MapDoc } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
@@ -250,60 +250,37 @@ function LandingOutline({
         ? tilesToReplace(tiles, cells, fill, { merges, painted })
         : []
     const replaces = replaced.length > 0
-    function color(): string | undefined {
-        if (!brush) return REMOVAL_COLOR
-        if (!fill || !replaces) return undefined
-        return warningColor(
-            [fill.color, ...colorsOn(tiles, replaced)],
-            background,
-        )
-    }
     return (
         <g data-testid="landing" data-replaces={replaces || undefined}>
-            <DashedOutline grid={grid} cells={new Set(cells)} color={color()} />
+            {fill && replaces ? (
+                <WarningPath
+                    d={outlinePath(grid, new Set(cells), EXPORT_TILE_SIZE)}
+                    color={warningColor(
+                        [fill.color, ...colorsOn(tiles, replaced)],
+                        background,
+                    )}
+                />
+            ) : (
+                <DashedOutline
+                    grid={grid}
+                    cells={new Set(cells)}
+                    color={brush ? undefined : REMOVAL_COLOR}
+                />
+            )}
         </g>
     )
 }
 
-type DashedPathProps = {
-    d: string
-    /** Left out, it's the map's usual line */
-    color?: string
-}
-
-export function DashedOutline({
+function DashedOutline({
     grid,
     cells,
     color,
-}: TilesProps & Pick<DashedPathProps, 'color'>) {
+}: TilesProps & { color?: string }) {
     return (
         <DashedPath
             d={outlinePath(grid, cells, EXPORT_TILE_SIZE)}
             color={color}
         />
-    )
-}
-
-export function DashedPath({ d, color }: DashedPathProps) {
-    return (
-        <g fill="none">
-            {/* An edge underneath, so it shows over any fill */}
-            <path
-                d={d}
-                stroke={color ? '#000000' : MAP_LINE_EDGE}
-                strokeOpacity={0.5}
-                strokeWidth={4}
-                vectorEffect="non-scaling-stroke"
-            />
-            <path
-                d={d}
-                stroke={color ?? MAP_LINE}
-                strokeOpacity={0.85}
-                strokeWidth={2}
-                strokeDasharray="6 4"
-                vectorEffect="non-scaling-stroke"
-            />
-        </g>
     )
 }
 

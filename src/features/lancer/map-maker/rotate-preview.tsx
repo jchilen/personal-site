@@ -1,16 +1,14 @@
 import { useEffect, useMemo } from 'react'
 import { cellId } from '@/lib/grid/cells'
-import { edgesPath, outlineEdges, type OutlineEdge } from '@/lib/grid/outline'
-import type { Cell, CellId, Grid, LatticePoint } from '@/lib/grid/types'
+import type { Cell, Grid } from '@/lib/grid/types'
 import { roomFor } from './custom-shapes'
 import type { MapObject } from './derive'
+import { DashedPath, OffTheMapTiles, WarningPath } from './landing-lines'
 import { mapLabels } from './map-labels'
 import { Labels, ObjectBorders, ObjectFills } from './map-layers'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { measureLabel } from './measure-label'
-import { REMOVAL_COLOR } from './palette'
-import { DashedPath } from './placement-preview'
-import { RemovalHatch } from './removal-hatch'
+import { landingPaths, offTheMap, type OffTheMap } from './off-the-map'
 import type { Rotation, Turned } from './rotation'
 import type { MapBox } from './viewport'
 import type { Viewport } from './viewport-store'
@@ -63,7 +61,7 @@ export function RotatePreview({
         [grid, objects, rest, showNames],
     )
     const beyond = useMemo(
-        () => offTheMap(grid, rotation, turned.dropped),
+        () => pastTheEdge(grid, rotation, turned.dropped),
         [grid, rotation, turned],
     )
     // The hexes past the edge can't be seen while the map fills the space it has
@@ -72,17 +70,11 @@ export function RotatePreview({
     }, [viewport, beyond])
     useEffect(() => () => viewport.makeRoom(null), [viewport])
 
-    // Each side of a hex has one color, or the dashes of two would fill each other's gaps
-    const landed = new Set(turned.tiles.keys())
-    const replaced = outlineEdges(grid, turned.replaced)
-    const replacedSides = new Set(replaced.map((edge) => sideKey(edge)))
-    const beyondSides = new Set(
-        beyond?.edges.map((edge) => sideKey(edge, beyond.shift)),
-    )
-    const clear = outlineEdges(grid, landed).filter(
-        (edge) =>
-            !replacedSides.has(sideKey(edge)) &&
-            !beyondSides.has(sideKey(edge)),
+    const paths = landingPaths(
+        grid,
+        new Set(turned.tiles.keys()),
+        turned.replaced,
+        beyond,
     )
     const started = [object]
     return (
@@ -94,97 +86,51 @@ export function RotatePreview({
             <ObjectFills grid={grid} objects={objects} />
             <ObjectBorders grid={grid} objects={objects} />
             <Labels labels={labels} viewport={viewport} />
-            {beyond && (
-                <g transform={beyond.transform} data-testid="beyond-the-map">
-                    <RemovalHatch grid={beyond.grid} cells={beyond.cells} />
-                    <DashedPath
-                        d={edgesPath(
-                            beyond.grid,
-                            beyond.edges.filter(
-                                (edge) =>
-                                    !replacedSides.has(
-                                        sideKey(edge, beyond.shift),
-                                    ),
-                            ),
-                            EXPORT_TILE_SIZE,
-                        )}
-                        color={REMOVAL_COLOR}
-                    />
-                </g>
-            )}
+            {beyond && <OffTheMapTiles beyond={beyond} edge={paths.beyond} />}
             <g data-testid="turned-edge">
-                <DashedPath d={edgesPath(grid, clear, EXPORT_TILE_SIZE)} />
+                <DashedPath d={paths.clear} />
             </g>
-            {replaced.length > 0 && (
+            {paths.replaced && (
                 <g data-testid="replaced-edge">
-                    <DashedPath
-                        d={edgesPath(grid, replaced, EXPORT_TILE_SIZE)}
-                        color={turned.warning}
-                    />
+                    <WarningPath d={paths.replaced} color={turned.warning} />
                 </g>
             )}
         </g>
     )
 }
 
-const IN_PLACE: LatticePoint = { x: 0, y: 0 }
-
-/** The same for the tiles on both sides of it */
-function sideKey({ from, to }: OutlineEdge, { x, y } = IN_PLACE): string {
-    return [from, to]
-        .map((point) => `${point.x + x},${point.y + y}`)
-        .sort()
-        .join(' ')
-}
-
-type Beyond = {
-    grid: Grid
-    cells: ReadonlySet<CellId>
-    edges: readonly OutlineEdge[]
-    /** From that grid's spots to the map's */
-    shift: LatticePoint
-    transform: string
-    /** Where they are, in the map's pixels */
-    box: MapBox
-}
-
-/** Tiles past the map's edge, on a larger grid that has them. Null if there are none */
-function offTheMap(
+/** Hexes past the edge, and the space they take in the map's pixels. Null if there are none */
+function pastTheEdge(
     mapGrid: Grid,
     { kind, pivot }: Rotation,
     dropped: readonly Cell[],
-): Beyond | null {
+): (OffTheMap & { box: MapBox }) | null {
     if (dropped.length === 0) return null
     const reach = Math.max(
         ...dropped.map((cell) => mapGrid.distance(pivot, cell)),
     )
     const { grid, center } = roomFor(kind, reach)
     const cells = dropped.map((cell) => grid.carry(cell, pivot, center))
-    const ids = new Set(cells.map(cellId))
-
-    const [here, there] = [mapGrid.center(pivot), grid.center(center)]
-    const shift = { x: here.x - there.x, y: here.y - there.y }
-    const pixels = mapGrid.toPixels(here, EXPORT_TILE_SIZE)
-    const from = grid.toPixels(there, EXPORT_TILE_SIZE)
-    const [dx, dy] = [pixels.x - from.x, pixels.y - from.y]
+    const beyond = offTheMap(
+        mapGrid,
+        pivot,
+        { grid, anchor: center },
+        new Set(cells.map(cellId)),
+    )
+    const { offset } = beyond
     const corners = cells
         .flatMap(grid.corners)
         .map((corner) => grid.toPixels(corner, EXPORT_TILE_SIZE))
-    const x = Math.min(...corners.map((corner) => corner.x)) + dx - SPARE
-    const y = Math.min(...corners.map((corner) => corner.y)) + dy - SPARE
+    const xs = corners.map((corner) => corner.x + offset.x)
+    const ys = corners.map((corner) => corner.y + offset.y)
+    const [x, y] = [Math.min(...xs) - SPARE, Math.min(...ys) - SPARE]
     return {
-        grid,
-        cells: ids,
-        edges: outlineEdges(grid, ids),
-        shift,
-        transform: `translate(${dx} ${dy})`,
+        ...beyond,
         box: {
             x,
             y,
-            width:
-                Math.max(...corners.map((corner) => corner.x)) + dx + SPARE - x,
-            height:
-                Math.max(...corners.map((corner) => corner.y)) + dy + SPARE - y,
+            width: Math.max(...xs) + SPARE - x,
+            height: Math.max(...ys) + SPARE - y,
         },
     }
 }

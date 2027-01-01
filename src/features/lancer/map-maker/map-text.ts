@@ -172,11 +172,6 @@ export function titleOf(named: Named): string {
     return named.name ?? autoName(named)
 }
 
-/** The same partway through a sentence: "Hab block" or "size 2" */
-export function titleInText(named: Named): string {
-    return named.name ?? autoName(named).toLowerCase()
-}
-
 /** "EZ, Extraction Zone", or just the name when there's no abbreviation */
 export function zoneTitle(zone: ZoneKey): string {
     const { label, name } = zoneLook(zone)
@@ -189,17 +184,16 @@ export function thingTitle(thing: Thing): string {
         : zoneTitle(thing.zone)
 }
 
+/** The same partway through a sentence, where a zone goes by what's on its chip */
 export function thingInText(thing: Thing): string {
     return thing.layer === 'object'
-        ? titleInText(thing.object)
+        ? titleOf(thing.object)
         : zoneLook(thing.zone).label
 }
 
 /** How the menu names one tile: "Just this tile of Height 2", or "...of EZ" */
 export function justThisTile(thing: Thing): string {
-    const whole =
-        thing.layer === 'object' ? thingTitle(thing) : thingInText(thing)
-    return `just this tile of ${whole}`
+    return `just this tile of ${thingInText(thing)}`
 }
 
 /** A footprint's size: "1 hex", "7 hexes", or "9 squares" */
@@ -271,7 +265,7 @@ export function rotationNotes(
     const [first] = replacedObjects
     const from =
         replacedObjects.length === 1
-            ? titleInText(first)
+            ? titleOf(first)
             : counted(replacedObjects.length, 'object')
     return {
         replaces:
@@ -289,7 +283,7 @@ export function rotationNotes(
     }
 
     function whatsLeft(): string {
-        const name = object.name ?? 'object'
+        const name = titleOf(object)
         if (landed.length > 1) return `${landed.length} pieces of ${name}`
         const { size } = tiles
         // Eight, eleven, eighteen, and the eighties
@@ -323,7 +317,7 @@ export function describeTile(
     const id = cellId(cell)
     const object = objects.find(({ cells }) => cells.has(id))
     const contents = [
-        ...(object ? [titleInText(object)] : []),
+        ...(object ? [titleOf(object)] : []),
         // Without a name, that already says it
         ...(object?.name ? [heightTitle(object.height).toLowerCase()] : []),
         ...areas

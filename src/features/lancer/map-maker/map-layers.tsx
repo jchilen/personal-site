@@ -4,6 +4,7 @@ import type { Grid } from '@/lib/grid/types'
 import type { MapObject, ZoneArea } from './derive'
 import {
     TEXT_OUTLINE,
+    lineSize,
     TOUCHING_LINE,
     TOUCHING_LINE_OPACITY,
     ZONE_DASH,
@@ -32,11 +33,6 @@ import { zoneDrawings, type ZoneDash, type ZoneDrawing } from './zone-outlines'
 
 // Smaller than this on screen, text is only specks
 const SMALLEST_READABLE = 7
-
-// --zone-scale enlarges lines and glows when zoomed out, so they stay visible
-function lineSize(size: number): string {
-    return `calc(${size}px * var(--zone-scale))`
-}
 
 type MapLayersProps = {
     grid: Grid

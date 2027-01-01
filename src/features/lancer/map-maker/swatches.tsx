@@ -1,12 +1,13 @@
 import { useId } from 'react'
 import { cn } from 'cn'
 import { cellId, parseCellId } from '@/lib/grid/cells'
-import { insetTilesPath } from '@/lib/grid/outline'
+import { insetCorners, insetTilesPath } from '@/lib/grid/outline'
 import type { CellId, Grid } from '@/lib/grid/types'
 import { CheckerPattern } from './checker-pattern'
 import { CHECKER_SIZE } from './checkered'
 import {
     gridFor,
+    type CustomShape,
     type GridKind,
     type GridSize,
     type LegendType,
@@ -72,10 +73,29 @@ export function ObjectSwatch({
 }
 
 const SHAPE_SIZE = 32
-// So that a single tile is a good size, without looking as large as a big shape
-const SHAPE_TILES_ACROSS = 1.7
 // With more tiles than this across, the gaps between them are too thin to draw
 const MOST_TILES_WITH_GAPS = 12
+
+/** Some tiles drawn as large as fits in a square icon, and where they end up in it */
+function fitTiles(
+    grid: Grid,
+    cells: ReadonlySet<CellId>,
+    size: number,
+): { d: string; viewBox: string } {
+    const whole = boundsOf(grid, cells)
+    const fill =
+        Math.max(whole.width, whole.height) > MOST_TILES_WITH_GAPS
+            ? 1
+            : ICON_TILE_FILL
+    const { left, top, width, height } = boundsOf(grid, cells, fill)
+    const tileSize = size / Math.max(width, height)
+    const x = (left + width / 2) * tileSize - size / 2
+    const y = (top + height / 2) * tileSize - size / 2
+    return {
+        d: insetTilesPath(grid, cells, tileSize, fill),
+        viewBox: `${x} ${y} ${size} ${size}`,
+    }
+}
 
 /** Some tiles in an object's color */
 function ShapeSwatch({
@@ -91,20 +111,10 @@ function ShapeSwatch({
 }) {
     const checker = useId()
     const opacity = opacityOf(color)
-    const { left, top, width, height } = boundsOf(grid, [...cells])
-    const across = Math.max(SHAPE_TILES_ACROSS, width, height)
-    const tileSize = SHAPE_SIZE / across
-    const d = insetTilesPath(
-        grid,
-        cells,
-        tileSize,
-        across > MOST_TILES_WITH_GAPS ? 1 : ICON_TILE_FILL,
-    )
-    const x = (left + width / 2) * tileSize - SHAPE_SIZE / 2
-    const y = (top + height / 2) * tileSize - SHAPE_SIZE / 2
+    const { d, viewBox } = fitTiles(grid, cells, SHAPE_SIZE)
     return (
         <svg
-            viewBox={`${x} ${y} ${SHAPE_SIZE} ${SHAPE_SIZE}`}
+            viewBox={viewBox}
             aria-hidden="true"
             data-testid="shape-icon"
             className={cn('size-8 shrink-0', className)}
@@ -190,14 +200,14 @@ const ICON_TILES_ACROSS = 3
 // How much of each tile is filled in, which leaves gaps that show it's made of tiles
 const ICON_TILE_FILL = 0.86
 
-/** The box around some tiles, in tile widths */
+/** The box around some tiles, in tile widths, with each shrunk to this part of its size */
 function boundsOf(
     grid: Grid,
-    cells: readonly CellId[],
+    cells: ReadonlySet<CellId>,
+    fill = 1,
 ): { left: number; top: number; width: number; height: number } {
-    const corners = cells
-        .map(parseCellId)
-        .flatMap(grid.corners)
+    const corners = [...cells]
+        .flatMap((id) => insetCorners(grid, parseCellId(id), fill))
         .map((corner) => grid.toPixels(corner, 1))
     const left = corners.reduce((least, { x }) => Math.min(least, x), Infinity)
     const top = corners.reduce((least, { y }) => Math.min(least, y), Infinity)
@@ -219,7 +229,7 @@ export function FootprintIcon({
 }) {
     const { grid, cells } = footprintShape(kind, footprint)
     const tiles = [...cells].map(parseCellId)
-    const { left, top, width, height } = boundsOf(grid, [...cells])
+    const { left, top, width, height } = boundsOf(grid, cells)
     const tileSize = ICON_SIZE / Math.max(ICON_TILES_ACROSS, width, height)
     const center = {
         x: (left + width / 2) * tileSize,
@@ -248,6 +258,23 @@ export function FootprintIcon({
                     />
                 )
             })}
+        </svg>
+    )
+}
+
+/** A custom footprint's shape, filling the icon */
+export function CustomShapeIcon({ kind, cells }: CustomShape) {
+    const shape = footprintShape(kind, { cells })
+    const { d, viewBox } = fitTiles(shape.grid, shape.cells, ICON_SIZE)
+    return (
+        <svg
+            viewBox={viewBox}
+            aria-hidden="true"
+            fill="currentColor"
+            className="size-6"
+            data-testid="custom-shape-icon"
+        >
+            <path d={d} />
         </svg>
     )
 }

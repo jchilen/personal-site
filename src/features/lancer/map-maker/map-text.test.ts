@@ -10,7 +10,6 @@ import {
     autoName,
     selectionInText,
     selectionTitle,
-    titleInText,
     titleOf,
     zoneTitle,
     exportSizeLabel,
@@ -57,9 +56,9 @@ describe('describeTile', () => {
     test('gives the coordinates first, then what is there', () => {
         const object = { cells, color: '#eab308', height: 2 as const }
         expect(describeTile(cell, [], [])).toBe('13, 8, empty')
-        expect(describeTile(cell, [object], [])).toBe('13, 8, height 2')
+        expect(describeTile(cell, [object], [])).toBe('13, 8, Height 2')
         expect(describeTile(cell, [{ ...object, footprint: 2 }], [])).toBe(
-            '13, 8, size 2',
+            '13, 8, Size 2',
         )
         expect(
             describeTile(
@@ -80,7 +79,6 @@ describe('names for what’s on the map', () => {
     test('objects go by name, or by height without one', () => {
         const unnamed = { color: '#eab308', height: 'half' as const }
         expect(titleOf(unnamed)).toBe('Height ½')
-        expect(titleInText(unnamed)).toBe('height ½')
         expect(titleOf({ ...unnamed, height: 2 })).toBe('Height 2')
         expect(titleOf({ ...unnamed, name: 'Rubble' })).toBe('Rubble')
     })
@@ -127,8 +125,6 @@ describe('names for what’s on the map', () => {
             'Size 2',
             'Size 3',
         ])
-        expect(titleInText(DEFAULT_LEGEND[2])).toBe('size 2')
-        expect(titleInText({ ...DEFAULT_LEGEND[2], name: 'Hab' })).toBe('Hab')
     })
 
     test('selections are counted by kind, or by tile', () => {
@@ -141,8 +137,8 @@ describe('names for what’s on the map', () => {
         const zone: Thing = { layer: 'zone', zone: 'EZ', cells }
         const says = (...selected: Selected[]): string =>
             selectionInText(selected)
-        expect(says(pick(object))).toBe('height 2')
-        expect(says(pick(object, cells))).toBe('1 tile of height 2')
+        expect(says(pick(object))).toBe('Height 2')
+        expect(says(pick(object, cells))).toBe('1 tile of Height 2')
         expect(says(pick(object), pick(object))).toBe('2 objects')
         expect(says(pick(object), pick(object), pick(zone))).toBe(
             '2 objects and 1 zone',
@@ -160,7 +156,7 @@ describe('names for what’s on the map', () => {
         const zone: Thing = { layer: 'zone', zone: 'EZ', cells }
         expect(selectionTitle([pick(object)])).toBe('Height 2')
         expect(selectionTitle([pick(zone)])).toBe('Extraction Zone')
-        expect(selectionTitle([pick(object, cells)])).toBe('1 tile of height 2')
+        expect(selectionTitle([pick(object, cells)])).toBe('1 tile of Height 2')
         expect(selectionTitle([pick(object), pick(object)])).toBe('2 objects')
     })
 

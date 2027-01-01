@@ -25,7 +25,7 @@ import { loadRecentColors, storeRecentColor } from './page-settings-storage'
 import type { ColorChange } from './palette'
 import { pictureClass } from './panel-styles'
 import { DESKTOP_QUERY } from './screen-sizes'
-import { FootprintIcon, NewShapeIcon } from './swatches'
+import { CustomShapeIcon, FootprintIcon, NewShapeIcon } from './swatches'
 import { useEyedropper } from './use-eyedropper'
 
 // Most of the page's code, so it's downloaded only once a color button is about to be used
@@ -105,10 +105,7 @@ export function FootprintField({
                             className={itemClass}
                         >
                             {custom.shape ? (
-                                <FootprintIcon
-                                    kind={kind}
-                                    footprint={custom.shape}
-                                />
+                                <CustomShapeIcon {...custom.shape} />
                             ) : (
                                 <NewShapeIcon kind={kind} />
                             )}

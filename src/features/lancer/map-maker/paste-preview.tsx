@@ -1,6 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { cellId, parseCellId } from '@/lib/grid/cells'
-import { outlinePath } from '@/lib/grid/outline'
 import type { CellId, Grid, LatticePoint } from '@/lib/grid/types'
 import {
     copyShape,
@@ -9,6 +8,7 @@ import {
     type MapCopy,
 } from './clipboard'
 import { mapObjects, zoneAreas } from './derive'
+import { DashedPath, OffTheMapTiles, WarningPath } from './landing-lines'
 import { mapLabels } from './map-labels'
 import {
     Labels,
@@ -24,12 +24,14 @@ import { EXPORT_TILE_SIZE } from './map-text'
 import { measureLabel } from './measure-label'
 import { tileUnder, type Move } from './move'
 import { colorsOn, type Merges } from './objects'
-import { WARNING_COLOR, warningColor } from './palette'
-import { DashedOutline, Floating } from './placement-preview'
+import { landingPaths, offTheMap } from './off-the-map'
+import { warningColor } from './palette'
+import { Floating } from './placement-preview'
 import type { Viewport } from './viewport-store'
 import { zoneDrawings } from './zone-outlines'
 
 const MIDDLE: LatticePoint = { x: 0, y: 0 }
+const NONE: ReadonlySet<CellId> = new Set()
 
 type PastePreviewProps = {
     map: MapContent
@@ -79,7 +81,7 @@ export function PastePreview({
         const { content, grid, anchor, place } = copyShape({ ...copy, zones })
         const tileCenter = grid.center(anchor)
         const middle = { x: tileCenter.x + grip.x, y: tileCenter.y + grip.y }
-        return { content, place, held: { grid, middle, tileCenter } }
+        return { content, place, held: { grid, anchor, middle, tileCenter } }
     }, [copy, noRoom, grip])
 
     const replaces = landing !== null && landing.replaced.length > 0
@@ -91,10 +93,30 @@ export function PastePreview({
             ],
             map.colors.background,
         )
-    const landed = landing && [
-        ...landing.tiles.keys(),
-        ...[...landing.zones.values()].flatMap((cells) => [...cells]),
-    ]
+    const lines = useMemo(() => {
+        if (!over || !landing) return null
+        const landed = new Set([
+            ...landing.tiles.keys(),
+            ...[...landing.zones.values()].flatMap((cells) => [...cells]),
+        ])
+        const { place, held } = shape
+        const beyond =
+            landing.dropped.length > 0
+                ? offTheMap(
+                      grid,
+                      parseCellId(over),
+                      held,
+                      new Set(landing.dropped.map(place)),
+                  )
+                : null
+        // The warning goes around everything that lands, not only what's replaced
+        const warned = landing.replaced.length > 0 ? landed : NONE
+        return {
+            landed,
+            beyond,
+            paths: landingPaths(grid, landed, warned, beyond),
+        }
+    }, [grid, over, landing, shape])
     return (
         <g data-testid="paste-preview">
             <Floating
@@ -110,26 +132,23 @@ export function PastePreview({
                     showNames={showNames}
                     viewport={viewport}
                 />
-                {landing && landing.dropped.length > 0 && (
-                    <path
-                        d={outlinePath(
-                            shape.held.grid,
-                            new Set(landing.dropped.map(shape.place)),
-                            EXPORT_TILE_SIZE,
-                        )}
-                        fill={WARNING_COLOR}
-                        fillRule="evenodd"
-                        data-testid="off-the-map"
-                    />
-                )}
             </Floating>
-            {landing && landed && landed.length > 0 && (
+            {lines?.beyond && (
+                <OffTheMapTiles
+                    beyond={lines.beyond}
+                    edge={lines.paths.beyond}
+                />
+            )}
+            {lines && lines.landed.size > 0 && (
                 <g data-testid="landing" data-replaces={replaces || undefined}>
-                    <DashedOutline
-                        grid={grid}
-                        cells={new Set<CellId>(landed)}
-                        color={replaces ? warning() : undefined}
-                    />
+                    {replaces ? (
+                        <WarningPath
+                            d={lines.paths.replaced}
+                            color={warning()}
+                        />
+                    ) : (
+                        <DashedPath d={lines.paths.clear} />
+                    )}
                 </g>
             )}
         </g>

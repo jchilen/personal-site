@@ -268,7 +268,7 @@ test.describe('with a mouse and keyboard', () => {
         })
     }
 
-    test('tiles that would be off the map show in the ghost, and are left out', async ({
+    test('tiles that would be off the map show in red, and are left out', async ({
         page,
     }) => {
         const area = await openMap(page, MAP)
@@ -278,7 +278,9 @@ test.describe('with a mouse and keyboard', () => {
         await expect(ghost(page)).toBeVisible()
         await expect(offTheMap).toHaveCount(0)
         await page.mouse.move(...(await spot(area, 0, 5)))
-        await expect(offTheMap).toHaveAttribute('fill', '#ffb020')
+        await expect(
+            offTheMap.locator('path[stroke-dasharray]'),
+        ).toHaveAttribute('stroke', '#ff4d4d')
         await click(page, area, 0, 5)
         await expectTiles(page, 'Hab block', [...HAB_TILES, '0,5', '1,5'])
     })

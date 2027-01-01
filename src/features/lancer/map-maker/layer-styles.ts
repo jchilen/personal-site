@@ -11,6 +11,16 @@ export const ZONE_DASH = 7
 export const TOUCHING_LINE = 3
 export const TOUCHING_LINE_OPACITY = 0.7
 
+/** --zone-scale enlarges lines and glows when zoomed out, so they stay visible */
+export function lineSize(size: number): string {
+    return `calc(${size}px * var(--zone-scale))`
+}
+
+// Around what would be replaced, in map pixels. It scales with the tiles, like borders, but zoomed out
+// it stays about 3 pixels thick on screen, and its dashes keep their proportions
+export const WARNING_LINE = `max(8px, ${lineSize(4)})`
+export const WARNING_DASHES = `max(20px, ${lineSize(10)}) max(12px, ${lineSize(6)})`
+
 export const ZONE_GLOW_OPACITY = 0.3
 export const ZONE_EDGE_OPACITY = 0.8
 

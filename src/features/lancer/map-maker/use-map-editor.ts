@@ -37,7 +37,7 @@ import {
     mapSizeLabel,
     selectionInText,
     tileCount,
-    titleInText,
+    titleOf,
 } from './map-text'
 import { landMove, startMove, tileUnder, type Move } from './move'
 import { mergeOf, type ObjectMerge } from './merge-objects'
@@ -450,7 +450,7 @@ export function useMapEditor(
         const placed =
             target.layer === 'zone'
                 ? zoneLook(target.zone).label
-                : titleInText(target.type)
+                : titleOf(target.type)
         announce(`Placed ${placed}`)
     }
 
@@ -706,7 +706,7 @@ export function useMapEditor(
             merges: merges.place,
         })
         setSelection((last) => ({ ...last, id: last.id + 1, parts: landed }))
-        announce(`Rotated ${titleInText(rotation.object)}`)
+        announce(`Rotated ${titleOf(rotation.object)}`)
     }
 
     function mergeSelected(): void {
