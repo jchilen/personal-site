@@ -135,7 +135,7 @@ test('object types go from one map to another, and doubles are skipped', async (
     expect(name).toBe('frontiers-object-types.json')
     expect(JSON.parse(text)).toEqual({
         kind: 'object-types',
-        version: 2,
+        version: 3,
         types: [CRATES, HAB],
     })
 

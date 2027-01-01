@@ -12,6 +12,7 @@ import { Hint } from '@/components/hint'
 import { reducedMotionClass } from '@/components/motion-styles'
 import { PanelHeader } from '@/components/panel-header'
 import { Button } from '@/components/ui/button'
+import { BorderField } from './border-field'
 import { zonesWithoutRoom, type MapCopy } from './clipboard'
 import { HeightField } from './height-field'
 import { shortcutLabel } from './input-mapping'
@@ -311,6 +312,12 @@ function LegendTypeDetails({
                     edit({ color: recolor(type.color, change) }, run)
                 }
             />
+            <BorderField
+                border={type.border}
+                color={type.color}
+                eyedropper={editor.eyedropper}
+                onChange={(border, run) => edit({ border }, run)}
+            />
             <DeleteButton
                 buttonRef={deleteTypeRef}
                 label="Delete type"
@@ -512,6 +519,14 @@ function WholeDetails(props: SelectionDetailsProps) {
                     eyedropper={editor.eyedropper}
                     colors={[object.color]}
                     onChange={(change, run) => editor.editSelected(change, run)}
+                />
+                <BorderField
+                    border={object.border}
+                    color={object.color}
+                    eyedropper={editor.eyedropper}
+                    onChange={(border, run) =>
+                        editor.editSelected({ border }, run)
+                    }
                 />
                 <CopyAndCut {...props} />
                 <DeleteButton

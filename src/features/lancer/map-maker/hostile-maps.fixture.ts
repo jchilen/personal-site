@@ -2,7 +2,8 @@
 // rejected whole. Only test files import this
 
 const TILE = { color: '#137ece', height: 2, lastNumber: 2 }
-const OBJECT_TYPE = { ...TILE, footprint: 2 }
+const BORDER = { style: 'double', thickness: 'M', color: '#0a3f6780' }
+const OBJECT_TYPE = { ...TILE, footprint: 2, border: BORDER }
 const LEGEND_TYPE = { id: 'a', ...OBJECT_TYPE }
 const CUSTOM_ZONE = { name: 'Fire', color: '#ff88001a', stampSize: 3 }
 const ZONE_TYPE = { id: 'z', ...CUSTOM_ZONE }
@@ -17,7 +18,7 @@ export const VALID_SAVE = {
         ['0,0', { ...TILE, name: 'Crate', footprint: 1, object: 1 }],
         ['1,0', { ...TILE, object: 1 }],
         // It touches the other one and looks the same
-        ['0,1', { ...TILE, object: 2 }],
+        ['0,1', { ...TILE, object: 2, border: BORDER }],
         [
             '-1,1',
             {
@@ -183,6 +184,40 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
             ],
         }),
     ],
+
+    [
+        'an object with two borders',
+        saveWith({
+            tiles: [
+                ['0,0', { ...TILE, object: 1, border: BORDER }],
+                ['1,0', { ...TILE, object: 1 }],
+            ],
+        }),
+    ],
+    ...[
+        null,
+        'solid',
+        [],
+        {},
+        { ...BORDER, style: 'none' },
+        { ...BORDER, style: 'dotted' },
+        { ...BORDER, style: undefined },
+        { ...BORDER, thickness: 'XL' },
+        { ...BORDER, thickness: 5 },
+        { ...BORDER, color: null },
+        { ...BORDER, color: URL_COLOR },
+        { ...BORDER, color: '#fff' },
+        { ...BORDER, color: '#ffffff81' },
+    ].flatMap((border) => [
+        [
+            `an object with the border ${JSON.stringify(border)}`,
+            withTile({ border }),
+        ] as const,
+        [
+            `a type with the border ${JSON.stringify(border)}`,
+            withType({ border }),
+        ] as const,
+    ]),
 
     // The grid
     ['a 51 × 51 map', withGrid({ cols: 51, rows: 51 })],
@@ -459,14 +494,14 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
 /** A file with only object types, which loads */
 export const VALID_OBJECT_TYPES = {
     kind: 'object-types',
-    version: 2,
+    version: 3,
     types: [{ ...OBJECT_TYPE, name: 'Hab' }, OBJECT_TYPE],
 }
 
 /** A file with only custom zones, which loads */
 export const VALID_ZONE_TYPES = {
     kind: 'custom-zones',
-    version: 2,
+    version: 3,
     types: [CUSTOM_ZONE],
 }
 

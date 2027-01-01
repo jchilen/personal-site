@@ -106,8 +106,9 @@ type PressOptions = {
     isDouble?: boolean
 }
 
-/** Changes to what's selected. Several objects can only change their color and opacity */
-export type SelectedChanges = Partial<Pick<TileFill, 'name'>> & ColorChange
+/** Changes to what's selected. Several objects can only change their color and opacity, and only objects have a border */
+export type SelectedChanges = Partial<Pick<TileFill, 'name' | 'border'>> &
+    ColorChange
 
 export type MapEditor = BrushControls & {
     /** Takes colors from the map for the color picker */
@@ -321,7 +322,8 @@ export function useMapEditor(
         if (target.layer === 'zone') {
             return dispatch({ type: 'paintZone', zone: target.zone, cells })
         }
-        const { color, height, lastNumber, name, footprint } = target.type
+        const { color, height, lastNumber, name, border, footprint } =
+            target.type
         dispatch({
             type: 'paintTiles',
             cells,
@@ -330,6 +332,7 @@ export function useMapEditor(
                 height,
                 lastNumber,
                 name,
+                border,
                 // Only a stamp has the type's footprint, so only it can be "Size 2"
                 footprint: isStamp ? footprint : undefined,
             },
@@ -575,7 +578,9 @@ export function useMapEditor(
     function editSelected(changes: SelectedChanges, run = 0): void {
         const [first] = selected
         if (!first) return
-        const field = 'name' in changes ? 'name' : 'color'
+        const field =
+            (['name', 'border'] as const).find((field) => field in changes) ??
+            'color'
         const group = `${field} ${selection.id} ${run}`
 
         const objects = selected.filter(({ thing }) => thing.layer === 'object')

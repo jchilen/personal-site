@@ -15,13 +15,14 @@ import {
 } from './layer-styles'
 import { MapBackground } from './map-background'
 import { mapLabels, type MapLabel } from './map-labels'
-import type { MapContent } from './map-state'
+import type { Border, MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import {
     MAP_FONT_WEIGHT,
     measureLabel,
     ZONE_LETTER_SPACING,
 } from './measure-label'
+import { borderColor, borderLines } from './object-borders'
 import { touchingLinesPath } from './object-lines'
 import { opacityOf, solidColor } from './palette'
 import { useMapFont } from './use-map-font'
@@ -96,6 +97,7 @@ export const MapLayers = memo(function MapLayers({
                 data-testid="grid-lines"
             />
             <ZoneTints zones={zones} />
+            <ObjectBorders grid={grid} objects={objects} />
             <TouchingLines grid={grid} tiles={content.tiles} />
             <Labels
                 labels={labels.filter(({ kind }) => kind === 'number')}
@@ -156,6 +158,68 @@ const ObjectFill = memo(function ObjectFill({
             fillOpacity={opacityOf(color)}
             fillRule="evenodd"
         />
+    )
+})
+
+/** The objects' own borders. Their sizes never change with the zoom, so they stay a part of the tiles */
+export function ObjectBorders({
+    grid,
+    objects,
+}: Pick<MapLayersProps, 'grid' | 'objects'>) {
+    return objects.map(({ cells, color, border }) => {
+        if (!border) return null
+        const [firstCell] = cells
+        return (
+            <ObjectBorder
+                key={firstCell}
+                grid={grid}
+                cells={cells}
+                color={borderColor(border, { color })}
+                lineStyle={border.style}
+                thickness={border.thickness}
+            />
+        )
+    })
+}
+
+const ObjectBorder = memo(function ObjectBorder({
+    grid,
+    cells,
+    color,
+    lineStyle,
+    thickness,
+}: {
+    grid: Grid
+    cells: MapObject['cells']
+    color: string
+    lineStyle: Border['style']
+    thickness: Border['thickness']
+}) {
+    const lines = borderLines(
+        grid,
+        cells,
+        { style: lineStyle, thickness },
+        EXPORT_TILE_SIZE,
+    )
+    return (
+        <g
+            fill="none"
+            stroke={solidColor(color)}
+            strokeOpacity={opacityOf(color)}
+            data-testid="object-border"
+        >
+            {lines.map(({ path, width, dash }) => (
+                <path
+                    key={path}
+                    d={path}
+                    strokeWidth={width}
+                    {...(dash && {
+                        strokeDasharray: `${dash.on} ${dash.off}`,
+                        strokeDashoffset: dash.offset,
+                    })}
+                />
+            ))}
+        </g>
     )
 })
 

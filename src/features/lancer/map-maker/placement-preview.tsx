@@ -7,7 +7,13 @@ import type {
     LatticePoint,
 } from '@/lib/grid/types'
 import { mapLabels } from './map-labels'
-import { Labels, ObjectFills, ZoneLines, ZoneTints } from './map-layers'
+import {
+    Labels,
+    ObjectBorders,
+    ObjectFills,
+    ZoneLines,
+    ZoneTints,
+} from './map-layers'
 import { MAP_LINE, MAP_LINE_EDGE } from './map-lines'
 import type { MapPointer } from './map-pointer'
 import type { MapDoc } from './map-state'
@@ -182,6 +188,7 @@ function BrushGhost({
     return (
         <>
             <ObjectFills grid={grid} objects={objects} />
+            <ObjectBorders grid={grid} objects={objects} />
             <ZoneTints zones={drawings} />
             <ZoneLines zones={drawings} />
             <Labels labels={labels} viewport={viewport} />

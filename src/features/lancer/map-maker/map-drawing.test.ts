@@ -3,7 +3,7 @@ import type { CellId } from '@/lib/grid/types'
 import { mapObjects, zoneAreas } from './derive'
 import { mapDrawing, type Shape } from './map-drawing'
 import { mapLabels, type MapLabel } from './map-labels'
-import { gridFor, newMapDoc, type MapDoc } from './map-state'
+import { gridFor, newMapDoc, type Border, type MapDoc } from './map-state'
 import { mapSvg } from './map-svg'
 import type { ExportLayers } from './page-settings'
 import { GRID_LINE_COLOR } from './palette'
@@ -93,6 +93,39 @@ describe('mapDrawing', () => {
         expect(shapes({ gridLines: false, zones: false }).some(isLine)).toBe(
             true,
         )
+    })
+
+    test('borders are in the image, in their own color, until they’re left out', () => {
+        const look = { color: '#804020', height: 2, lastNumber: 2 } as const
+        const mapWith = (border: Border): MapDoc => ({
+            ...MAP,
+            tiles: new Map([['0,0', { ...look, border, object: 1 }]]),
+            zones: new Map(),
+        })
+        const strokes = (border: Border, layers: Partial<ExportLayers> = {}) =>
+            mapDrawing(
+                mapWith(border),
+                { ...ALL, gridLines: false, ...layers },
+                () => 10,
+                0,
+            ).flatMap((shape) =>
+                shape.type === 'path' && shape.stroke
+                    ? [{ ...shape.stroke, opacity: shape.opacity }]
+                    : [],
+            )
+        for (const thickness of ['S', 'M', 'L'] as const) {
+            expect(strokes({ style: 'solid', thickness })).toHaveLength(1)
+            expect(strokes({ style: 'double', thickness })).toHaveLength(2)
+            const [dashed] = strokes({ style: 'dashed', thickness })
+            expect(dashed.dash?.on).toBeGreaterThan(0)
+            expect(dashed.color).toBe('#402010')
+        }
+        const color = '#ffffff80'
+        const picked: Border = { style: 'solid', thickness: 'M', color }
+        expect(strokes(picked)).toEqual([
+            { color: '#ffffff', width: 10, opacity: 0.5 },
+        ])
+        expect(strokes(picked, { borders: false })).toEqual([])
     })
 
     test('without zones, their labels go too, and numbers stay', () => {

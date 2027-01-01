@@ -125,8 +125,17 @@ function sortLoaded<T>(
 
 /** Everything about an object type that shows. The number to go back to from ∞ doesn't */
 function objectTypeKey(type: ObjectType): string {
-    const { name = '', color, height, footprint } = type
-    return JSON.stringify([name, color, height, footprint])
+    const { name = '', color, height, footprint, border } = type
+    const { style, thickness, color: borderColor } = border ?? {}
+    return JSON.stringify([
+        name,
+        color,
+        height,
+        footprint,
+        style,
+        thickness,
+        borderColor,
+    ])
 }
 
 export function objectTypesToAdd(

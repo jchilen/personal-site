@@ -12,6 +12,7 @@ import { mapObjects, zoneAreas } from './derive'
 import { mapLabels } from './map-labels'
 import {
     Labels,
+    ObjectBorders,
     ObjectFills,
     TouchingLines,
     ZoneLines,
@@ -195,6 +196,7 @@ function CopyGhost({
         <>
             <ObjectFills grid={grid} objects={objects} />
             <ZoneTints zones={zones} />
+            <ObjectBorders grid={grid} objects={objects} />
             <TouchingLines grid={grid} tiles={content.tiles} />
             <ZoneLines zones={zones} />
             <Labels labels={labels} viewport={viewport} />

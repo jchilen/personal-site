@@ -3,6 +3,8 @@ import { FOOTPRINT_SIZES, type CellId } from '@/lib/grid/types'
 import { isOneOf } from '@/lib/one-of'
 import { MAX_NAME_LENGTH } from './legend'
 import {
+    BORDER_STYLES,
+    BORDER_THICKNESSES,
     DEFAULT_MAP_COLORS,
     GRID_KINDS,
     gridFor,
@@ -12,6 +14,7 @@ import {
     MAX_LEGEND_TYPES,
     MAX_MAP_NAME_LENGTH,
     MAX_PLACED_ZONES,
+    type Border,
     type CustomZoneType,
     type GridSize,
     type LegendType,
@@ -44,7 +47,8 @@ import {
  * - 5: colors can have an opacity. Before, every object was solid and every zone faint
  * - 6: the map has its own background and grid colors
  * - 7: object types have no `flipped`, which a page from before would call a broken file
- * - 8: objects have numbers, so two that look the same can touch. Before, those were one object
+ * - 8: objects have numbers, so two that look the same can touch. Before, those were one object. They
+ *   can also have a border
  */
 export const SAVE_VERSION = 8
 
@@ -75,9 +79,11 @@ export function toSaved(doc: MapDoc): SavedMap {
 
 /**
  * The version of files with only object types or only custom zones, which change apart from maps.
- * Version 1 is the same, except that object types had a `flipped`, which is ignored
+ * - 1: object types had a `flipped`, which is ignored
+ * - 2: they don't
+ * - 3: they can have a border, which a page from before would leave out
  */
-export const TYPES_VERSION = 2
+export const TYPES_VERSION = 3
 
 // Without IDs, since each type gets a new one where it's loaded
 export type ObjectType = Omit<LegendType, 'id'>
@@ -101,13 +107,16 @@ export function toSavedObjectTypes({ legend }: MapTemplates): SavedTypes {
     return {
         kind: 'object-types',
         version: TYPES_VERSION,
-        types: legend.map(({ name, color, height, lastNumber, footprint }) => ({
-            name,
-            color,
-            height,
-            lastNumber,
-            footprint,
-        })),
+        types: legend.map(
+            ({ name, color, height, lastNumber, footprint, border }) => ({
+                name,
+                color,
+                height,
+                lastNumber,
+                footprint,
+                border,
+            }),
+        ),
     }
 }
 
@@ -408,7 +417,23 @@ function readMapColors(value: unknown): MapColors {
     }
 }
 
+function readBorder(value: unknown): Border {
+    const border = readFields(value)
+    const style = field(border, 'style')
+    const thickness = field(border, 'thickness')
+    const color = field(border, 'color')
+    check(
+        isOneOf(style, BORDER_STYLES) && isOneOf(thickness, BORDER_THICKNESSES),
+    )
+    return {
+        style,
+        thickness,
+        ...(color !== undefined && { color: readColor(color) }),
+    }
+}
+
 function readFill(fill: Fields): TileFill {
+    const border = field(fill, 'border')
     const height = field(fill, 'height')
     const lastNumber = field(fill, 'lastNumber')
     const savedName = field(fill, 'name')
@@ -422,6 +447,7 @@ function readFill(fill: Fields): TileFill {
         color: readColor(field(fill, 'color')),
         height,
         lastNumber,
+        ...(border !== undefined && { border: readBorder(border) }),
         ...(name !== '' && { name }),
         ...(footprint !== undefined && {
             footprint: readFootprint(footprint),
@@ -462,7 +488,7 @@ function readTiles(
         tiles.set(id, { ...readFill(tile), object })
     }
     if (!hasObjects) return numberByLook(grid, tiles)
-    // Each number is one object: in one piece, and with one color and height
+    // Each number is one object: in one piece, and with one color, height, and border
     const numbers = new Set([...tiles.values()].map(({ object }) => object))
     check(objectGroups(grid, tiles).length === numbers.size)
     return tiles

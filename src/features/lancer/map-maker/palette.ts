@@ -125,6 +125,21 @@ function contrasts(color: Rgb): { black: number; white: number } {
     return { black: (light + 0.05) / 0.05, white: 1.05 / (light + 0.05) }
 }
 
+/** WCAG's contrast between two solid colors, from 1 up to 21 */
+export function contrastBetween(a: string, b: string): number {
+    const [dark, light] = [a, b]
+        .map((color) => luminance(rgbOf(color)))
+        .sort((one, other) => one - other)
+    return (light + 0.05) / (dark + 0.05)
+}
+
+/** A solid color with some of another one in it: 0 for none, and 1 for only the other */
+export function mixColors(color: string, other: string, share: number): string {
+    return `#${over(rgbOf(color), withOpacity(other, share))
+        .map((channel) => Math.round(channel).toString(16).padStart(2, '0'))
+        .join('')}`
+}
+
 // WCAG's least for large text
 const READABLE_CONTRAST = 3
 

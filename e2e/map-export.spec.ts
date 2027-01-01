@@ -347,6 +347,69 @@ test('the line between two objects is in every kind of file, until Borders is of
     }
 })
 
+for (const kind of ['hex', 'square'] as const)
+    test(`borders on ${kind} tiles are in every kind of file, until Borders is off`, async ({
+        page,
+        isMobile,
+    }) => {
+        const white = { thickness: 'M', color: '#ffffff' }
+        const tile = { color: BLUE, height: 1, lastNumber: 1 }
+        await openMap(page, {
+            ...mapOf(kind, 7, 2),
+            version: 8,
+            name: '',
+            colors: { background: '#000000', grid: '#ffffff00' },
+            tiles: ['solid', 'dashed', 'double'].map((style, i) => [
+                `${1 + 2 * i},0`,
+                { ...tile, object: i + 1, border: { ...white, style } },
+            ]),
+            zones: [],
+        })
+        const height = kind === 'hex' ? 58 : 50
+        // From outside each object's left side into it, along its middle
+        const across = [1, 2, 3].flatMap((i) =>
+            Array.from({ length: 40 }, (_, x): [number, number] => [
+                (2 * i - 1) * 100 - 8 + x,
+                height,
+            ]),
+        )
+        for (const name of isMobile ? ['PNG', 'SVG'] : ['PNG', 'WebP', 'SVG']) {
+            await test.step(name, async () => {
+                const redness = async (): Promise<number[][]> => {
+                    const { bytes } = await download(page)
+                    const type = name === 'SVG' ? 'svg+xml' : name.toLowerCase()
+                    const seen = await pixels(
+                        page,
+                        bytes,
+                        `image/${type}`,
+                        across,
+                    )
+                    const red = seen.map((color) => Number(color.split(',')[0]))
+                    return [0, 40, 80].map((at) => red.slice(at, at + 40))
+                }
+                // How many separate white lines there are
+                const lines = (row: number[]): number =>
+                    row.filter((red, i) => red > 140 && !(row[i - 1] > 140))
+                        .length
+                await openExport(page, isMobile)
+                await format(page, name).click()
+                const shown = await redness()
+                expect(lines(shown[0])).toBe(1)
+                expect(lines(shown[2])).toBe(2)
+                // Nothing outside the object
+                for (const row of shown)
+                    expect(Math.max(...row.slice(0, 7))).toBeLessThan(30)
+
+                await openExport(page, isMobile)
+                await layer(page, 'Borders').click()
+                expect((await redness()).map(lines)).toEqual([0, 0, 0])
+                await openExport(page, isMobile)
+                await layer(page, 'Borders').click()
+                await page.keyboard.press('Escape')
+            })
+        }
+    })
+
 test('a see-through background is see-through in every kind of file', async ({
     page,
     isMobile,

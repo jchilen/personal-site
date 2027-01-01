@@ -2,7 +2,7 @@ import { cellId, parseCellId, readingOrder } from '@/lib/grid/cells'
 import { connectedGroups } from '@/lib/grid/groups'
 import { rankLabelCells } from '@/lib/grid/label-placement'
 import type { Cell, CellId, FootprintSize, Grid } from '@/lib/grid/types'
-import { gridFor, type Height, type MapContent } from './map-state'
+import { gridFor, type Border, type Height, type MapContent } from './map-state'
 import { objectGroups } from './objects'
 import { zoneDrawingOrder, type ZoneKey } from './zones'
 
@@ -13,6 +13,7 @@ export type MapObject = {
     cells: ReadonlySet<CellId>
     color: string
     height: Height
+    border?: Border
     /** The most common name among its tiles */
     name?: string
     /** The most common footprint among its stamped tiles */
@@ -46,11 +47,12 @@ export function objectOf(
         .map((cell) => tiles.get(cellId(cell)))
     const name = mostCommon(fills.map((tile) => tile?.name))
     const footprint = mostCommon(fills.map((tile) => tile?.footprint))
-    const { color, height } = fill
+    const { color, height, border } = fill
     return {
         cells,
         color,
         height,
+        ...(border && { border }),
         ...(name && { name }),
         ...(footprint && { footprint }),
     }
@@ -80,8 +82,22 @@ export function zoneAreas({
         )
 }
 
-const objectKey = ({ color, height, name, footprint }: MapObject): string =>
-    JSON.stringify([color, height, name, footprint])
+const objectKey = ({
+    color,
+    height,
+    border,
+    name,
+    footprint,
+}: MapObject): string =>
+    JSON.stringify([
+        color,
+        height,
+        border?.style,
+        border?.thickness,
+        border?.color,
+        name,
+        footprint,
+    ])
 const zoneKey = ({ zone }: ZoneArea): string => zone
 
 /**

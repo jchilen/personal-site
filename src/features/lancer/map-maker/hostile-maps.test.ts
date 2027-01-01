@@ -17,6 +17,7 @@ import { EMPTY_STATE, mapReducer, type MapAction } from './map-reducer'
 import {
     gridFor,
     newMapDoc,
+    type Border,
     type Height,
     type MapDoc,
     type NumberedHeight,
@@ -209,12 +210,21 @@ const goodNumber = (value: unknown): boolean =>
     value === 'negativeHalf' ||
     whole(value, 1, 99) ||
     whole(value, -99, -1)
+function goodBorder(value: unknown): boolean {
+    return (
+        isObject(value) &&
+        ['solid', 'dashed', 'double'].some((it) => it === value.style) &&
+        ['S', 'M', 'L'].some((it) => it === value.thickness) &&
+        (value.color === undefined || goodColor(value.color))
+    )
+}
 function goodFill(value: unknown): value is Record<string, unknown> {
     return (
         isObject(value) &&
         goodColor(value.color) &&
         goodNumber(value.lastNumber) &&
         (value.height === 'infinite' || value.height === value.lastNumber) &&
+        (value.border === undefined || goodBorder(value.border)) &&
         (value.name === undefined || goodName(value.name, 30, true)) &&
         (value.footprint === undefined || whole(value.footprint, 1, 5))
     )
@@ -256,8 +266,13 @@ function goodObjects(
                 if (touches) reached.push(other)
             }
         }
-        const look = ({ fill }: { fill: Fill }): string =>
-            `${String(fill.color).toLowerCase()} ${String(fill.height)}`
+        const look = ({ fill }: { fill: Fill }): string => {
+            const { border } = fill
+            const line = isObject(border)
+                ? [border.style, border.thickness, border.color]
+                : []
+            return [fill.color, fill.height, ...line].join().toLowerCase()
+        }
         return (
             reached.length === others.length + 1 &&
             reached.every((tile) => look(tile) === look(first))
@@ -352,7 +367,7 @@ function followsTheRules(save: unknown): boolean {
 }
 
 function typesFollowTheRules(save: unknown): boolean {
-    if (!isObject(save) || !whole(save.version, 1, 2) || !isList(save.types))
+    if (!isObject(save) || !whole(save.version, 1, 3) || !isList(save.types))
         return false
     if (/"(__proto__|constructor|prototype)":/.test(JSON.stringify(save)))
         return false
@@ -396,6 +411,9 @@ const VALUES: readonly Json[] = [
     '',
     'half',
     'infinite',
+    'solid',
+    'dashed',
+    'L',
     'hex',
     'square',
     'EZ',
@@ -428,7 +446,16 @@ const VALUES: readonly Json[] = [
     { EZ: 3 },
     { EZ: 9 },
 ]
-const KEYS = ['name', 'id', 'color', 'extra', '__proto__', 'constructor', 'EZ']
+const KEYS = [
+    'border',
+    'name',
+    'id',
+    'color',
+    'extra',
+    '__proto__',
+    'constructor',
+    'EZ',
+]
 
 /** Changes one random thing somewhere in it */
 function mutate(root: Json, random: () => number): Json {
@@ -514,7 +541,7 @@ describe('thousands of random changes', () => {
                 const isAccepted =
                     file.kind === 'objectTypes' || file.kind === 'customZones'
                 const input: unknown = JSON.parse(text)
-                const isNewer = isObject(input) && whole(input.version, 3, 1e9)
+                const isNewer = isObject(input) && whole(input.version, 4, 1e9)
                 if (!isNewer && isAccepted !== typesFollowTheRules(input))
                     throw new Error(
                         `${isAccepted ? 'Accepted' : 'Rejected'}: ${text}`,
@@ -608,7 +635,17 @@ describe('what the page makes itself', () => {
                     customZoneKey(custom()),
                     ...doc.zones.keys(),
                 ])
-                const fill = { color: color(), ...heightOf(), name: name() }
+                const border = pick<Border | undefined>([
+                    undefined,
+                    { style: 'dashed', thickness: 'S' },
+                    { style: 'double', thickness: 'L', color: color() },
+                ])
+                const fill = {
+                    color: color(),
+                    ...heightOf(),
+                    name: name(),
+                    border,
+                }
                 const id = crypto.randomUUID()
                 const action = pick<() => MapAction>([
                     () => ({
@@ -628,6 +665,7 @@ describe('what the page makes itself', () => {
                         cells,
                         changes: { name: name() },
                     }),
+                    () => ({ type: 'editTiles', cells, changes: { border } }),
                     () => ({
                         type: 'editHeights',
                         edits: [{ cells, ...heightOf() }],

@@ -14,6 +14,7 @@ import {
     hasContent,
     isDefaultLegend,
     type GridSize,
+    type Border,
     type Height,
     type CustomZoneType,
     type LegendType,
@@ -382,6 +383,54 @@ describe('objects', () => {
             changes: { color: '#00ff00' },
         })
         expect(objectsIn(state)).toEqual([['0,0', '1,0'], ['2,0']])
+    })
+
+    test('a border is changed on its own, and undo takes it back', () => {
+        const plain = after(
+            start(),
+            stamp(RED, '0,0', '1,0'),
+            stamp(RED, '2,0'),
+        )
+        const edit = (border?: Border): MapAction => ({
+            type: 'editTiles',
+            cells: ['0,0', '1,0'],
+            changes: { border },
+        })
+        const double: Border = { style: 'double', thickness: 'M' }
+        const bordered = after(plain, edit(double))
+        const bordersIn = (state: MapState) =>
+            mapObjects(docOf(state)).map(({ border }) => border)
+        expect(bordersIn(bordered)).toEqual([double, undefined])
+        expect(objectSizes(bordered)).toEqual([2, 1])
+        expect(content(after(bordered, { type: 'undo' }))).toEqual(
+            content(plain),
+        )
+        // The same border again changes nothing
+        expect(after(bordered, edit({ ...double }))).toBe(bordered)
+        const color = '#FFFFFF'
+        expect(bordersIn(after(bordered, edit({ ...double, color })))).toEqual([
+            { ...double, color: '#ffffff' },
+            undefined,
+        ])
+        const cleared = after(bordered, edit())
+        expect(content(cleared)).toEqual(content(plain))
+    })
+
+    test('joining an object keeps that object’s border, all the way around', () => {
+        const dashed: Border = { style: 'dashed', thickness: 'S' }
+        const solid: Border = { style: 'solid', thickness: 'L' }
+        const state = after(
+            start(),
+            stamp({ ...RED, border: dashed }, '0,0', '1,0'),
+            stamp(RED, '3,0'),
+            paint({ ...RED, border: solid }, '2,0'),
+        )
+        const objects = mapObjects(docOf(state))
+        expect(objects).toHaveLength(1)
+        expect(objects[0].border).toEqual(dashed)
+        // On its own, it has the type's
+        const alone = after(start(), paint({ ...RED, border: solid }, '2,0'))
+        expect(mapObjects(docOf(alone))[0].border).toEqual(solid)
     })
 
     test('stamping the same thing in the same spot adds no undo step', () => {

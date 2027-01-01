@@ -269,6 +269,11 @@ const CHAPTERS: Chapter[] = [
                         area. The eyedropper takes the color of something on the
                         map, and the opacity slider makes it see-through.
                     </li>
+                    <li>
+                        <Name>Border</Name> draws a line just inside the
+                        object's outer edge: solid, dashed, or double, in any
+                        color and three thicknesses.
+                    </li>
                 </List>
             </>
         ),

@@ -29,7 +29,7 @@ export type ImageFormat = (typeof IMAGE_FORMATS)[number]
 /** The parts of the map that can be left out of an image */
 export type ExportLayers = {
     gridLines: boolean
-    /** The lines between touching objects */
+    /** Objects' own, and the lines between touching objects */
     borders: boolean
     zones: boolean
     /** Heights and zone names */

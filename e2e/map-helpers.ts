@@ -93,10 +93,11 @@ type Saved = {
             color: string
             height: number | string
             object: number
+            border?: object
         },
     ][]
     zones: [string, string[]][]
-    legend: { color: string }[]
+    legend: { color: string; border?: object }[]
     customZoneTypes: { color: string }[]
 }
 

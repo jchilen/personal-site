@@ -16,6 +16,7 @@ import {
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { FOOTPRINT_SIZES, type FootprintSize } from '@/lib/grid/types'
 import { checkered } from './checkered'
+import { nextRun } from './edit-runs'
 import type { ColorUse, Eyedropper } from './eyedropper'
 import { sharedValue } from './legend'
 import type { GridKind } from './map-state'
@@ -85,15 +86,8 @@ export function FootprintField({
     )
 }
 
-// Never the same twice, even if a field goes away and comes back, since undo steps go by it
-let lastRun = 0
-function nextRun(): number {
-    lastRun += 1
-    return lastRun
-}
-
-type ColorFieldProps = {
-    label?: string
+type ColorButtonProps = {
+    label: string
     /** One for each thing that's selected */
     colors: readonly string[]
     /** What the color is for */
@@ -107,12 +101,25 @@ type ColorFieldProps = {
 
 export function ColorField({
     label = 'Color',
+    ...button
+}: Omit<ColorButtonProps, 'label'> & { label?: string }) {
+    return (
+        <div className="flex items-center justify-between gap-3">
+            <span className={eyebrowClass}>{label}</span>
+            <ColorButton label={label} {...button} />
+        </div>
+    )
+}
+
+/** Opens the color picker. Shows its color, without the label */
+export function ColorButton({
+    label,
     colors,
     layer,
     eyedropper,
     side = 'left',
     onChange,
-}: ColorFieldProps) {
+}: ColorButtonProps) {
     const color = sharedValue(colors)
     // The phone layout has no room beside the button
     const isDesktop = useMediaQuery(DESKTOP_QUERY)
@@ -135,75 +142,69 @@ export function ColorField({
     }
 
     return (
-        <div className="flex items-center justify-between gap-3">
-            <span className={eyebrowClass}>{label}</span>
-            <Popover onOpenChange={changeOpen}>
-                <PopoverTrigger asChild>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onPointerEnter={preloadColorPicker}
-                        onFocus={preloadColorPicker}
-                        aria-label={`${color ?? 'Mixed'}, ${label.toLowerCase()}`}
-                        className="h-8 gap-2 px-2 font-mono font-normal tracking-normal normal-case short-desktop:h-7"
-                    >
-                        {color === null ? (
-                            <span className="font-sans">Mixed</span>
-                        ) : (
-                            <>
-                                <span
-                                    className="size-4"
-                                    style={checkered(color)}
-                                />
-                                {color}
-                            </>
-                        )}
-                        <IconPalette className="text-muted-foreground" />
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                    side={isDesktop ? side : 'top'}
-                    align="start"
-                    aria-label={label}
-                    collisionPadding={8}
-                    onInteractOutside={(event) => {
-                        if (eyedropper.keepsOpen(event.target))
-                            event.preventDefault()
-                    }}
-                    onEscapeKeyDown={(event) => {
-                        if (!isPickingColor) return
-                        event.preventDefault()
-                        eyedropper.stop()
-                    }}
-                    className={cn(
-                        // Sideways phones aren't as tall as the picker
-                        'max-h-(--radix-popover-content-available-height) w-60 overflow-y-auto *:shrink-0',
-                        reducedMotionClass,
-                        // Away with the drawer. Only invisible, it would still block taps on the map
-                        isPickingColor && !isDesktop && 'hidden',
-                    )}
+        <Popover onOpenChange={changeOpen}>
+            <PopoverTrigger asChild>
+                <Button
+                    type="button"
+                    variant="outline"
+                    onPointerEnter={preloadColorPicker}
+                    onFocus={preloadColorPicker}
+                    aria-label={`${color ?? 'Mixed'}, ${label.toLowerCase()}`}
+                    className="h-8 gap-2 px-2 font-mono font-normal tracking-normal normal-case short-desktop:h-7"
                 >
-                    <ErrorBoundary fallback={<PickerError />}>
-                        {/* As tall as the picker without recent colors, so it opens in the right place */}
-                        <Suspense fallback={<div className="h-74" />}>
-                            <ColorPicker
-                                color={color ?? colors[0]}
-                                recent={recent}
-                                layer={layer}
-                                eyedropper={eyedropper}
-                                onChange={(change) => {
-                                    picked.current = {
-                                        ...picked.current,
-                                        ...change,
-                                    }
-                                    onChange(picked.current, run)
-                                }}
-                            />
-                        </Suspense>
-                    </ErrorBoundary>
-                </PopoverContent>
-            </Popover>
-        </div>
+                    {color === null ? (
+                        <span className="font-sans">Mixed</span>
+                    ) : (
+                        <>
+                            <span className="size-4" style={checkered(color)} />
+                            {color}
+                        </>
+                    )}
+                    <IconPalette className="text-muted-foreground" />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent
+                side={isDesktop ? side : 'top'}
+                align="start"
+                aria-label={label}
+                collisionPadding={8}
+                onInteractOutside={(event) => {
+                    if (eyedropper.keepsOpen(event.target))
+                        event.preventDefault()
+                }}
+                onEscapeKeyDown={(event) => {
+                    if (!isPickingColor) return
+                    event.preventDefault()
+                    eyedropper.stop()
+                }}
+                className={cn(
+                    // Sideways phones aren't as tall as the picker
+                    'max-h-(--radix-popover-content-available-height) w-60 overflow-y-auto *:shrink-0',
+                    reducedMotionClass,
+                    // Away with the drawer. Only invisible, it would still block taps on the map
+                    isPickingColor && !isDesktop && 'hidden',
+                )}
+            >
+                <ErrorBoundary fallback={<PickerError />}>
+                    {/* As tall as the picker without recent colors, so it opens in the right place */}
+                    <Suspense fallback={<div className="h-74" />}>
+                        <ColorPicker
+                            color={color ?? colors[0]}
+                            recent={recent}
+                            layer={layer}
+                            eyedropper={eyedropper}
+                            onChange={(change) => {
+                                picked.current = {
+                                    ...picked.current,
+                                    ...change,
+                                }
+                                onChange(picked.current, run)
+                            }}
+                        />
+                    </Suspense>
+                </ErrorBoundary>
+            </PopoverContent>
+        </Popover>
     )
 }
 

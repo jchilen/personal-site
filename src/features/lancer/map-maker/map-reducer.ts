@@ -19,6 +19,7 @@ import {
     MAX_CUSTOM_ZONE_TYPES,
     MAX_LEGEND_TYPES,
     newMapDoc,
+    type Border,
     type CustomZoneType,
     type GridSize,
     type LegendType,
@@ -66,7 +67,7 @@ export type ContentAction =
     | {
           type: 'editTiles'
           cells: Cells
-          changes: Partial<Pick<TileFill, 'name'>> & ColorChange
+          changes: Partial<Pick<TileFill, 'name' | 'border'>> & ColorChange
           group?: string
       }
     // A new height for each of several objects, with `group` working the same way
@@ -187,11 +188,16 @@ const STEP_KINDS: Record<UndoableAction['type'], StepKind> = {
     resetLegend: 'reset',
 }
 
+function cleanBorder({ style, thickness, color }: Border): Border {
+    return { style, thickness, ...(color && { color: cleanColor(color) }) }
+}
+
 // Colors are compared as text, so each has only one way to be written, and an empty name is none
 function cleanFill({
     color,
     height,
     lastNumber,
+    border,
     name,
     footprint,
 }: TileFill): TileFill {
@@ -199,6 +205,7 @@ function cleanFill({
         color: cleanColor(color),
         height,
         lastNumber,
+        ...(border && { border: cleanBorder(border) }),
         ...(name && { name }),
         ...(footprint && { footprint }),
     }

@@ -43,6 +43,7 @@ const FULL: MapDoc = {
                 lastNumber: 7,
                 footprint: 3,
                 object: 2,
+                border: { style: 'dashed', thickness: 'L', color: '#ffffff80' },
             },
         ],
         ['4,2', { color: '#00ff00', height: 10, lastNumber: 10, object: 3 }],
@@ -59,6 +60,7 @@ const FULL: MapDoc = {
             lastNumber: 2,
             footprint: 2,
             name: 'Hab',
+            border: { style: 'double', thickness: 'S' },
         },
         {
             id: 'b',
@@ -163,6 +165,7 @@ describe('parseMap', () => {
             lastNumber: 'half',
             name: name(i),
             footprint: 5,
+            border: { style: 'double', thickness: 'M', color: `${color(i)}80` },
         })
         const customs = Array.from(
             { length: MAX_PLACED_ZONES - BUILT_IN_ZONE_IDS.length },
@@ -202,7 +205,7 @@ describe('parseMap', () => {
         expect(reload(largest)).toEqual(largest)
         const { size } = new Blob([JSON.stringify(toSaved(largest))])
         expect(size).toBeGreaterThan(1_000_000)
-        expect(size).toBeLessThan(MAX_FILE_BYTES * 0.6)
+        expect(size).toBeLessThan(MAX_FILE_BYTES * 0.7)
     })
 
     describe('from version 1', () => {

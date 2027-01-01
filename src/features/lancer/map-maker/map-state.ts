@@ -36,6 +36,18 @@ export function isHeight(value: unknown): value is Height {
 
 export type GridSize = { kind: GridKind; cols: number; rows: number }
 
+export const BORDER_STYLES = ['double', 'solid', 'dashed'] as const
+export const BORDER_THICKNESSES = ['S', 'M', 'L'] as const
+export type BorderThickness = (typeof BORDER_THICKNESSES)[number]
+
+/** A line just inside an object's outer edge */
+export type Border = {
+    style: (typeof BORDER_STYLES)[number]
+    thickness: BorderThickness
+    /** Left out until one is picked. Until then, it's a shade of the object's color */
+    color?: string
+}
+
 /** How an object looks, and what it's called */
 export type TileFill = {
     /** With its opacity, if it isn't solid. So the same color at another opacity is another object */
@@ -43,6 +55,8 @@ export type TileFill = {
     height: Height
     /** The height, or for ∞ the number it goes back to */
     lastNumber: NumberedHeight
+    /** Left out for none */
+    border?: Border
     /** One the user typed. Without it, the piece goes by its size or height (see autoName) */
     name?: string
     /** Only for stamped pieces, since a size comes with a footprint */
@@ -187,6 +201,14 @@ export function isMapLength(value: unknown): value is number {
     )
 }
 
+export function sameBorder(a?: Border, b?: Border): boolean {
+    return (
+        a?.style === b?.style &&
+        a?.thickness === b?.thickness &&
+        a?.color === b?.color
+    )
+}
+
 /** True if both hold the same thing (or both are empty) */
 export function sameFill(a?: TileFill, b?: TileFill): boolean {
     return (
@@ -194,7 +216,8 @@ export function sameFill(a?: TileFill, b?: TileFill): boolean {
         a?.height === b?.height &&
         a?.lastNumber === b?.lastNumber &&
         a?.name === b?.name &&
-        a?.footprint === b?.footprint
+        a?.footprint === b?.footprint &&
+        sameBorder(a?.border, b?.border)
     )
 }
 

@@ -3,19 +3,19 @@ import { connectedGroups } from '@/lib/grid/groups'
 import type { CellId } from '@/lib/grid/types'
 import {
     gridFor,
+    sameBorder,
     type GridSize,
     type MapContent,
-    type PlacedTile,
     type TileFill,
 } from './map-state'
 
 // Which tiles are one object. Each tile has its object's number, and the map always keeps to this: the
-// tiles with one number are joined edge to edge, and have the same color and height. So two objects can
-// touch and look the same, and still be two
+// tiles with one number are joined edge to edge, and have the same color, height, and border. So two
+// objects can touch and look the same, and still be two
 
 type Tiles = MapContent['tiles']
 
-/** Objects that look like this can become one */
+/** Objects that match like this can become one. Their borders can differ, and the one they become keeps its own */
 export function sameLook(a: TileFill, b: TileFill): boolean {
     return a.color === b.color && a.height === b.height
 }
@@ -28,7 +28,8 @@ export function objectGroups(size: GridSize, tiles: Tiles): Set<CellId>[] {
             one !== undefined &&
             other !== undefined &&
             one.object === other.object &&
-            sameLook(one, other)
+            sameLook(one, other) &&
+            sameBorder(one.border, other.border)
         )
     })
 }
@@ -204,18 +205,17 @@ export function placeObjects(
 
     for (const piece of objectGroups(size, placed)) {
         const joined = joinedBy(piece)
-        const object = joined.at(0) ?? (highest += 1)
-        const cells = [...joined.flatMap((id) => objects.get(id) ?? [])]
-        for (const id of piece) {
-            const fill = placed.get(id)
-            if (fill) next.set(id, { ...fill, object })
+        const cells = joined.flatMap((object) => objects.get(object) ?? [])
+        const into = cells.length > 0 ? next.get(cells[0]) : undefined
+        const object = into?.object ?? (highest += 1)
+        for (const id of [...cells, ...piece]) {
+            const fill = piece.has(id) ? placed.get(id) : next.get(id)
+            if (!fill) continue
+            const { border: own, ...rest } = fill
+            const border = into ? into.border : own
+            next.set(id, { ...rest, ...(border && { border }), object })
         }
-        for (const id of cells) {
-            const tile: PlacedTile | undefined = next.get(id)
-            if (tile && tile.object !== object)
-                next.set(id, { ...tile, object })
-        }
-        for (const id of joined) objects.delete(id)
+        for (const other of joined) objects.delete(other)
         objects.set(object, [...cells, ...piece])
     }
     return next

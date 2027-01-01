@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import {
     COLS,
+    expectNoAxeViolations,
     expectObjects,
     expectSays,
     hexSpot,
@@ -352,5 +353,107 @@ test.describe('with a mouse and keyboard', () => {
         }
         await expectObjects(page, [['3,3'], ['4,3'], ['3,4']])
         await expect(numbers(area)).toHaveCount(3)
+    })
+})
+
+test.describe('borders', () => {
+    const choice = (page: Page, group: string, name: string): Locator =>
+        page
+            .getByRole('radiogroup', { name: group, exact: true })
+            .getByRole('radio', { name, exact: true })
+    const borderColorButton = (page: Page): Locator =>
+        page.getByRole('button', { name: /, border color$/ })
+    const border = (area: Locator): Locator =>
+        area.locator(
+            '[data-testid="object-border"]:not([data-testid="ghost"] *)',
+        )
+
+    async function openSelected(page: Page, isMobile: boolean): Promise<void> {
+        if (!isMobile) return
+        await page.getByRole('button', { name: 'Crates Objects' }).click()
+        await page.getByRole('tab', { name: 'Selected' }).click()
+    }
+
+    test('a type’s border goes on what it stamps, and is saved with both', async ({
+        page,
+        isMobile,
+    }) => {
+        const area = await openMap(page, mapWith())
+        await openSelected(page, isMobile)
+        await expect(choice(page, 'Border', 'No border')).toBeChecked()
+        await expect(borderColorButton(page)).toHaveCount(0)
+        const styles = page.getByRole('radiogroup', {
+            name: 'Border',
+            exact: true,
+        })
+        for (const [i, name] of [
+            'No border',
+            'Double',
+            'Solid',
+            'Dashed',
+        ].entries())
+            await expect(styles.getByRole('radio').nth(i)).toHaveAccessibleName(
+                name,
+            )
+        await choice(page, 'Border', 'Double').click()
+        await expect(choice(page, 'Border', 'Double')).toBeChecked()
+        await expect(choice(page, 'Border thickness', 'Medium')).toBeChecked()
+        // Half as bright as the object's #137ece
+        await expect(borderColorButton(page)).toHaveAccessibleName(
+            '#0a3f67, border color',
+        )
+        await choice(page, 'Border thickness', 'Large').click()
+        await expect(choice(page, 'Border thickness', 'Large')).toBeChecked()
+        await expectNoAxeViolations(page)
+        if (isMobile) {
+            await page.getByRole('button', { name: 'Close' }).click()
+            await expect(page.getByRole('dialog')).toHaveCount(0)
+        }
+        await tap(area, 3, 2)
+        await expect(border(area).locator('path')).toHaveCount(2)
+        const look = { style: 'double', thickness: 'L' }
+        await expect
+            .poll(async () => (await savedMap(page)).tiles)
+            .toMatchObject([['3,2', { border: look }]])
+        expect((await savedMap(page)).legend).toMatchObject([{ border: look }])
+        await page.reload()
+        await expect(border(area).locator('path')).toHaveCount(2)
+    })
+
+    test('a selected object’s border changes only that one, a step at a time', async ({
+        page,
+        isMobile,
+    }) => {
+        test.skip(isMobile, 'The same controls as above')
+        const area = await openMap(page, TWO)
+        await tool(page, 'Select').click()
+        await tap(area, 2, 2)
+        await choice(page, 'Border', 'Solid').click()
+        await expect(border(area)).toHaveCount(1)
+        await choice(page, 'Border', 'Dashed').click()
+        await expect(border(area).locator('path')).toHaveAttribute(
+            'stroke-dasharray',
+            /\d/,
+        )
+        await borderColorButton(page).click()
+        const hex = page
+            .getByRole('dialog', { name: 'Border color' })
+            .getByRole('textbox', { name: 'Hex' })
+        await hex.fill('#ffffff')
+        await hex.press('Enter')
+        await page.keyboard.press('Escape')
+        await expect(border(area)).toHaveAttribute('stroke', '#ffffff')
+        // Still one object, with the other one beside it untouched
+        await expectObjects(page, [LEFT, RIGHT])
+        await expect(numbers(area)).toHaveCount(2)
+
+        const undo = page.getByRole('button', { name: 'Undo', exact: true })
+        await undo.click()
+        await expect(border(area)).not.toHaveAttribute('stroke', '#ffffff')
+        await undo.click()
+        await expect(choice(page, 'Border', 'Solid')).toBeChecked()
+        await undo.click()
+        await expect(choice(page, 'Border', 'No border')).toBeChecked()
+        await expect(border(area)).toHaveCount(0)
     })
 })

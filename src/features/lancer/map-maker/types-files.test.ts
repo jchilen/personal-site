@@ -26,6 +26,7 @@ const HAB: LegendType = {
     lastNumber: -3,
     name: 'Hab block',
     footprint: 2,
+    border: { style: 'double', thickness: 'L', color: '#ffffff80' },
 }
 const FIRE: CustomZoneType = {
     id: 'fire',
@@ -69,6 +70,20 @@ describe('files with only object types or custom zones', () => {
             types: types.map((type, i) => ({ ...type, flipped: i % 2 === 0 })),
         })
         expect(parseFile(text)).toEqual({ kind: 'objectTypes', types })
+    })
+
+    test('a file from before borders loads, with none', () => {
+        const { border, ...plain } = withoutId(HAB)
+        expect(border).toBeDefined()
+        const text = JSON.stringify({
+            kind: 'object-types',
+            version: 2,
+            types: [plain],
+        })
+        expect(parseFile(text)).toEqual({
+            kind: 'objectTypes',
+            types: [plain],
+        })
     })
 
     test('custom zones come back with every setting, and no built-in ones', () => {
@@ -120,6 +135,10 @@ describe('adding loaded types', () => {
             { color: '#e66e6a' },
             { height: 2, lastNumber: 2 },
             { footprint: 3 },
+            { border: undefined },
+            { border: { style: 'solid', thickness: 'L', color: '#ffffff80' } },
+            { border: { style: 'double', thickness: 'S', color: '#ffffff80' } },
+            { border: { style: 'double', thickness: 'L' } },
         ] satisfies Partial<LegendType>[])
             expect(
                 objectTypesToAdd([HAB], [{ ...HAB, ...change }]).added,

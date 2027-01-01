@@ -1,6 +1,6 @@
 import { gridLinesPath, outlinePath } from '@/lib/grid/outline'
 import type { Grid } from '@/lib/grid/types'
-import { mapObjects, zoneAreas } from './derive'
+import { mapObjects, zoneAreas, type MapObject } from './derive'
 import {
     TEXT_OUTLINE,
     TOUCHING_LINE,
@@ -16,6 +16,7 @@ import { mapLabels, type MapLabel, type MeasureLabel } from './map-labels'
 import { gridFor, type MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { ZONE_LETTER_SPACING } from './measure-label'
+import { borderColor, borderLines } from './object-borders'
 import { touchingLinesPath } from './object-lines'
 import type { ExportLayers } from './page-settings'
 import { opacityOf, solidColor } from './palette'
@@ -29,13 +30,13 @@ export type PathShape = {
     path: string
     /** Fills count overlaps as holes (evenodd) */
     fill?: string
-    stroke?: { color: string; width: number; dash?: ZoneStrokeDash }
+    stroke?: { color: string; width: number; dash?: StrokeDash }
     opacity?: number
     /** Only what's inside this path shows */
     clip?: string
 }
 
-type ZoneStrokeDash = { on: number; off: number; offset: number }
+type StrokeDash = { on: number; off: number; offset: number }
 
 export type TextShape = {
     type: 'text'
@@ -86,6 +87,22 @@ function gridLines(grid: Grid, color: string): PathShape {
         stroke: { color: solidColor(color), width: 1 },
         ...opacityShape(color),
     }
+}
+
+function objectBorder(
+    grid: Grid,
+    { cells, color, border }: MapObject,
+): PathShape[] {
+    if (!border) return []
+    const stroke = borderColor(border, { color })
+    return borderLines(grid, cells, border, EXPORT_TILE_SIZE).map(
+        ({ path, width, dash }) => ({
+            type: 'path',
+            path,
+            stroke: { color: solidColor(stroke), width, ...(dash && { dash }) },
+            ...opacityShape(stroke),
+        }),
+    )
 }
 
 /** Nothing if no objects touch */
@@ -169,7 +186,12 @@ export function mapDrawing(
             fill: color,
             opacity,
         })),
-        ...(layers.borders ? touchingLines(grid, map.tiles) : []),
+        ...(layers.borders
+            ? [
+                  ...objects.flatMap((object) => objectBorder(grid, object)),
+                  ...touchingLines(grid, map.tiles),
+              ]
+            : []),
         ...labelsOf('number'),
         ...zones.flatMap(zoneLines),
         ...zones.map(({ outline }): PathShape => ({
