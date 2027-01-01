@@ -157,27 +157,18 @@ test.describe('in the desktop layout', () => {
             await expect(name).toHaveValue('x'.repeat(30))
         })
 
-        test('½ works with any footprint, and only the triangle flips', async ({
-            page,
-        }) => {
+        test('½ works with any footprint', async ({ page }) => {
             const area = await openMap(page, DEFAULT_MAP)
-            const flip = button(page, 'Flip')
             await brush(page, 'Size ½').click()
             await footprint(page, '3 hexes').click()
             await expect(footprint(page, '3 hexes')).toBeChecked()
             await expectAutoName(page, 'Height ½')
             await expect(brush(page, 'Height ½')).toBeChecked()
-            await flip.click()
-            await expect(flip).toHaveAttribute('aria-pressed', 'true')
             await page.mouse.click(...(await spot(area, 5, 5)))
             await expectSays(page, 'Placed height ½')
 
             await footprint(page, '1 hex').click()
             await expectAutoName(page, 'Size ½')
-            await flip.hover()
-            await expect(page.getByRole('tooltip')).toHaveText(
-                'Flip (Only the 3-hex triangle flips)',
-            )
         })
 
         test('a stamped piece keeps its type’s name, and a drawn one doesn’t get a size', async ({

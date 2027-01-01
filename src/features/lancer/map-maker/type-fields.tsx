@@ -1,8 +1,7 @@
 import { lazy, Suspense, useRef, useState } from 'react'
-import { IconFlipVertical, IconPalette } from '@tabler/icons-react'
+import { IconPalette } from '@tabler/icons-react'
 import { ToggleGroup } from 'radix-ui'
 import { cn } from 'cn'
-import { lockedClass, turnsOffClass } from '@/components/field-styles'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { Hint } from '@/components/hint'
 import { reducedMotionClass } from '@/components/motion-styles'
@@ -19,7 +18,6 @@ import { FOOTPRINT_SIZES, type FootprintSize } from '@/lib/grid/types'
 import { checkered } from './checkered'
 import type { ColorUse, Eyedropper } from './eyedropper'
 import { sharedValue } from './legend'
-import { LOCK_REASONS } from './lock-reasons'
 import type { GridKind } from './map-state'
 import { footprintLabel } from './map-text'
 import { loadRecentColors, storeRecentColor } from './page-settings-storage'
@@ -46,74 +44,43 @@ type FootprintFieldProps = {
     kind: GridKind
     size: FootprintSize
     onChange: (size: FootprintSize) => void
-    /** Left out where there's nothing to flip: zones and square maps */
-    flip?: { flipped: boolean; onChange: (flipped: boolean) => void }
 }
 
 export function FootprintField({
     kind,
     size: current,
     onChange,
-    flip,
 }: FootprintFieldProps) {
-    const canFlip = current === 2
     return (
         <div className="flex flex-col gap-1.5 short-desktop:gap-0.5">
             <span className={cn(eyebrowClass, 'leading-none')}>Footprint</span>
-            <div className="flex gap-1">
-                <ToggleGroup.Root
-                    type="single"
-                    aria-label="Footprint"
-                    value={String(current)}
-                    onValueChange={(value) => {
-                        const size = FOOTPRINT_SIZES.find(
-                            (size) => String(size) === value,
-                        )
-                        if (size) onChange(size)
-                    }}
-                    className="flex gap-1"
-                >
-                    {FOOTPRINT_SIZES.map((size) => {
-                        const label = footprintLabel(kind, size)
-                        return (
-                            <Hint key={size} label={label}>
-                                <ToggleGroup.Item
-                                    value={String(size)}
-                                    aria-label={label}
-                                    className={pictureClass}
-                                >
-                                    <FootprintIcon kind={kind} size={size} />
-                                </ToggleGroup.Item>
-                            </Hint>
-                        )
-                    })}
-                </ToggleGroup.Root>
-                {flip && (
-                    <Hint
-                        label="Flip"
-                        reason={
-                            canFlip ? undefined : LOCK_REASONS.onlyTriangleFlips
-                        }
-                    >
-                        <button
-                            type="button"
-                            aria-label="Flip"
-                            aria-pressed={canFlip && flip.flipped}
-                            aria-disabled={!canFlip}
-                            data-state={canFlip && flip.flipped ? 'on' : 'off'}
-                            onClick={() => {
-                                if (canFlip) flip.onChange(!flip.flipped)
-                            }}
-                            className={cn(
-                                pictureClass,
-                                canFlip ? turnsOffClass : lockedClass,
-                            )}
-                        >
-                            <IconFlipVertical className="size-4" />
-                        </button>
-                    </Hint>
-                )}
-            </div>
+            <ToggleGroup.Root
+                type="single"
+                aria-label="Footprint"
+                value={String(current)}
+                onValueChange={(value) => {
+                    const size = FOOTPRINT_SIZES.find(
+                        (size) => String(size) === value,
+                    )
+                    if (size) onChange(size)
+                }}
+                className="flex gap-1"
+            >
+                {FOOTPRINT_SIZES.map((size) => {
+                    const label = footprintLabel(kind, size)
+                    return (
+                        <Hint key={size} label={label}>
+                            <ToggleGroup.Item
+                                value={String(size)}
+                                aria-label={label}
+                                className={pictureClass}
+                            >
+                                <FootprintIcon kind={kind} size={size} />
+                            </ToggleGroup.Item>
+                        </Hint>
+                    )
+                })}
+            </ToggleGroup.Root>
         </div>
     )
 }

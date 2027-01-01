@@ -23,7 +23,6 @@ const CRATES: LegendType = {
     height: 1,
     lastNumber: 1,
     footprint: 3,
-    flipped: false,
 }
 const FIRE = { id: 'fire', name: 'Fire', color: '#ff8800' }
 
@@ -59,7 +58,7 @@ describe('the brush', () => {
 
     test('has its own footprint', () => {
         const size = (choice: Parameters<typeof findBrush>[1]) =>
-            brushFootprint(doc, findBrush(doc, choice)).size
+            brushFootprint(doc, findBrush(doc, choice))
         expect(size({ layer: 'object', id: 'crates' })).toBe(3)
         expect(size({ layer: 'zone', zone: 'EZ' })).toBe(5)
         expect(size({ layer: 'zone', zone: 'CZ' })).toBe(1)
@@ -146,29 +145,6 @@ describe('strokes', () => {
         }
     })
 
-    test('a flipped triangle points down all along a stroke', () => {
-        const grid = hexRowsEvenGrid(12, 12)
-        // The point where a flipped triangle's three hexes meet, and the same one three hexes over
-        const from = { x: 7, y: 12 }
-        const to = { x: 13, y: 12 }
-        expect(grid.center({ col: 3, row: 4 })).toEqual({ x: 7, y: 14 })
-        const flipped = sweptCells(grid, from, to, 2, { flipped: true })
-        // Two on top and one below, so the top row is the longer one
-        expect(flipped.sort()).toEqual(
-            [
-                '2,3',
-                '3,3',
-                '4,3',
-                '5,3',
-                '6,3',
-                '3,4',
-                '4,4',
-                '5,4',
-                '6,4',
-            ].sort(),
-        )
-    })
-
     test('along the edge of the map, only tiles on it are painted', () => {
         const row = (y: number, from: number, to: number): string[] =>
             Array.from({ length: to - from + 1 }, (_, i) => `${from + i},${y}`)
@@ -214,8 +190,6 @@ describe('footprint shapes for the ghost', () => {
         const { middle, tileCenter } = footprintShape('hex', 2)
         // The bottom point of the top hex
         expect(middle).toEqual({ x: tileCenter.x, y: tileCenter.y + 2 })
-        const flipped = footprintShape('hex', 2, { flipped: true })
-        expect(flipped.middle).toEqual({ x: tileCenter.x, y: tileCenter.y - 2 })
     })
 })
 

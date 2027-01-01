@@ -41,7 +41,6 @@ const TOWER: LegendType = {
     height: 3,
     lastNumber: 3,
     footprint: 3,
-    flipped: false,
 }
 
 function start(
@@ -809,7 +808,6 @@ describe('legend and zone types', () => {
     const typeSteps: [string, MapAction][] = [
         ['a type’s height', edit({ height: 4, lastNumber: 4 })],
         ['a type’s footprint', edit({ footprint: 3 })],
-        ['flipping a type', edit({ flipped: true })],
         ['a type’s color', edit({ color: '#112233' })],
         ['a type’s name', edit({ name: 'Hab' })],
         ['adding a type', { type: 'addLegendType', legendType: TOWER }],
@@ -969,14 +967,6 @@ describe('legend and zone types', () => {
                 type: 'editLegendType',
                 id: firstDefault.id,
                 changes: { footprint: 2 },
-            },
-        ],
-        [
-            'a flipped type',
-            {
-                type: 'editLegendType',
-                id: firstDefault.id,
-                changes: { flipped: true },
             },
         ],
         [

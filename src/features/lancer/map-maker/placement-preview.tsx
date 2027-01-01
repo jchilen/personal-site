@@ -2,7 +2,6 @@ import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { outlinePath } from '@/lib/grid/outline'
 import type {
     CellId,
-    FootprintOptions,
     FootprintSize,
     Grid,
     LatticePoint,
@@ -58,13 +57,8 @@ export function PlacementPreview({
     viewport,
 }: PlacementPreviewProps) {
     const { kind } = doc.grid
-    const footprint = brushFootprint(doc, brush)
-    const flipped = tool !== 'erase' && footprint.options.flipped
-    const size = tool === 'erase' ? eraserSize : footprint.size
-    const shape = useMemo(
-        () => footprintShape(kind, size, { flipped }),
-        [kind, size, flipped],
-    )
+    const size = tool === 'erase' ? eraserSize : brushFootprint(doc, brush)
+    const shape = useMemo(() => footprintShape(kind, size), [kind, size])
     return (
         <g data-testid="placement-preview">
             <Floating
@@ -89,7 +83,6 @@ export function PlacementPreview({
                 grid={grid}
                 tiles={doc.tiles}
                 size={size}
-                options={{ flipped }}
                 brush={tool === 'erase' ? null : brush}
                 pointer={pointer}
                 keyboardSpot={keyboardSpot}
@@ -206,7 +199,6 @@ type LandingOutlineProps = {
     grid: Grid
     tiles: MapDoc['tiles']
     size: FootprintSize
-    options: FootprintOptions
     /** Null for the eraser */
     brush: Brush | null
     pointer: MapPointer
@@ -217,7 +209,6 @@ function LandingOutline({
     grid,
     tiles,
     size,
-    options,
     brush,
     pointer,
     keyboardSpot,
@@ -227,7 +218,7 @@ function LandingOutline({
         const point = pointer.mapPoint()
         const spot =
             keyboardSpot ?? (point && grid.toLattice(point, EXPORT_TILE_SIZE))
-        return spot ? footprintAt(grid, spot, size, options).join(' ') : ''
+        return spot ? footprintAt(grid, spot, size).join(' ') : ''
     })
     if (landing === '') return null
     const cells = landing.split(' ').filter(isCellId)

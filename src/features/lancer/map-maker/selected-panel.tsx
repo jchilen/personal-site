@@ -302,14 +302,6 @@ function LegendTypeDetails({
                 kind={kind}
                 size={type.footprint}
                 onChange={(footprint) => edit({ footprint })}
-                flip={
-                    kind === 'hex'
-                        ? {
-                              flipped: type.flipped,
-                              onChange: (flipped) => edit({ flipped }),
-                          }
-                        : undefined
-                }
             />
             <ColorField
                 layer="object"
@@ -337,7 +329,7 @@ function ZoneTypeDetails({
     deleteTypeRef,
     onDelete,
 }: TypeDetailsProps & { zone: ZoneKey; custom?: CustomZoneType }) {
-    const { size } = brushFootprint(doc, { layer: 'zone', zone })
+    const size = brushFootprint(doc, { layer: 'zone', zone })
     return (
         <Details>
             <Heading

@@ -148,23 +148,8 @@ describe('footprints', () => {
         expect(ids(grid.footprint(2, corner))).toEqual(['5,5', '5,6', '6,6'])
     })
 
-    test('size 2 flipped has two hexes on top', () => {
-        // The top point of (5, 5)
-        const corner = { x: middle.x + 0.2, y: middle.y - 1.8 }
-        expect(ids(grid.footprint(2, corner, { flipped: true }))).toEqual([
-            '5,4',
-            '5,5',
-            '6,4',
-        ])
-    })
-
     test('size 2 in the exact middle of a hex uses it as the single hex', () => {
         expect(ids(grid.footprint(2, middle))).toEqual(['5,5', '5,6', '6,6'])
-        expect(ids(grid.footprint(2, middle, { flipped: true }))).toEqual([
-            '5,4',
-            '5,5',
-            '6,4',
-        ])
     })
 
     test('is cut off at the edge of the map, but keeps half hexes', () => {

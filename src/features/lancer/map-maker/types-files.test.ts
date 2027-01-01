@@ -26,7 +26,6 @@ const HAB: LegendType = {
     lastNumber: -3,
     name: 'Hab block',
     footprint: 2,
-    flipped: true,
 }
 const FIRE: CustomZoneType = {
     id: 'fire',
@@ -60,6 +59,16 @@ describe('files with only object types or custom zones', () => {
             types: DOC.legend.map(withoutId),
         })
         expect(text).not.toContain('Fire')
+    })
+
+    test('a file from when types could be flipped loads without it', () => {
+        const types = DOC.legend.map(withoutId)
+        const text = JSON.stringify({
+            kind: 'object-types',
+            version: 1,
+            types: types.map((type, i) => ({ ...type, flipped: i % 2 === 0 })),
+        })
+        expect(parseFile(text)).toEqual({ kind: 'objectTypes', types })
     })
 
     test('custom zones come back with every setting, and no built-in ones', () => {
@@ -111,18 +120,13 @@ describe('adding loaded types', () => {
             { color: '#e66e6a' },
             { height: 2, lastNumber: 2 },
             { footprint: 3 },
-            { flipped: false },
         ] satisfies Partial<LegendType>[])
             expect(
                 objectTypesToAdd([HAB], [{ ...HAB, ...change }]).added,
             ).toHaveLength(1)
-        // Neither of these can be seen
+        // This one can't be seen
         const other = { ...HAB, lastNumber: 5 }
         expect(objectTypesToAdd([HAB], [other]).added).toEqual([])
-        const wide = { ...HAB, footprint: 3 } as const
-        expect(
-            objectTypesToAdd([wide], [{ ...wide, flipped: false }]).added,
-        ).toEqual([])
     })
 
     test('a zone is the same one if its name and color are', () => {

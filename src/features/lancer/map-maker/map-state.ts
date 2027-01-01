@@ -56,8 +56,6 @@ export type TileFill = {
 export type LegendType = TileFill & {
     id: string
     footprint: FootprintSize
-    /** Hex size 2 only: false has one hex on top, and true has two */
-    flipped: boolean
 }
 
 /** A template for placing custom zones, which keep their own copy of its name and color */
@@ -131,7 +129,6 @@ export const DEFAULT_LEGEND: readonly LegendType[] = DEFAULT_SIZES.map(
         color: OBJECT_PALETTE[i],
         ...size,
         lastNumber: size.height,
-        flipped: false,
     }),
 )
 
@@ -196,12 +193,7 @@ export function sameFill(a?: TileFill, b?: TileFill): boolean {
 }
 
 function sameLegendType(a: LegendType, b: LegendType): boolean {
-    return (
-        a.id === b.id &&
-        sameFill(a, b) &&
-        a.footprint === b.footprint &&
-        a.flipped === b.flipped
-    )
+    return a.id === b.id && sameFill(a, b) && a.footprint === b.footprint
 }
 
 function sameCustomZoneType(a: CustomZoneType, b: CustomZoneType): boolean {
@@ -257,8 +249,7 @@ export function isDefaultLegend({
             const original = DEFAULT_LEGEND[i]
             return (
                 sameFill(type, original) &&
-                type.footprint === original.footprint &&
-                type.flipped === original.flipped
+                type.footprint === original.footprint
             )
         })
     )

@@ -8,9 +8,13 @@ import {
 } from '../src/features/lancer/map-maker/hostile-maps.fixture'
 import {
     brush,
+    COLS,
     expectNoAxeViolations,
+    expectTiles,
+    hexSpot,
     openMap,
     pickMapAction,
+    ROWS,
     savedMap,
 } from './map-helpers'
 
@@ -22,7 +26,6 @@ const HAB = {
     lastNumber: 4,
     name: 'Hab block',
     footprint: 2,
-    flipped: true,
 }
 const CRATES = {
     color: '#137ece',
@@ -30,7 +33,6 @@ const CRATES = {
     lastNumber: 1,
     name: 'Crates',
     footprint: 1,
-    flipped: false,
 }
 const FIRE = { name: 'Fire', color: '#ff880033', stampSize: 3 }
 
@@ -130,7 +132,7 @@ test('object types go from one map to another, and doubles are skipped', async (
     expect(name).toBe('frontiers-object-types.json')
     expect(JSON.parse(text)).toEqual({
         kind: 'object-types',
-        version: 1,
+        version: 2,
         types: [CRATES, HAB],
     })
 
@@ -159,6 +161,27 @@ test('object types go from one map to another, and doubles are skipped', async (
     await page.getByRole('button', { name: 'Dismiss' }).press('Enter')
     await expect(notice(page)).toHaveCount(0)
     await expect(loadButton(page, 'object types')).toBeFocused()
+})
+
+test('a flipped type from an old file stamps the normal way', async ({
+    page,
+    isMobile,
+}) => {
+    test.skip(isMobile, 'The same file as on desktop')
+    const area = await openMap(
+        page,
+        mapWith({ grid: { kind: 'hex', cols: COLS, rows: ROWS } }),
+    )
+    await load(page, 'object types', {
+        kind: 'object-types',
+        version: 1,
+        types: [{ ...HAB, flipped: true }],
+    })
+    await expect(notice(page)).toHaveText('Added 1 object type.')
+    await brush(page, 'Hab block').click()
+    await page.mouse.click(...(await hexSpot(area, 5, 5)))
+    // One hex on top, and two below it
+    await expectTiles(page, 'Hab block', ['5,5', '5,6', '6,6'])
 })
 
 test('custom zones can be saved once there are some, and come from a map file too', async ({

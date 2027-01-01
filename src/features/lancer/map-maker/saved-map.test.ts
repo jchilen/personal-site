@@ -55,7 +55,6 @@ const FULL: MapDoc = {
             height: 2,
             lastNumber: 2,
             footprint: 2,
-            flipped: true,
             name: 'Hab',
         },
         {
@@ -64,7 +63,6 @@ const FULL: MapDoc = {
             height: 'infinite',
             lastNumber: 'half',
             footprint: 5,
-            flipped: false,
         },
     ],
     customZoneTypes: [
@@ -168,7 +166,6 @@ describe('parseMap', () => {
                 ...fill(i),
                 id: id(i),
                 footprint: 5,
-                flipped: false,
             })),
             customZoneTypes: Array.from(
                 { length: MAX_CUSTOM_ZONE_TYPES },
@@ -206,7 +203,7 @@ describe('parseMap', () => {
         const RED = { color: '#ff0000' }
 
         test('∞ goes back to 1, and other heights to themselves', () => {
-            const type = { id: 'a', ...RED, footprint: 2, flipped: true }
+            const type = { id: 'a', ...RED, footprint: 2 }
             const restored = old({
                 tiles: [
                     ['0,0', { ...RED, height: 'infinite' }],
@@ -279,7 +276,6 @@ describe('parseMap', () => {
                     lastNumber: 2,
                     name: 'Hab',
                     footprint: 2,
-                    flipped: false,
                 },
             ],
             customZoneTypes: [],
@@ -291,7 +287,7 @@ describe('parseMap', () => {
         expect(doc.tiles.get('0,0')?.name).toBe('Hab')
         expect(JSON.parse(JSON.stringify(toSaved(doc)))).toEqual({
             ...file,
-            version: 6,
+            version: 7,
             colors: { background: '#000000', grid: '#5b5f66' },
         })
     })
@@ -358,6 +354,22 @@ describe('parseMap', () => {
         // One that says it has them has to
         expect(parseMap(JSON.stringify(rest)).problem).toBe('notAMap')
     })
+
+    test.each([5, 6])(
+        'version %i with a flipped type loads, and saves without it',
+        (version) => {
+            const saved = toSaved({ ...FULL, colors: DEFAULT_MAP_COLORS })
+            const legend = saved.legend.map((type, i) => ({
+                ...type,
+                flipped: i === 0,
+            }))
+            const text = JSON.stringify({ ...saved, version, legend })
+            const { doc } = parseMap(text)
+            if (!doc) throw new Error('Expected a map')
+            expect(doc).toEqual({ ...FULL, colors: DEFAULT_MAP_COLORS })
+            expect(JSON.stringify(toSaved(doc))).not.toContain('flipped')
+        },
+    )
 
     test('opacity comes back exactly, for objects and zones', () => {
         const hazy = customZoneKey({ name: 'Smoke', color: '#88888880' })

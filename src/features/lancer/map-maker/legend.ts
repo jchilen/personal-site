@@ -75,7 +75,6 @@ export function newLegendType(legend: readonly LegendType[]): LegendType {
         height: 1,
         lastNumber: 1,
         footprint: 1,
-        flipped: false,
     }
 }
 
@@ -126,9 +125,8 @@ function sortLoaded<T>(
 
 /** Everything about an object type that shows. The number to go back to from ∞ doesn't */
 function objectTypeKey(type: ObjectType): string {
-    const { name = '', color, height, footprint, flipped } = type
-    const isTurned = footprint === 2 && flipped
-    return JSON.stringify([name, color, height, footprint, isTurned])
+    const { name = '', color, height, footprint } = type
+    return JSON.stringify([name, color, height, footprint])
 }
 
 export function objectTypesToAdd(

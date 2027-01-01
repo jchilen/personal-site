@@ -1,7 +1,6 @@
 import { cellId } from '@/lib/grid/cells'
 import type {
     CellId,
-    FootprintOptions,
     FootprintSize,
     Grid,
     LatticePoint,
@@ -63,17 +62,14 @@ export function findBrush(
 export function brushFootprint(
     { zoneStampSizes, customZoneTypes }: MapDoc,
     brush: Brush,
-): { size: FootprintSize; options: FootprintOptions } {
-    if (brush.layer === 'object') {
-        const { footprint, flipped } = brush.type
-        return { size: footprint, options: { flipped } }
-    }
+): FootprintSize {
+    if (brush.layer === 'object') return brush.type.footprint
     const { zone } = brush
     const size = isBuiltInZone(zone)
         ? zoneStampSizes[zone]
         : customZoneTypes.find((type) => customZoneKey(type) === zone)
               ?.stampSize
-    return { size: size ?? 1, options: {} }
+    return size ?? 1
 }
 
 /** The tiles of a stamp or eraser at a point, or none off the map */
@@ -81,9 +77,8 @@ export function footprintAt(
     grid: Grid,
     point: LatticePoint,
     size: FootprintSize,
-    options?: FootprintOptions,
 ): CellId[] {
-    return grid.footprint(size, point, options).map(cellId)
+    return grid.footprint(size, point).map(cellId)
 }
 
 const SHAPE_GRIDS: Record<GridKind, GridSize> = {
@@ -105,11 +100,10 @@ export type FootprintShape = {
 export function footprintShape(
     kind: GridKind,
     size: FootprintSize,
-    options?: FootprintOptions,
 ): FootprintShape {
     const grid = gridFor(SHAPE_GRIDS[kind])
     const tileCenter = grid.center(SHAPE_CENTER)
-    const cells = grid.footprint(size, tileCenter, options)
+    const cells = grid.footprint(size, tileCenter)
     const centers = cells.map(grid.center)
     const mean = (values: number[]): number =>
         values.reduce((sum, value) => sum + value, 0) / values.length
@@ -178,7 +172,6 @@ export function sweptCells(
     from: LatticePoint,
     to: LatticePoint,
     size: FootprintSize,
-    options?: FootprintOptions,
 ): CellId[] {
     if (size === 1) return strokeCells(grid, from, to)
     const distance = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y))
@@ -188,7 +181,6 @@ export function sweptCells(
             grid,
             between(from, to, samples === 0 ? 0 : i / samples),
             size,
-            options,
         ),
     )
     return [...new Set(cells.flat())]

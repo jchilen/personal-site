@@ -136,14 +136,10 @@ describe.each(GRIDS)('%s', (_, grid) => {
     test('keeps footprints on the map, with no tile listed twice', () => {
         for (const cell of grid.cells) {
             for (const size of FOOTPRINT_SIZES) {
-                for (const flipped of [false, true]) {
-                    const stamp = grid.footprint(size, grid.center(cell), {
-                        flipped,
-                    })
-                    expect(ids(stamp)).toContain(cellId(cell))
-                    expect(stamp.every(grid.has)).toBe(true)
-                    expect(new Set(ids(stamp)).size).toBe(stamp.length)
-                }
+                const stamp = grid.footprint(size, grid.center(cell))
+                expect(ids(stamp)).toContain(cellId(cell))
+                expect(stamp.every(grid.has)).toBe(true)
+                expect(new Set(ids(stamp)).size).toBe(stamp.length)
             }
         }
     })

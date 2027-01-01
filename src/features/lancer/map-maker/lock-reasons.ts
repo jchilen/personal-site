@@ -18,7 +18,6 @@ export const LOCK_REASONS = {
     nothingToRedo: 'Nothing to redo',
     highestNumber: `${MAX_HEIGHT} is the highest number`,
     alreadyInfinite: 'Already ∞',
-    onlyTriangleFlips: 'Only the 3-hex triangle flips',
     defaultLegend: 'Already the default object types',
     defaultMapColors: 'Already the default colors',
     nothingToResize: 'Adjust a value to resize',

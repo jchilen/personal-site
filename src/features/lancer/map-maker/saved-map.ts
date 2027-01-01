@@ -41,8 +41,9 @@ import {
  * - 4: heights can be below zero, which a page from before would call a broken file
  * - 5: colors can have an opacity. Before, every object was solid and every zone faint
  * - 6: the map has its own background and grid colors
+ * - 7: object types have no `flipped`, which a page from before would call a broken file
  */
-export const SAVE_VERSION = 6
+export const SAVE_VERSION = 7
 
 export type SavedMap = MapTemplates & {
     version: number
@@ -68,8 +69,11 @@ export function toSaved(doc: MapDoc): SavedMap {
     }
 }
 
-/** The version of files with only object types or only custom zones, which change apart from maps */
-export const TYPES_VERSION = 1
+/**
+ * The version of files with only object types or only custom zones, which change apart from maps.
+ * Version 1 is the same, except that object types had a `flipped`, which is ignored
+ */
+export const TYPES_VERSION = 2
 
 // Without IDs, since each type gets a new one where it's loaded
 export type ObjectType = Omit<LegendType, 'id'>
@@ -93,16 +97,13 @@ export function toSavedObjectTypes({ legend }: MapTemplates): SavedTypes {
     return {
         kind: 'object-types',
         version: TYPES_VERSION,
-        types: legend.map(
-            ({ name, color, height, lastNumber, footprint, flipped }) => ({
-                name,
-                color,
-                height,
-                lastNumber,
-                footprint,
-                flipped,
-            }),
-        ),
+        types: legend.map(({ name, color, height, lastNumber, footprint }) => ({
+            name,
+            color,
+            height,
+            lastNumber,
+            footprint,
+        })),
     }
 }
 
@@ -226,7 +227,6 @@ function legendTypeFromVersion1(type: unknown): unknown {
         ...fillFromVersion1(type),
         id: field(type, 'id'),
         footprint: field(type, 'footprint'),
-        flipped: field(type, 'flipped'),
     }
 }
 
@@ -314,6 +314,16 @@ function fromVersion5(save: Fields): Fields {
     }
 }
 
+// Object types had a `flipped`, which pointed the 3-hex triangle down. Nothing reads it now
+function fromVersion6(save: Fields): Fields {
+    return {
+        ...commonFields(save),
+        version: 7,
+        name: field(save, 'name'),
+        colors: field(save, 'colors'),
+    }
+}
+
 /** Each step only knows the next version, so an old save goes through them all */
 function toCurrentVersion(save: Fields): Fields {
     let current = save
@@ -322,6 +332,7 @@ function toCurrentVersion(save: Fields): Fields {
     if (field(current, 'version') === 3) current = fromVersion3(current)
     if (field(current, 'version') === 4) current = fromVersion4(current)
     if (field(current, 'version') === 5) current = fromVersion5(current)
+    if (field(current, 'version') === 6) current = fromVersion6(current)
     return current
 }
 
@@ -455,12 +466,9 @@ function readZones(value: unknown, known: KnownCells): MapDoc['zones'] {
 }
 
 function readObjectType(type: Fields): ObjectType {
-    const flipped = field(type, 'flipped')
-    check(typeof flipped === 'boolean')
     return {
         ...readFill(type),
         footprint: readFootprint(field(type, 'footprint')),
-        flipped,
     }
 }
 

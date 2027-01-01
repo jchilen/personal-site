@@ -30,11 +30,6 @@ export type Edge = {
 export const FOOTPRINT_SIZES = [1, 2, 3, 4, 5] as const
 export type FootprintSize = (typeof FOOTPRINT_SIZES)[number]
 
-export type FootprintOptions = {
-    /** Hex size 2 only: two tiles on top and one below, instead of one on top */
-    flipped?: boolean
-}
-
 export type ShiftDirection = 'left' | 'right'
 
 /** Rows and columns to add on each side. Negative numbers remove them. */
@@ -102,11 +97,7 @@ export type Grid = {
     /** The tiles from one tile to another, both included, with no gaps */
     line: (from: Cell, to: Cell) => Cell[]
     /** The tiles a stamp or eraser covers at this point, leaving out any that are off the map */
-    footprint: (
-        size: FootprintSize,
-        point: LatticePoint,
-        options?: FootprintOptions,
-    ) => Cell[]
+    footprint: (size: FootprintSize, point: LatticePoint) => Cell[]
 
     /**
      * Where a tile goes when its group moves so that `from` lands on `to`. Every tile keeps its place in

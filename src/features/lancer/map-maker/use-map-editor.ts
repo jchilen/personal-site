@@ -332,8 +332,8 @@ export function useMapEditor(
         target: Brush,
         point: LatticePoint,
     ): void {
-        const { size, options } = brushFootprint(map, target)
-        const cells = footprintAt(grid, point, size, options)
+        const size = brushFootprint(map, target)
+        const cells = footprintAt(grid, point, size)
         if (cells.length === 0) return
         paint(cells, target, true)
         const placed =
@@ -486,10 +486,8 @@ export function useMapEditor(
             )
         }
         const isErasing = current.tool === 'erase'
-        const { size, options } = isErasing
-            ? { size: eraserSize }
-            : brushFootprint(doc, brush)
-        const reached = sweptCells(grid, last, point, size, options)
+        const size = isErasing ? eraserSize : brushFootprint(doc, brush)
+        const reached = sweptCells(grid, last, point, size)
         // Erased tiles are counted, so ones that were already empty are left out
         const cells = (
             isErasing ? erasable(doc, brush, reached) : reached

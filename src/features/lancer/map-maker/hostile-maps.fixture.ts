@@ -2,14 +2,14 @@
 // rejected whole. Only test files import this
 
 const TILE = { color: '#137ece', height: 2, lastNumber: 2 }
-const OBJECT_TYPE = { ...TILE, footprint: 2, flipped: false }
+const OBJECT_TYPE = { ...TILE, footprint: 2 }
 const LEGEND_TYPE = { id: 'a', ...OBJECT_TYPE }
 const CUSTOM_ZONE = { name: 'Fire', color: '#ff88001a', stampSize: 3 }
 const ZONE_TYPE = { id: 'z', ...CUSTOM_ZONE }
 
 /** A save with some of everything, which loads */
 export const VALID_SAVE = {
-    version: 6,
+    version: 7,
     name: 'Frontiers',
     grid: { kind: 'hex', cols: 6, rows: 5 },
     colors: { background: '#f5f0e6', grid: '#5b5f6680' },
@@ -370,7 +370,6 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
         (id) => [`ID ${JSON.stringify(id)}`, withType({ id })] as const,
     ),
     ['a legend type without a footprint', withType({ footprint: undefined })],
-    ['flipped as text', withType({ flipped: 'yes' })],
     [
         '101 legend types',
         saveWith({
@@ -415,14 +414,14 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
 /** A file with only object types, which loads */
 export const VALID_OBJECT_TYPES = {
     kind: 'object-types',
-    version: 1,
+    version: 2,
     types: [{ ...OBJECT_TYPE, name: 'Hab' }, OBJECT_TYPE],
 }
 
 /** A file with only custom zones, which loads */
 export const VALID_ZONE_TYPES = {
     kind: 'custom-zones',
-    version: 1,
+    version: 2,
     types: [CUSTOM_ZONE],
 }
 
@@ -503,7 +502,6 @@ export const HOSTILE_TYPES: readonly (readonly [string, string])[] = [
             ],
             ['no footprint', { footprint: undefined }],
             ['footprint 6', { footprint: 6 }],
-            ['flipped as text', { flipped: 'yes' }],
         ] as const
     ).map(
         ([title, changes]) =>

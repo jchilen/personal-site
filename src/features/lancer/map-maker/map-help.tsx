@@ -253,8 +253,7 @@ const CHAPTERS: Chapter[] = [
                     </li>
                     <li>
                         <Name>Footprint</Name> is the shape that Stamp and Draw
-                        paint with. <Name>Flip</Name> turns the 3-hex triangle
-                        upside down.
+                        paint with.
                     </li>
                     <li>
                         <Name>Name</Name> is the title at the top of the

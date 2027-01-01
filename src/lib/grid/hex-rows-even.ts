@@ -2,7 +2,6 @@ import { clamp, makeEdge, midpoint, nearestPoint } from './cells'
 import type {
     Cell,
     Edge,
-    FootprintOptions,
     FootprintSize,
     Grid,
     LatticePoint,
@@ -114,16 +113,14 @@ function hexesWithin(center: Cell, radius: number): Cell[] {
     return hexes
 }
 
-/** Three hexes around the nearest corner: one above two, or two above one when flipped */
-function triangleAt({ x, y }: LatticePoint, flipped: boolean): Cell[] {
-    // The corner is the bottom point of the single hex (its top point when flipped), so the
-    // nearest corner belongs to the hex nearest to a spot 2 units up (or down). The nudge makes
-    // the middle of a tile always pick that tile as the single hex.
-    const single = hexAt({ x, y: flipped ? y + 2 - NUDGE : y - 2 + NUDGE })
+/** Three hexes around the nearest corner: one above two */
+function triangleAt({ x, y }: LatticePoint): Cell[] {
+    // The corner is the bottom point of the single hex, so the nearest corner belongs to the hex
+    // nearest to a spot 2 units up. The nudge makes the middle of a tile always pick that tile as
+    // the single hex.
+    const single = hexAt({ x, y: y - 2 + NUDGE })
     const { q, r } = toAxial(single)
-    const pair = flipped
-        ? [NEIGHBORS[4], NEIGHBORS[5]] // top left, top right
-        : [NEIGHBORS[2], NEIGHBORS[1]] // bottom left, bottom right
+    const pair = [NEIGHBORS[2], NEIGHBORS[1]] // bottom left, bottom right
     return [
         single,
         ...pair.map((step) => fromAxial({ q: q + step.q, r: r + step.r })),
@@ -250,12 +247,11 @@ export function hexRowsEvenGrid(cols: number, rows: number): Grid {
     function footprint(
         footprintSize: FootprintSize,
         point: LatticePoint,
-        { flipped = false }: FootprintOptions = {},
     ): Cell[] {
         const cell = cellAt(point)
         if (!cell) return []
         if (footprintSize === 1) return [cell]
-        if (footprintSize === 2) return triangleAt(point, flipped).filter(has)
+        if (footprintSize === 2) return triangleAt(point).filter(has)
         return hexesWithin(cell, footprintSize - 2).filter(has)
     }
 

@@ -218,7 +218,7 @@ const isList = (value: unknown): value is unknown[] => Array.isArray(value)
 const isPair = (entry: unknown): entry is [unknown, unknown] =>
     isList(entry) && entry.length === 2
 function followsTheRules(save: unknown): boolean {
-    if (!isObject(save) || save.version !== 6) return false
+    if (!isObject(save) || save.version !== 7) return false
     if (/"(__proto__|constructor|prototype)":/.test(JSON.stringify(save)))
         return false
     const { grid, colors, tiles, zones, legend } = save
@@ -280,12 +280,7 @@ function followsTheRules(save: unknown): boolean {
         }) &&
         allDifferent(zones.map(([key]) => sameWay(key))) &&
         goodIds(legend) &&
-        legend.every(
-            (type) =>
-                goodFill(type) &&
-                whole(type.footprint, 1, 5) &&
-                typeof type.flipped === 'boolean',
-        ) &&
+        legend.every((type) => goodFill(type) && whole(type.footprint, 1, 5)) &&
         goodIds(customZoneTypes) &&
         customZoneTypes.every(
             (type) =>
@@ -304,7 +299,7 @@ function followsTheRules(save: unknown): boolean {
 }
 
 function typesFollowTheRules(save: unknown): boolean {
-    if (!isObject(save) || save.version !== 1 || !isList(save.types))
+    if (!isObject(save) || !whole(save.version, 1, 2) || !isList(save.types))
         return false
     if (/"(__proto__|constructor|prototype)":/.test(JSON.stringify(save)))
         return false
@@ -312,10 +307,7 @@ function typesFollowTheRules(save: unknown): boolean {
         return (
             save.types.length <= 100 &&
             save.types.every(
-                (type) =>
-                    goodFill(type) &&
-                    whole(type.footprint, 1, 5) &&
-                    typeof type.flipped === 'boolean',
+                (type) => goodFill(type) && whole(type.footprint, 1, 5),
             )
         )
     return (
@@ -435,7 +427,7 @@ describe('thousands of random changes', () => {
             const { doc } = parseMap(text)
             const input: unknown = JSON.parse(text)
             // An older version has its own rules, so only what comes out of it is checked
-            const isOlder = isObject(input) && whole(input.version, 1, 5)
+            const isOlder = isObject(input) && whole(input.version, 1, 6)
             if (!isOlder && (doc !== undefined) !== followsTheRules(input))
                 throw new Error(`${doc ? 'Accepted' : 'Rejected'}: ${text}`)
             if (!doc) continue
@@ -466,7 +458,7 @@ describe('thousands of random changes', () => {
                 const isAccepted =
                     file.kind === 'objectTypes' || file.kind === 'customZones'
                 const input: unknown = JSON.parse(text)
-                const isNewer = isObject(input) && whole(input.version, 2, 1e9)
+                const isNewer = isObject(input) && whole(input.version, 3, 1e9)
                 if (!isNewer && isAccepted !== typesFollowTheRules(input))
                     throw new Error(
                         `${isAccepted ? 'Accepted' : 'Rejected'}: ${text}`,
@@ -603,7 +595,6 @@ describe('what the page makes itself', () => {
                             ...fill,
                             id,
                             footprint: 2,
-                            flipped: true,
                         },
                     }),
                     () => ({
@@ -653,7 +644,6 @@ describe('what the page makes itself', () => {
                         height: 1,
                         lastNumber: 1,
                         footprint: 1,
-                        flipped: false,
                     },
                 },
                 {
