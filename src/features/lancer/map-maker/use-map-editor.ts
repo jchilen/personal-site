@@ -39,6 +39,7 @@ import {
     titleInText,
 } from './map-text'
 import { landMove, startMove, tileUnder, type Move } from './move'
+import { mergeOf, type ObjectMerge } from './merge-objects'
 import type { Merges } from './objects'
 import type { MergeChoice } from './page-settings'
 import { recolor, type ColorChange } from './palette'
@@ -167,6 +168,10 @@ export type MapEditor = BrushControls & {
     /** Deletes an object or zone area, or only some of its tiles */
     deleteThing: (thing: Thing, cells?: ReadonlySet<CellId>) => void
     deleteSelected: () => void
+    /** The selected objects as one, or null unless at least two are selected and they all touch */
+    merge: ObjectMerge | null
+    /** Merges them, and selects the result. Does nothing if they can't be */
+    mergeSelected: () => void
     /**
      * Changes the tiles that were selected, even if they're now part of a bigger zone. Changing the same thing
      * again is one undo step, unless `run` is different
@@ -250,6 +255,19 @@ function useThings(doc: MapDoc | null): typeof NO_THINGS {
     return useMemo(() => ({ objects, areas }), [objects, areas])
 }
 
+function selectedObjectsMerge(
+    doc: MapDoc,
+    selected: readonly Selected[],
+): ObjectMerge | null {
+    const objects = selected.filter(({ thing }) => thing.layer === 'object')
+    // With only some of an object's tiles selected, it's about those tiles
+    if (objects.some(({ isWhole }) => !isWhole)) return null
+    return mergeOf(
+        doc,
+        objects.flatMap(({ cells }) => [...cells]),
+    )
+}
+
 /** The current tool, brush, guide and selection, and everything the tools do to the map */
 export function useMapEditor(
     { doc, history, step }: MapState,
@@ -293,6 +311,7 @@ export function useMapEditor(
     const brushControls = useBrush(doc, dispatch, announce)
     const { brush } = brushControls
     const selected = doc ? findSelected(things, selection.parts, doc.tiles) : []
+    const merge = doc && selectedObjectsMerge(doc, selected)
     const isAdding = hasAddToggle && selection.isAdding && selected.length > 0
 
     function announce(text: string): void {
@@ -579,6 +598,20 @@ export function useMapEditor(
         startPasting(copy, verb)
     }
 
+    function mergeSelected(): void {
+        if (!merge || merge.differ || moving) return
+        const parts = toSelection(selected)
+        const objects = parts.filter(({ layer }) => layer === 'object')
+        const zones = parts.filter(({ layer }) => layer === 'zone')
+        const landed: Selection = [
+            { layer: 'object', cells: merge.cells },
+            ...zones,
+        ]
+        dispatch({ type: 'merge', parts, landed })
+        setSelection((last) => ({ ...last, id: last.id + 1, parts: landed }))
+        announce(`Merged ${objects.length} objects`)
+    }
+
     function editSelected(changes: SelectedChanges, run = 0): void {
         const [first] = selected
         if (!first) return
@@ -765,6 +798,8 @@ export function useMapEditor(
                 isAdding: last.isAdding && parts.length > 0,
             }))
         },
+        merge,
+        mergeSelected,
         deleteSelected: () => {
             if (selected.length === 0 || moving) return
             deleteAll(selected)

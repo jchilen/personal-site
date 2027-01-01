@@ -29,6 +29,8 @@ export const LOCK_REASONS = {
     legendFull: `There can't be more than ${MAX_LEGEND_TYPES} object types`,
     mapZonesFull: `The map can't have more than ${MAX_PLACED_ZONES} different zones`,
     zonesFull: `There can't be more than ${MAX_CUSTOM_ZONE_TYPES} custom zones`,
+    mergeLooks: 'Objects must have the same color, opacity, height, and border',
+    mergeNames: 'Objects must have the same name',
     exporting: 'Exporting…',
 } as const
 

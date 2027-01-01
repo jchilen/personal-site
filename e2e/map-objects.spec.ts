@@ -510,3 +510,136 @@ test.describe('borders', () => {
         await expect(border(area)).toHaveCount(0)
     })
 })
+
+test.describe('the Merge button', () => {
+    const merge = (page: Page): Locator =>
+        page.getByRole('button', { name: 'Merge', exact: true })
+    const undo = (page: Page): Locator =>
+        page.getByRole('button', { name: 'Undo', exact: true })
+
+    /** TWO, with a third object that touches nothing, and the right one changed */
+    const withRight = (changes: object) => ({
+        ...TWO,
+        tiles: [
+            ...TWO.tiles.map(([id, tile]) =>
+                RIGHT.includes(String(id))
+                    ? [id, Object.assign({}, tile, changes)]
+                    : [id, tile],
+            ),
+            ['8,8', { ...CRATES, lastNumber: 33, object: 3 }],
+        ],
+        zones: [['EZ', ['2,2', '4,2']]],
+    })
+
+    /** Selects what's at each tile, with the Selected panel in view */
+    async function select(
+        page: Page,
+        area: Locator,
+        isMobile: boolean,
+        ...spots: [number, number][]
+    ): Promise<void> {
+        await tool(page, 'Select').click()
+        const [first, ...others] = spots
+        await tap(area, ...first)
+        if (!isMobile) {
+            for (const [col, row] of others)
+                await area.click({
+                    position: await within(area, col, row),
+                    modifiers: ['Shift'],
+                })
+            return
+        }
+        const drawer = page.getByRole('button', { name: / Selected$/ })
+        await drawer.click()
+        await page.getByRole('button', { name: 'Add to selection' }).click()
+        await page.getByRole('button', { name: 'Close' }).click()
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+        for (const spot of others) await tap(area, ...spot)
+        await drawer.click()
+    }
+
+    test('joins matching objects into one that’s stamped, and undo splits it', async ({
+        page,
+        isMobile,
+    }) => {
+        const area = await openMap(page, withRight({}))
+        await select(page, area, isMobile, [3, 2], [5, 2])
+        await expect(merge(page)).toBeVisible()
+        await expectNoAxeViolations(page)
+        if (!isMobile) {
+            // They all fit in the panel at its narrowest
+            await page.setViewportSize({ width: 1280, height: 800 })
+            for (const name of ['Copy', 'Merge'])
+                await expect(
+                    page.getByRole('button', { name, exact: true }),
+                ).toBeInViewport({ ratio: 1 })
+        }
+        await merge(page).click()
+        const both = [...LEFT, ...RIGHT]
+        await expectObjects(page, [both, ['8,8']])
+        await expectSays(page, 'Merged 2 objects')
+        await expect(merge(page)).toHaveCount(0)
+        await expect(
+            page.getByRole('button', { name: 'Delete object' }),
+        ).toBeVisible()
+        const { tiles, zones } = await savedMap(page)
+        expect(
+            tiles.filter(([, tile]) => 'stamped' in tile).map(([id]) => id),
+        ).toHaveLength(both.length)
+        expect(zones).toEqual([['EZ', ['2,2', '4,2']]])
+
+        await undo(page).click()
+        await expectObjects(page, [LEFT, RIGHT, ['8,8']])
+        // Both are selected again
+        await expect(merge(page)).toBeVisible()
+    })
+
+    for (const [changes, reason] of [
+        [
+            { border: { style: 'solid', thickness: 'S' } },
+            'Objects must have the same color, opacity, height, and border',
+        ],
+        [{ name: 'Wall' }, 'Objects must have the same name'],
+    ] as const)
+        test(`is locked with "${reason}"`, async ({ page, isMobile }) => {
+            const area = await openMap(page, withRight(changes))
+            await select(page, area, isMobile, [3, 2], [5, 2])
+            await expect(merge(page)).toHaveAttribute('aria-disabled', 'true')
+            // Touch screens never show tooltips
+            if (!isMobile) {
+                await merge(page).hover()
+                await expect(page.getByRole('tooltip')).toHaveText(reason)
+            }
+            await merge(page).scrollIntoViewIfNeeded()
+            await merge(page).click({ force: true })
+            await expect(page.getByText('2 objects selected')).toBeVisible()
+            await expectObjects(page, [LEFT, RIGHT, ['8,8']])
+        })
+
+    test('is only there when the selected objects all touch', async ({
+        page,
+        isMobile,
+    }) => {
+        test.skip(isMobile, 'The same selection as above')
+        const area = await openMap(page, withRight({}))
+        await select(page, area, isMobile, [3, 2])
+        await expect(page.getByRole('button', { name: 'Copy' })).toBeVisible()
+        await expect(merge(page)).toHaveCount(0)
+        const add = async (col: number, row: number): Promise<void> =>
+            area.click({
+                position: await within(area, col, row),
+                modifiers: ['Shift'],
+            })
+        await add(8, 8)
+        await expect(page.getByText('2 objects selected')).toBeVisible()
+        await expect(merge(page)).toHaveCount(0)
+        await add(5, 2)
+        await expect(page.getByText('3 objects selected')).toBeVisible()
+        await expect(merge(page)).toHaveCount(0)
+        await add(8, 8)
+        await merge(page).hover()
+        await expect(
+            page.getByRole('tooltip', { name: 'Merge into one object' }),
+        ).toBeVisible()
+    })
+})

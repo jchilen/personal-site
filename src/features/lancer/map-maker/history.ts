@@ -23,6 +23,7 @@ export type StepKind =
     | 'stamp'
     | 'cut'
     | 'paste'
+    | 'merge'
     | 'move'
     | 'draw'
     | 'erase'
@@ -54,8 +55,8 @@ export type ChangeRecord = {
     tiles: ReadonlyMap<CellId, BeforeAfter<PlacedTile | undefined>>
     /** For each zone type, the tiles it gained (true) or lost (false) */
     zones: ReadonlyMap<ZoneKey, ReadonlyMap<CellId, boolean>>
-    /** What was selected before and after moving it, so undo and redo can go along */
-    moved?: BeforeAfter<Selection>
+    /** What was selected before and after moving or merging it, so undo and redo can go along */
+    selection?: BeforeAfter<Selection>
 }
 
 export type History = {

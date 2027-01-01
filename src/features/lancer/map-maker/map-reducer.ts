@@ -10,6 +10,7 @@ import {
     type StepKind,
 } from './history'
 import type { Heights } from './legend'
+import { mergeObjects } from './merge-objects'
 import {
     keepNumbers,
     placeObjects,
@@ -70,6 +71,13 @@ export type ContentAction =
           landed: Selection
           merges?: Merges
       } & Pick<MapContent, 'tiles' | 'zones'>)
+    // Makes one object of the selected ones, if they touch and match. Selected zones stay as they are
+    | {
+          type: 'merge'
+          parts: Selection
+          /** What's selected afterwards */
+          landed: Selection
+      }
     // Changes the painted tiles among these. An empty name removes it. If the last undo step has the
     // same `group`, this replaces it, so clicking + three times is one step
     | {
@@ -175,6 +183,7 @@ const STEP_KINDS: Record<UndoableAction['type'], StepKind> = {
     eraseTiles: 'erase',
     paste: 'paste',
     move: 'move',
+    merge: 'merge',
     editTiles: 'edit',
     editHeights: 'edit',
     deleteTiles: 'delete',
@@ -371,6 +380,12 @@ function changeContent(
             return withCopy(map, action)
         case 'move':
             return withCopy(withoutParts(map, action.parts), action)
+        case 'merge': {
+            const cells = action.parts.flatMap((part) =>
+                part.layer === 'object' ? [...part.cells] : [],
+            )
+            return { ...map, tiles: mergeObjects(map, cells) }
+        }
         case 'eraseTiles': {
             const cells = [...action.cells]
             return [...map.zones.keys()].reduce(
@@ -613,8 +628,11 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
                 history: pushRecord(start.history, {
                     ...record,
                     ...(group && { group }),
-                    ...(action.type === 'move' && {
-                        moved: { before: action.parts, after: action.landed },
+                    ...('landed' in action && {
+                        selection: {
+                            before: action.parts,
+                            after: action.landed,
+                        },
                     }),
                 }),
             }

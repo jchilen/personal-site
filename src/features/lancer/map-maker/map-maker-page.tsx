@@ -329,6 +329,10 @@ export function MapMakerPage() {
             editor.cut()
             focusAfterSelection()?.focus()
         },
+        onMergeSelected: () => {
+            editor.mergeSelected()
+            focusAfterSelection()?.focus()
+        },
         onDeleteSelected: () => {
             editor.deleteSelected()
             focusAfterSelection()?.focus()

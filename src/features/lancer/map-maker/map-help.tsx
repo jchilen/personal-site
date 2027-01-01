@@ -274,6 +274,11 @@ const CHAPTERS: Chapter[] = [
                         object's outer edge: solid, dashed, or double, in any
                         color and three thicknesses.
                     </li>
+                    <li>
+                        <Name>Merge</Name> joins selected objects that touch
+                        into one. They need the same color, opacity, height, and
+                        border.
+                    </li>
                 </List>
             </>
         ),

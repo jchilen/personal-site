@@ -222,11 +222,11 @@ function isSameSelection(a: Selection, b: Selection): boolean {
  */
 export function followStep(
     selection: Selection,
-    { kind, tiles, zones, moved }: ChangeRecord,
+    { kind, tiles, zones, selection: followed }: ChangeRecord,
     direction: 'undo' | 'redo',
 ): Selection {
-    if (moved) {
-        const { before, after } = moved
+    if (followed) {
+        const { before, after } = followed
         const [from, to] =
             direction === 'undo' ? [after, before] : [before, after]
         if (isSameSelection(selection, from)) return to

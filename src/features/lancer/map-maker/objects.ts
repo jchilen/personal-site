@@ -16,8 +16,10 @@ import {
 
 type Tiles = MapContent['tiles']
 
+type Look = Pick<TileFill, 'color' | 'height'>
+
 /** Objects that match like this can become one. Their borders can differ, and the one they become keeps its own */
-export function sameLook(a: TileFill, b: TileFill): boolean {
+export function sameLook(a: Look, b: Look): boolean {
     return a.color === b.color && a.height === b.height
 }
 

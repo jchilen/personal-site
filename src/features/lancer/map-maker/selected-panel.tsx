@@ -1,6 +1,7 @@
 import type { ReactNode, Ref, RefObject } from 'react'
 import {
     IconCopy,
+    IconLayersUnion,
     IconPlus,
     IconScissors,
     IconTrash,
@@ -51,6 +52,7 @@ export type SelectedDetailsProps = {
     phoneLayout?: boolean
     onCopySelected: () => void
     onCutSelected: () => void
+    onMergeSelected: () => void
     onDeleteSelected: () => void
     onDeleteLegendType: (type: LegendType) => void
     onDeleteCustomZone: (type: CustomZoneType) => void
@@ -211,16 +213,30 @@ function PastingDetails({
     )
 }
 
+const MERGE_REASONS = {
+    look: LOCK_REASONS.mergeLooks,
+    name: LOCK_REASONS.mergeNames,
+}
+
 function CopyAndCut({
+    editor: { merge },
     onCopySelected,
     onCutSelected,
+    onMergeSelected,
     phoneLayout,
 }: SelectedDetailsProps) {
     const hint = (does: string, key: string): string =>
         phoneLayout ? does : `${does} (${shortcutLabel(key)})`
-    const buttonClass = 'h-8 flex-1 short-desktop:h-7'
+    const buttonClass = cn(
+        'h-8 short-desktop:h-7',
+        // All three just fit in the panel
+        merge
+            ? 'flex-auto gap-1 px-1 has-data-[icon=inline-start]:pl-1'
+            : 'flex-1',
+    )
+    const mergeReason = merge?.differ ? MERGE_REASONS[merge.differ] : null
     return (
-        <div className="flex gap-2">
+        <div className={cn('flex', merge ? 'gap-1' : 'gap-2')}>
             <Hint label={hint('Copy, then place with Stamp', 'C')}>
                 <Button
                     type="button"
@@ -243,6 +259,25 @@ function CopyAndCut({
                     Cut
                 </Button>
             </Hint>
+            {merge && (
+                <Hint label={mergeReason ?? 'Merge into one object'}>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        aria-disabled={mergeReason !== null}
+                        onClick={() => {
+                            if (!mergeReason) onMergeSelected()
+                        }}
+                        className={cn(
+                            buttonClass,
+                            mergeReason && lockedButtonClass,
+                        )}
+                    >
+                        <IconLayersUnion data-icon="inline-start" />
+                        Merge
+                    </Button>
+                </Hint>
+            )}
         </div>
     )
 }
