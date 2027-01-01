@@ -17,16 +17,18 @@ type ShiftChoiceProps = {
     highlight: number
 }
 
-/** Which way a hex map moves when its top row changes. Its border is gold until one is picked */
+/** Which way a hex map moves when its top row changes. It's gold and says so until one is picked */
 export function ShiftChoice({ value, onChange, highlight }: ShiftChoiceProps) {
     const titleId = useId()
     const noteId = useId()
+    const isRequired = value === null
     return (
         <div
             data-testid="shift-choice"
             className={cn(
-                'relative flex flex-col gap-2 border p-3',
-                value === null && 'border-primary',
+                // Its own layer, so the highlight can sit behind everything in it
+                'relative isolate flex flex-col gap-2 border p-3',
+                isRequired && 'border-primary bg-primary/10',
             )}
         >
             {highlight > 0 && (
@@ -34,14 +36,21 @@ export function ShiftChoice({ value, onChange, highlight }: ShiftChoiceProps) {
                     key={highlight}
                     data-testid="shift-highlight"
                     // The wide layout always has the choice in view
-                    className="pointer-events-none absolute inset-0 animate-highlight motion-reduce:animate-none lg:hidden"
+                    className="pointer-events-none absolute inset-0 -z-10 animate-highlight motion-reduce:animate-none lg:hidden"
                 />
             )}
-            <p
-                id={titleId}
-                className="font-heading leading-tight font-semibold"
-            >
-                Shift the map which way?
+            {/* Tighter than a panel heading, so the tag fits beside it */}
+            <p className="font-heading text-xs font-semibold tracking-[0.17em] text-primary uppercase">
+                <span id={titleId}>Shift existing map</span>{' '}
+                {/* Keeps its space once it's hidden, so the buttons don't move when one is clicked */}
+                <span
+                    className={cn(
+                        'inline-block bg-primary px-1 text-[0.625rem]/4 tracking-wider text-primary-foreground',
+                        !isRequired && 'invisible',
+                    )}
+                >
+                    Required
+                </span>
             </p>
             <ToggleGroup
                 type="single"
@@ -55,7 +64,7 @@ export function ShiftChoice({ value, onChange, highlight }: ShiftChoiceProps) {
                     )
                     if (option) onChange(option.direction)
                 }}
-                className="grid w-full grid-cols-2 gap-2"
+                className="flex gap-2"
             >
                 {OPTIONS.map(({ direction, label }) => (
                     <ToggleGroupItem
@@ -63,71 +72,18 @@ export function ShiftChoice({ value, onChange, highlight }: ShiftChoiceProps) {
                         value={direction}
                         className={cn(
                             choiceItemClass,
-                            'h-auto flex-col gap-1 py-2 text-foreground/80',
+                            // Solid, so the tint doesn't show through
+                            'bg-popover px-3 text-foreground/80 hover:bg-popover',
                         )}
                     >
-                        <ShiftPicture direction={direction} />
                         {label}
                     </ToggleGroupItem>
                 ))}
             </ToggleGroup>
             <p id={noteId} className="text-muted-foreground">
-                An odd number of top rows shifts the map half a hex.
+                An odd number of top rows shifts the map half a hex. Pick a
+                direction to continue.
             </p>
         </div>
-    )
-}
-
-// A hex is 12 wide, so half of one is 6, and rows are 10.5 apart
-const HEX = 'M0 -7 L6 -3.5 L6 3.5 L0 7 L-6 3.5 L-6 -3.5 Z'
-const ROWS = [
-    { x: 30, y: 9 },
-    { x: 24, y: 19.5 },
-]
-const HEXES_ACROSS = 3
-
-/** Hex rows where they end up, over dashed ones where they were, and an arrow from one to the other */
-function ShiftPicture({ direction }: { direction: ShiftDirection }) {
-    const toRight = direction === 'right'
-    return (
-        <svg
-            viewBox="0 0 78 40"
-            aria-hidden="true"
-            // size-auto keeps the toggle from making it as small as an icon
-            className="size-auto h-11"
-            fill="none"
-            stroke="currentColor"
-        >
-            {/* Drawn going right, and turned around for left */}
-            <g transform={toRight ? undefined : 'translate(78 0) scale(-1 1)'}>
-                <g strokeOpacity={0.5} strokeDasharray="1.5 1.5">
-                    <HexRows offset={-3} />
-                </g>
-                {/* Solid underneath the tint, so the dashed ones don't show through */}
-                <g className="fill-popover">
-                    <HexRows offset={3} />
-                </g>
-                <g fill="currentColor" fillOpacity={0.25}>
-                    <HexRows offset={3} />
-                </g>
-                <path
-                    d="M26 34 H50 M45 30 L50 34 L45 38"
-                    strokeWidth={2}
-                    strokeLinecap="square"
-                />
-            </g>
-        </svg>
-    )
-}
-
-function HexRows({ offset }: { offset: number }) {
-    return ROWS.flatMap(({ x, y }) =>
-        Array.from({ length: HEXES_ACROSS }, (_, i) => (
-            <path
-                key={`${y} ${i}`}
-                d={HEX}
-                transform={`translate(${x + 12 * i + offset} ${y})`}
-            />
-        )),
     )
 }

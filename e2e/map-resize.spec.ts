@@ -164,7 +164,7 @@ for (const [name, hab] of [
         await openResize(page)
         await change(page, { Top: '1' })
         await expect(dialog(page)).toContainText(
-            'An odd number of top rows shifts the map half a hex.',
+            'An odd number of top rows shifts the map half a hex. Pick a direction to continue.',
         )
         await expect(apply(page)).toHaveText('Pick left or right first')
         await expectLocked(page, 'Pick a shift direction before resizing')
@@ -177,11 +177,14 @@ for (const [name, hab] of [
     })
 }
 
-test('the shift choice stands out in gold until one is picked', async ({
+test('the shift choice is gold and marked required until one is picked', async ({
     page,
 }) => {
     const borderOf = (at: Locator): Promise<string> =>
         at.evaluate((element) => getComputedStyle(element).borderTopColor)
+    const tintOf = (at: Locator): Promise<string> =>
+        at.evaluate((element) => getComputedStyle(element).backgroundColor)
+    const required = shiftChoice(page).getByText('Required')
     await openMap(page, HEXES)
     await openResize(page)
     // Removing an odd number of top rows shifts it too
@@ -189,7 +192,7 @@ test('the shift choice stands out in gold until one is picked', async ({
         await change(page, { Top: top })
         await expect(
             dialog(page).getByRole('radiogroup', {
-                name: 'Shift the map which way?',
+                name: 'Shift existing map',
             }),
         ).toBeVisible()
     }
@@ -199,9 +202,33 @@ test('the shift choice stands out in gold until one is picked', async ({
     const normal = await borderOf(left)
     expect(gold).not.toBe(normal)
     expect(await borderOf(right)).toBe(normal)
+    expect(await tintOf(shiftChoice(page))).not.toBe('rgba(0, 0, 0, 0)')
+    await expect(required).toBeVisible()
 
+    // The tint is behind the buttons, and the tag is beside the caption
+    expect(await tintOf(left)).toBe(await tintOf(dialog(page)))
+    const caption = shiftChoice(page).getByText('Shift existing map')
+    expect((await centerOf(required))[1]).toBeCloseTo(
+        (await centerOf(caption))[1],
+        -1,
+    )
+
+    // Within the box, since a click can scroll the dialog on a phone
+    const placeInBox = async (): Promise<number[]> => {
+        const [at, box] = await Promise.all(
+            [left, shiftChoice(page)].map((part) => part.boundingBox()),
+        )
+        return [
+            Math.round((at?.x ?? 0) - (box?.x ?? 0)),
+            Math.round((at?.y ?? 0) - (box?.y ?? 0)),
+        ]
+    }
+    const before = await placeInBox()
     await left.click()
     await expect(left).toBeChecked()
+    await expect(required).toBeHidden()
+    await expect.poll(() => tintOf(shiftChoice(page))).toBe('rgba(0, 0, 0, 0)')
+    expect(await placeInBox()).toEqual(before)
     await expect.poll(() => borderOf(left)).toBe(gold)
     await expect.poll(() => borderOf(shiftChoice(page))).toBe(normal)
     await right.click()
@@ -211,10 +238,6 @@ test('the shift choice stands out in gold until one is picked', async ({
     // One is always picked from here on
     await right.click()
     await expect(right).toBeChecked()
-    for (const picture of [left, right]) {
-        const box = await picture.locator('svg').boundingBox()
-        expect(box?.height).toBeGreaterThan(40)
-    }
 })
 
 test('says what a shift cuts, once a direction is picked, and how to keep it', async ({
@@ -702,7 +725,9 @@ test('on a phone, only the locked button asks for a shift direction', async ({
     const before = await centerOf(newSize)
     await dialog(page).getByRole('button', { name: 'Increase top' }).click()
     await expect(apply(page)).toHaveText('Pick left or right first')
-    await expect(dialog(page).getByText('Pick')).toHaveCount(1)
+    await expect(
+        dialog(page).getByRole('button', { name: /^Pick/ }),
+    ).toHaveCount(1)
     await expect(dialog(page).getByRole('status')).toBeEmpty()
     expect((await centerOf(newSize))[1]).toBeCloseTo(before[1], 0)
 
