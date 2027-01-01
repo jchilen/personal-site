@@ -6,6 +6,7 @@ import {
     type ReactElement,
 } from 'react'
 import { Slot } from 'radix-ui'
+import { cn } from 'cn'
 import { hintClass, hintCollisionPadding } from '@/components/hint-styles'
 import {
     Tooltip,
@@ -72,9 +73,15 @@ export function Hint({ label, reason, side = 'top', children }: HintProps) {
     // Set by a click, which hides the tooltip until the mouse leaves, or focus moves away and back.
     // Otherwise a click that changes the label, like one that locks the control, would bring it back
     const isDismissed = useRef(false)
+    // Hidden by a click, it goes without fading. Until it's gone it's still the top layer to Radix, so
+    // it would take an Escape meant for the dialog it's in
+    const [skipsFade, setSkipsFade] = useState(false)
+    const isShown = open && label !== null
 
     function dismiss(): void {
         isDismissed.current = true
+        // One that's already fading has to finish, or Radix never takes it off the page
+        if (isShown) setSkipsFade(true)
         setOpen(false)
         if (openHint.setOpen === setOpen) openHint.setOpen = null
     }
@@ -96,8 +103,10 @@ export function Hint({ label, reason, side = 'top', children }: HintProps) {
         )
             return
         setOpen(next)
-        if (next) openHint.setOpen = setOpen
-        else if (openHint.setOpen === setOpen) openHint.setOpen = null
+        if (next) {
+            setSkipsFade(false)
+            openHint.setOpen = setOpen
+        } else if (openHint.setOpen === setOpen) openHint.setOpen = null
     }
 
     // When the mouse leaves a control, Radix keeps its tooltip open for as long as the mouse might be
@@ -115,7 +124,7 @@ export function Hint({ label, reason, side = 'top', children }: HintProps) {
     }
 
     return (
-        <Tooltip open={open && label !== null} onOpenChange={changeOpen}>
+        <Tooltip open={isShown} onOpenChange={changeOpen}>
             <TooltipTrigger
                 ref={controlRef}
                 asChild
@@ -134,7 +143,7 @@ export function Hint({ label, reason, side = 'top', children }: HintProps) {
                     collisionPadding={hintCollisionPadding}
                     // Scrolled out of sight, the control takes its tooltip along
                     hideWhenDetached
-                    className={hintClass}
+                    className={cn(hintClass, skipsFade && 'animate-none!')}
                 >
                     {/* One wrapper, since the tooltip is a flex row and would put the reason beside
                         the label. The space stays in the text, so screen readers don't run the two

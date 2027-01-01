@@ -123,6 +123,37 @@ test.describe('with a mouse', () => {
         await expectTooltip(page, 'Nothing to undo')
     })
 
+    test('Escape right after a click closes the dialog, not the hidden tooltip', async ({
+        page,
+    }) => {
+        await openMap(page, MAP)
+        await button(page, 'Export').click()
+        const dialog = page.getByRole('dialog', { name: 'Export' })
+        const option = dialog.getByRole('switch', { name: 'Grid lines' })
+        await option.hover()
+        await expect(page.getByRole('tooltip')).toBeVisible()
+        // No wait in between, which would let the tooltip finish fading
+        await page.mouse.down()
+        await page.mouse.up()
+        await page.keyboard.press('Escape')
+        await expect(dialog).toHaveCount(0)
+
+        // A click on one that's already fading doesn't leave it behind
+        await button(page, 'Export').click()
+        await option.hover()
+        await expect(page.getByRole('tooltip')).toBeVisible()
+        await page.mouse.move(0, 0)
+        await option.dispatchEvent('click')
+        await expectNoTooltip(page)
+
+        // While a tooltip shows, the first Escape is for it
+        await option.hover()
+        await expect(page.getByRole('tooltip')).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expectNoTooltip(page)
+        await expect(dialog).toBeVisible()
+    })
+
     test('a press that locks a control doesn’t bring up the reason until later', async ({
         page,
     }) => {
