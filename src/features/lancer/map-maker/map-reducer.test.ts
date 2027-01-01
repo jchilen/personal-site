@@ -64,11 +64,26 @@ function content(state: MapState) {
     return { grid, colors, tiles, zones }
 }
 
+/** As Draw does, which joins what it touches */
 const paint = (fill: TileFill, ...cells: CellId[]): MapAction => ({
     type: 'paintTiles',
     fill,
     cells,
+    merges: true,
 })
+const stamp = (fill: TileFill, ...cells: CellId[]): MapAction => ({
+    type: 'paintTiles',
+    fill,
+    cells,
+})
+/** What's on each tile, without which object it's part of */
+const looks = ({ tiles }: Pick<MapDoc, 'tiles'>): Map<CellId, TileFill> =>
+    new Map(
+        [...tiles].map(([id, { object, ...fill }]) => {
+            expect(object).toBeGreaterThan(0)
+            return [id, fill]
+        }),
+    )
 const zone = (
     key: 'OZ' | 'EZ' | typeof FIRE_KEY,
     ...cells: CellId[]
@@ -175,9 +190,9 @@ describe('painting', () => {
         const { tiles } = docOf(
             after(start(), paint(RED, '0,0', '1,0', '2,0'), paint(BLUE, '1,0')),
         )
-        expect(tiles.get('0,0')).toEqual(RED)
-        expect(tiles.get('1,0')).toEqual(BLUE)
-        expect(tiles.get('2,0')).toEqual(RED)
+        expect(tiles.get('0,0')).toMatchObject(RED)
+        expect(tiles.get('1,0')).toMatchObject(BLUE)
+        expect(tiles.get('2,0')).toMatchObject(RED)
     })
 
     test('leaves out tiles that are off the map', () => {
@@ -254,6 +269,127 @@ describe('erasing', () => {
     })
 })
 
+describe('objects', () => {
+    /** Each object's tiles */
+    const objectsIn = (state: MapState): CellId[][] =>
+        mapObjects(docOf(state)).map(({ cells }) => [...cells].sort())
+    const begin: MapAction = { type: 'beginStep', kind: 'draw' }
+    const end: MapAction = { type: 'endStep' }
+
+    test('stamping beside one that looks the same makes another', () => {
+        const state = after(start(), stamp(RED, '0,0'), stamp(RED, '1,0'))
+        expect(objectsIn(state)).toEqual([['0,0'], ['1,0']])
+    })
+
+    test('drawing joins everything it touches that looks the same', () => {
+        const state = after(
+            start(),
+            stamp(RED, '0,0'),
+            stamp(RED, '2,0'),
+            stamp(BLUE, '1,1'),
+            stamp(RED, '1,3'),
+            paint(RED, '1,0'),
+        )
+        expect(objectsIn(state)).toEqual([
+            ['0,0', '1,0', '2,0'],
+            ['1,1'],
+            ['1,3'],
+        ])
+    })
+
+    test('a stroke is one object, even when it doesn’t join others', () => {
+        const state = after(
+            start(),
+            stamp(RED, '0,1'),
+            begin,
+            stamp(RED, '0,0'),
+            stamp(RED, '2,0'),
+            stamp(RED, '1,0', '2,0'),
+            end,
+            begin,
+            stamp(RED, '3,0'),
+            end,
+        )
+        expect(objectsIn(state)).toEqual([
+            ['0,1'],
+            ['0,0', '1,0', '2,0'],
+            ['3,0'],
+        ])
+    })
+
+    test('a stroke over part of one that looks the same takes those tiles', () => {
+        const state = after(
+            start(),
+            stamp(RED, '0,0', '1,0', '2,0'),
+            begin,
+            stamp(RED, '1,0'),
+            stamp(RED, '1,1'),
+            end,
+        )
+        expect(objectsIn(state).sort()).toEqual([
+            ['0,0'],
+            ['1,0', '1,1'],
+            ['2,0'],
+        ])
+    })
+
+    test.each<[string, MapAction]>([
+        ['erasing', { type: 'eraseTiles', cells: ['1,0'] }],
+        ['deleting', { type: 'deleteTiles', cells: ['1,0'] }],
+        ['stamping over', stamp(BLUE, '1,0')],
+    ])('%s the middle of one leaves two', (_, action) => {
+        const whole = after(start(), stamp(RED, '0,0', '1,0', '2,0'))
+        const cut = after(whole, action)
+        const red = objectsIn(cut).filter(([id]) => id !== '1,0')
+        expect(red).toEqual([['0,0'], ['2,0']])
+        const numbers = ['0,0', '2,0'].map(
+            (id) => docOf(cut).tiles.get(id as CellId)?.object,
+        )
+        expect(new Set(numbers).size).toBe(2)
+        // Filling the gap again only joins them when it merges
+        expect(objectSizes(after(cut, stamp(RED, '1,0')))).toHaveLength(3)
+        expect(objectSizes(after(cut, paint(RED, '1,0')))).toEqual([3])
+
+        const undone = after(cut, { type: 'undo' })
+        expect(content(undone)).toEqual(content(whole))
+        expect(content(after(undone, { type: 'redo' }))).toEqual(content(cut))
+    })
+
+    test('losing part of one to a smaller map leaves two', () => {
+        // A U, which loses its base
+        const state = after(
+            start({ kind: 'square', cols: 3, rows: 2 }),
+            stamp(RED, '0,0', '2,0', '0,1', '1,1', '2,1'),
+            {
+                type: 'resize',
+                change: { top: 0, bottom: -1, left: 0, right: 0 },
+            },
+        )
+        expect(objectsIn(state)).toEqual([['0,0'], ['2,0']])
+    })
+
+    test('undoing a merge brings both back', () => {
+        const two = after(start(), stamp(RED, '0,0'), stamp(RED, '2,0'))
+        const merged = after(two, paint(RED, '1,0'))
+        expect(objectSizes(merged)).toEqual([3])
+        expect(content(after(merged, { type: 'undo' }))).toEqual(content(two))
+    })
+
+    test('recoloring part of one makes it another', () => {
+        const state = after(start(), stamp(RED, '0,0', '1,0', '2,0'), {
+            type: 'editTiles',
+            cells: ['2,0'],
+            changes: { color: '#00ff00' },
+        })
+        expect(objectsIn(state)).toEqual([['0,0', '1,0'], ['2,0']])
+    })
+
+    test('stamping the same thing in the same spot adds no undo step', () => {
+        const once = after(start(), stamp(RED, '0,0', '1,0'))
+        expect(after(once, stamp(RED, '0,0', '1,0'))).toBe(once)
+    })
+})
+
 describe('editing placed pieces', () => {
     test('a picked opacity keeps each color, and a picked color keeps each opacity', () => {
         const painted = after(
@@ -297,15 +433,16 @@ describe('editing placed pieces', () => {
             },
         )
         expect(mapObjects(docOf(state))).toHaveLength(2)
+        // Looking the same again doesn't put them back together
         const back = after(state, {
             type: 'editTiles',
             cells: ['1,0'],
             changes: { opacity: 1 },
         })
-        expect(mapObjects(docOf(back))).toHaveLength(1)
+        expect(mapObjects(docOf(back))).toHaveLength(2)
     })
 
-    test('matching a neighbor merges with it', () => {
+    test('matching a neighbor doesn’t merge with it', () => {
         const state = after(
             start(),
             paint(RED, '0,0', '1,0'),
@@ -321,10 +458,10 @@ describe('editing placed pieces', () => {
                 edits: [{ cells: ['2,0'], height: 2, lastNumber: 2 }],
             },
         )
-        expect(objectSizes(edited)).toEqual([3])
+        expect(objectSizes(edited)).toEqual([2, 1])
     })
 
-    test('a height below zero only merges with the same one', () => {
+    test('a height below zero only joins the same one', () => {
         const low: TileFill = { ...RED, height: -2, lastNumber: -2 }
         const state = after(
             start(),
@@ -333,10 +470,6 @@ describe('editing placed pieces', () => {
             paint({ ...low, height: -3, lastNumber: -3 }, '3,0'),
         )
         expect(objectSizes(state)).toEqual([1, 2, 1])
-        const edits = [{ cells: ['3,0' as const], height: -2, lastNumber: -2 }]
-        expect(
-            objectSizes(after(state, { type: 'editHeights', edits })),
-        ).toEqual([1, 3])
     })
 
     test('several objects can each get their own height', () => {
@@ -405,7 +538,7 @@ describe('editing placed pieces', () => {
                 changes: { name: '' },
             }),
         )
-        expect(tiles).toEqual(
+        expect(looks({ tiles })).toEqual(
             new Map([['0,0', { color: '#ff0000', height: 2, lastNumber: 2 }]]),
         )
     })
@@ -1009,7 +1142,7 @@ describe('resizing', () => {
         )
         expect(grid).toEqual({ kind: 'hex', cols: 4, rows: 5 })
         // The left half hex becomes the full hex (0, 2)
-        expect(tiles).toEqual(
+        expect(looks({ tiles })).toEqual(
             new Map([
                 ['1,1', RED],
                 ['1,2', RED],
@@ -1027,7 +1160,7 @@ describe('resizing', () => {
                 change: { ...none, top: 1, shift: 'left' },
             }),
         )
-        expect(tiles).toEqual(
+        expect(looks({ tiles })).toEqual(
             new Map([
                 ['0,1', RED],
                 ['0,2', RED],

@@ -234,7 +234,7 @@ test('colors come back from a file, and an older file gets the usual ones', asyn
     await pickMapAction(page, 'Save')
     const bytes = await readFile(await (await download).path())
     expect(JSON.parse(bytes.toString())).toMatchObject({
-        version: 7,
+        version: 8,
         colors: PAPER,
     })
 

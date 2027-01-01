@@ -8,13 +8,14 @@ import {
     type MapObject,
 } from './derive'
 import type { TileFill } from './map-state'
+import { numberByLook } from './objects'
 import { customZoneKey, type ZoneKey } from './zones'
 
 const grid = { kind: 'square', cols: 8, rows: 8 } as const
 const WALL: TileFill = { color: '#ff0000', height: 2, lastNumber: 2 }
 
 function objectsFrom(...tiles: [CellId, TileFill][]): MapObject[] {
-    return mapObjects({ grid, tiles: new Map(tiles) })
+    return mapObjects({ grid, tiles: numberByLook(grid, new Map(tiles)) })
 }
 
 describe('objects', () => {

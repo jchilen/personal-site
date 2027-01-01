@@ -13,8 +13,8 @@ export type Thing =
 export type SelectionPart = {
     cells: ReadonlySet<CellId>
     /**
-     * It was edited, so it stays these tiles even if they now match a neighbor. Otherwise, going from
-     * height 1 to 3 would take a height 2 neighbor along
+     * It was edited or moved, so it stays these tiles even if they're now part of something bigger.
+     * Otherwise, moving it again would take what it landed next to along
      */
     isEdited?: boolean
 } & ({ layer: 'object' } | { layer: 'zone'; zone: ZoneKey })

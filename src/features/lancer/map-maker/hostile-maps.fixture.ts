@@ -9,15 +9,23 @@ const ZONE_TYPE = { id: 'z', ...CUSTOM_ZONE }
 
 /** A save with some of everything, which loads */
 export const VALID_SAVE = {
-    version: 7,
+    version: 8,
     name: 'Frontiers',
     grid: { kind: 'hex', cols: 6, rows: 5 },
     colors: { background: '#f5f0e6', grid: '#5b5f6680' },
     tiles: [
-        ['0,0', { ...TILE, name: 'Crate', footprint: 1 }],
+        ['0,0', { ...TILE, name: 'Crate', footprint: 1, object: 1 }],
+        ['1,0', { ...TILE, object: 1 }],
+        // It touches the other one and looks the same
+        ['0,1', { ...TILE, object: 2 }],
         [
             '-1,1',
-            { color: '#00ff0080', height: 'infinite', lastNumber: 'half' },
+            {
+                color: '#00ff0080',
+                height: 'infinite',
+                lastNumber: 'half',
+                object: 3,
+            },
         ],
     ],
     zones: [
@@ -40,8 +48,9 @@ const withGrid = (changes: Changes): string =>
 const withColors = (changes: Changes): string =>
     saveWith({ colors: { ...VALID_SAVE.colors, ...changes } })
 const withTile = (changes: Changes): string =>
-    saveWith({ tiles: [['0,0', { ...TILE, ...changes }]] })
-const withTileAt = (id: unknown): string => saveWith({ tiles: [[id, TILE]] })
+    saveWith({ tiles: [['0,0', { ...TILE, object: 1, ...changes }]] })
+const withTileAt = (id: unknown): string =>
+    saveWith({ tiles: [[id, { ...TILE, object: 1 }]] })
 const withType = (changes: Changes): string =>
     saveWith({ legend: [{ ...LEGEND_TYPE, ...changes }] })
 const withZoneType = (changes: Changes): string =>
@@ -124,11 +133,11 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
             ] as const,
     ),
 
-    // Every field missing, or something else. Text is a fine name, and 7 is a newer version
+    // Every field missing, or something else. Text is a fine name, and 8 is this version
     ...Object.keys(VALID_SAVE).flatMap((key) =>
-        [undefined, null, 7, true, 'text', [[]]].flatMap((value) =>
+        [undefined, null, 8, true, 'text', [[]]].flatMap((value) =>
             (key === 'name' && value === 'text') ||
-            (key === 'version' && value === 7)
+            (key === 'version' && value === 8)
                 ? []
                 : [
                       [
@@ -138,6 +147,42 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
                   ],
         ),
     ),
+
+    // Objects, which are in one piece and look the same all over
+    ...[undefined, null, 0, -1, 1.5, '1', [1], 99, 1e308].map(
+        (object) =>
+            [
+                `object number ${JSON.stringify(object)}`,
+                withTile({ object }),
+            ] as const,
+    ),
+    [
+        'an object in two pieces',
+        saveWith({
+            tiles: [
+                ['0,0', { ...TILE, object: 1 }],
+                ['3,0', { ...TILE, object: 1 }],
+            ],
+        }),
+    ],
+    [
+        'an object in two colors',
+        saveWith({
+            tiles: [
+                ['0,0', { ...TILE, object: 1 }],
+                ['1,0', { ...TILE, color: '#ff0000', object: 1 }],
+            ],
+        }),
+    ],
+    [
+        'an object with two heights',
+        saveWith({
+            tiles: [
+                ['0,0', { ...TILE, object: 1 }],
+                ['1,0', { ...TILE, height: 3, lastNumber: 3, object: 1 }],
+            ],
+        }),
+    ],
 
     // The grid
     ['a 51 × 51 map', withGrid({ cols: 51, rows: 51 })],

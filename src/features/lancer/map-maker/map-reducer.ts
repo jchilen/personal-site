@@ -10,6 +10,7 @@ import {
     type StepKind,
 } from './history'
 import type { Heights } from './legend'
+import { keepNumbers, placeObjects, separatePieces } from './objects'
 import {
     canPlaceZone,
     DEFAULT_LEGEND,
@@ -24,6 +25,7 @@ import {
     type MapColors,
     type MapContent,
     type MapDoc,
+    type PlacedTile,
     type TileFill,
     type UndoableMap,
 } from './map-state'
@@ -41,18 +43,23 @@ type Cells = Iterable<CellId>
 
 /** Changes to what's on the map. Each is one undo step, or part of one inside a longer step. */
 export type ContentAction =
-    // Stamping and drawing. Whatever was on these tiles is replaced
-    | { type: 'paintTiles'; cells: Cells; fill: TileFill }
+    // Stamping and drawing. Whatever was on these tiles is replaced, and with `merges`, it joins the
+    // objects it touches that look the same
+    | { type: 'paintTiles'; cells: Cells; fill: TileFill; merges?: boolean }
     // Everything on these tiles, zones included
     | { type: 'eraseTiles'; cells: Cells }
     // Placing a copy, like stamping all of it at once. Zones past the most a map can have are left out
-    | ({ type: 'paste' } & Pick<MapContent, 'tiles' | 'zones'>)
+    | ({ type: 'paste'; merges?: boolean } & Pick<
+          MapContent,
+          'tiles' | 'zones'
+      >)
     // Dragging a selection somewhere else, which places it by the same rules
     | ({
           type: 'move'
           parts: Selection
           /** What's selected afterwards */
           landed: Selection
+          merges?: boolean
       } & Pick<MapContent, 'tiles' | 'zones'>)
     // Changes the painted tiles among these. An empty name removes it. If the last undo step has the
     // same `group`, this replaces it, so clicking + three times is one step
@@ -140,7 +147,12 @@ export type MapState = {
     doc: MapDoc | null
     history: History
     /** The step in progress, and the map as it was when the step began */
-    step: { kind: StepKind; start: UndoableMap } | null
+    step: {
+        kind: StepKind
+        start: UndoableMap
+        /** The tiles it painted so far, which are one object wherever they touch */
+        painted: ReadonlySet<CellId>
+    } | null
 }
 
 export const EMPTY_STATE: MapState = {
@@ -176,10 +188,17 @@ const STEP_KINDS: Record<UndoableAction['type'], StepKind> = {
 }
 
 // Colors are compared as text, so each has only one way to be written, and an empty name is none
-function cleanFill({ color, name, footprint, ...heights }: TileFill): TileFill {
+function cleanFill({
+    color,
+    height,
+    lastNumber,
+    name,
+    footprint,
+}: TileFill): TileFill {
     return {
         color: cleanColor(color),
-        ...heights,
+        height,
+        lastNumber,
         ...(name && { name }),
         ...(footprint && { footprint }),
     }
@@ -233,15 +252,21 @@ export function withoutParts(map: MapContent, parts: Selection): MapContent {
     )
 }
 
+const NO_CELLS: ReadonlySet<CellId> = new Set()
+
 function withCopy(
     map: MapContent,
-    copy: Pick<MapContent, 'tiles' | 'zones'>,
+    copy: Pick<MapContent, 'tiles' | 'zones'> & { merges?: boolean },
 ): MapContent {
     const grid = gridFor(map.grid)
-    const tiles = new Map(map.tiles)
-    for (const [id, fill] of copy.tiles) {
-        if (grid.has(parseCellId(id))) tiles.set(id, cleanFill(fill))
+    const placed = new Map<CellId, PlacedTile>()
+    for (const [id, tile] of copy.tiles) {
+        if (!grid.has(parseCellId(id))) continue
+        placed.set(id, { ...cleanFill(tile), object: tile.object })
     }
+    const tiles = placeObjects(map, placed, {
+        merges: copy.merges ?? false,
+    })
     return [...copy.zones].reduce<MapContent>(
         (next, [zone, cells]) =>
             canPlaceZone(next, zone) ? addToZone(next, zone, cells) : next,
@@ -286,7 +311,7 @@ export function resizeContent(
         return moved && cellId(moved)
     }
 
-    const tiles = new Map<CellId, TileFill>()
+    const tiles = new Map<CellId, PlacedTile>()
     for (const [id, fill] of map.tiles) {
         const moved = moveId(id)
         if (moved) tiles.set(moved, fill)
@@ -299,16 +324,25 @@ export function resizeContent(
     return { ...map, grid: size, tiles, zones }
 }
 
-function changeContent(map: MapContent, action: ContentAction): MapContent {
+function changeContent(
+    map: MapContent,
+    action: ContentAction,
+    /** What the same stroke already painted */
+    painted: ReadonlySet<CellId>,
+): MapContent {
     switch (action.type) {
         case 'paintTiles': {
             const grid = gridFor(map.grid)
-            const fill = cleanFill(action.fill)
-            const tiles = new Map(map.tiles)
+            const tile = { ...cleanFill(action.fill), object: 0 }
+            const placed = new Map<CellId, PlacedTile>()
             for (const id of action.cells) {
-                if (grid.has(parseCellId(id))) tiles.set(id, fill)
+                if (grid.has(parseCellId(id))) placed.set(id, tile)
             }
-            return { ...map, tiles }
+            const { merges = false } = action
+            return {
+                ...map,
+                tiles: placeObjects(map, placed, { merges, painted }),
+            }
         }
         case 'paste':
             return withCopy(map, action)
@@ -330,7 +364,10 @@ function changeContent(map: MapContent, action: ContentAction): MapContent {
                 const fill = tiles.get(id)
                 if (!fill) continue
                 const picked = recolor(fill.color, { color, opacity })
-                tiles.set(id, cleanFill({ ...fill, ...rest, color: picked }))
+                tiles.set(id, {
+                    ...cleanFill({ ...fill, ...rest, color: picked }),
+                    object: fill.object,
+                })
             }
             return { ...map, tiles }
         }
@@ -368,7 +405,11 @@ function changeContent(map: MapContent, action: ContentAction): MapContent {
     }
 }
 
-function changeDoc(doc: MapDoc, action: UndoableAction): MapDoc {
+function changeDoc(
+    doc: MapDoc,
+    action: UndoableAction,
+    painted: ReadonlySet<CellId>,
+): MapDoc {
     switch (action.type) {
         case 'addLegendType':
             if (doc.legend.length >= MAX_LEGEND_TYPES) return doc
@@ -442,17 +483,29 @@ function changeDoc(doc: MapDoc, action: UndoableAction): MapDoc {
             }
         case 'resetLegend':
             return { ...doc, legend: DEFAULT_LEGEND, customZoneTypes: [] }
-        default:
-            return { ...doc, ...changeContent(doc, action) }
+        default: {
+            const content = changeContent(doc, action, painted)
+            const tiles = separatePieces(content.grid, content.tiles)
+            return { ...doc, ...content, tiles }
+        }
     }
 }
 
+function withOldNumbers(before: MapContent, after: MapDoc): MapDoc {
+    // A resize moves every tile, so the same spot isn't the same object
+    if (before.grid !== after.grid) return after
+    const tiles = keepNumbers(before.tiles, after.tiles)
+    return tiles === after.tiles ? after : { ...after, tiles }
+}
+
 function endStep(state: MapState): MapState {
-    const { doc, step } = state
-    if (!doc || !step) return state
+    const { step } = state
+    if (!state.doc || !step) return state
+    const doc = withOldNumbers(step.start, state.doc)
     const record = recordChanges(step.kind, step.start, doc)
     return {
         ...state,
+        doc,
         step: null,
         history: record ? pushRecord(state.history, record) : state.history,
     }
@@ -497,7 +550,7 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
             // If an earlier step never ended, it ends here
             return {
                 ...endStep(state),
-                step: { kind: action.kind, start: doc },
+                step: { kind: action.kind, start: doc, painted: NO_CELLS },
             }
         case 'endStep':
             return endStep(state)
@@ -513,10 +566,21 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
             const kind = STEP_KINDS[action.type]
             const group = 'group' in action ? action.group : undefined
             const start = startOfChange(doc, history, step ? undefined : group)
-            const changed = changeDoc(start.map, action)
+            if (step) {
+                const changed = changeDoc(start.map, action, step.painted)
+                if (!recordChanges(kind, doc, changed)) return state
+                const painted =
+                    action.type === 'paintTiles'
+                        ? new Set([...step.painted, ...action.cells])
+                        : step.painted
+                return { ...state, doc: changed, step: { ...step, painted } }
+            }
+            const changed = withOldNumbers(
+                start.map,
+                changeDoc(start.map, action, NO_CELLS),
+            )
             if (!recordChanges(kind, doc, changed)) return state
             const next = { ...state, doc: changed }
-            if (step) return next
             const record = recordChanges(kind, start.map, changed)
             // Without one, the edits have come back around to where they started
             if (!record) return { ...next, history: start.history }

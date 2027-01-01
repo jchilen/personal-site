@@ -84,6 +84,7 @@ export function PlacementPreview({
                 tiles={doc.tiles}
                 size={size}
                 brush={tool === 'erase' ? null : brush}
+                merges={tool === 'draw'}
                 pointer={pointer}
                 keyboardSpot={keyboardSpot}
             />
@@ -201,6 +202,8 @@ type LandingOutlineProps = {
     size: FootprintSize
     /** Null for the eraser */
     brush: Brush | null
+    /** It joins the objects it touches that look the same */
+    merges: boolean
     pointer: MapPointer
     keyboardSpot: LatticePoint | null
 }
@@ -210,6 +213,7 @@ function LandingOutline({
     tiles,
     size,
     brush,
+    merges,
     pointer,
     keyboardSpot,
 }: LandingOutlineProps) {
@@ -223,7 +227,8 @@ function LandingOutline({
     if (landing === '') return null
     const cells = landing.split(' ').filter(isCellId)
     const replaces =
-        brush?.layer === 'object' && wouldReplace(tiles, cells, brush.type)
+        brush?.layer === 'object' &&
+        wouldReplace(tiles, cells, brush.type, merges)
     const placeColor = replaces ? REPLACE_COLOR : undefined
     return (
         <g data-testid="landing" data-replaces={replaces || undefined}>

@@ -332,6 +332,7 @@ describe('zone labels', () => {
                         height: ((i % 7) + 10) as Height,
                         lastNumber: 1 as const,
                         name: 'Atmospheric processor',
+                        object: i + 1,
                     },
                 ]),
             )

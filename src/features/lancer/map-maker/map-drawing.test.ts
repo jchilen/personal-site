@@ -13,7 +13,16 @@ const FIRE = customZoneKey({ name: 'A<b>&"', color: '#ff8800' })
 const MAP: MapDoc = {
     ...newMapDoc({ kind: 'square', cols: 4, rows: 3 }),
     tiles: new Map([
-        ['0,0', { color: '#137ece', height: 2, lastNumber: 2, name: 'R&D' }],
+        [
+            '0,0',
+            {
+                color: '#137ece',
+                height: 2,
+                lastNumber: 2,
+                name: 'R&D',
+                object: 1,
+            },
+        ],
     ]),
     zones: new Map([[FIRE, new Set<CellId>(['2,1', '3,1'])]]),
 }
@@ -84,7 +93,13 @@ test.each([
             tiles: new Map(
                 cells.map((id) => [
                     id,
-                    { color: '#137ece', height: 2, lastNumber: 2, name: 'Hab' },
+                    {
+                        color: '#137ece',
+                        height: 2,
+                        lastNumber: 2,
+                        name: 'Hab',
+                        object: 1,
+                    },
                 ]),
             ),
             zones: new Map(
@@ -152,7 +167,10 @@ describe('opacity', () => {
     const map: MapDoc = {
         ...MAP,
         tiles: new Map([
-            ['0,0', { color: '#137ece40', height: 2, lastNumber: 2 }],
+            [
+                '0,0',
+                { color: '#137ece40', height: 2, lastNumber: 2, object: 1 },
+            ],
         ]),
         zones: new Map([
             ['EZ', new Set<CellId>(['0,0'])],

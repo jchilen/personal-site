@@ -7,7 +7,10 @@ test('colorAt takes the object’s color, then the top zone’s', () => {
     const fire = customZoneKey({ name: 'Fire', color: '#ff8800' })
     const map = {
         tiles: new Map([
-            ['0,0', { color: '#137ece', height: 1, lastNumber: 1 }] as const,
+            [
+                '0,0',
+                { color: '#137ece', height: 1, lastNumber: 1, object: 1 },
+            ] as const,
         ]),
         // Custom zones are drawn over built-in ones, whichever was painted first
         zones: new Map<ZoneKey, ReadonlySet<CellId>>([

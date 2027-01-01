@@ -9,6 +9,7 @@ import {
     type MapContent,
     type TileFill,
 } from './map-state'
+import { numberByLook } from './objects'
 import {
     previewArea,
     previewResize,
@@ -24,10 +25,11 @@ function mapWith(
     tiles: CellId[] = [],
     zone: CellId[] = [],
 ): MapContent {
+    const grid = { kind: 'hex' as const, ...size }
     return {
-        grid: { kind: 'hex', ...size },
+        grid,
         colors: DEFAULT_MAP_COLORS,
-        tiles: new Map(tiles.map((id) => [id, RED])),
+        tiles: numberByLook(grid, new Map(tiles.map((id) => [id, RED]))),
         zones: new Map(zone.length > 0 ? [['OZ', new Set(zone)]] : []),
     }
 }

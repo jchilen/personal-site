@@ -86,7 +86,15 @@ export async function expectSays(
 
 type Saved = {
     colors: { background: string; grid: string }
-    tiles: [string, { name?: string; color: string; height: number | string }][]
+    tiles: [
+        string,
+        {
+            name?: string
+            color: string
+            height: number | string
+            object: number
+        },
+    ][]
     zones: [string, string[]][]
     legend: { color: string }[]
     customZoneTypes: { color: string }[]
@@ -127,6 +135,27 @@ export async function expectTiles(
                 .sort(),
         )
         .toEqual([...ids].sort())
+}
+
+/** Checks which tiles each object has, once the page has saved */
+export async function expectObjects(
+    page: Page,
+    objects: string[][],
+): Promise<void> {
+    await expect
+        .poll(async () => {
+            const { tiles } = await savedMap(page)
+            const numbers = [...new Set(tiles.map(([, tile]) => tile.object))]
+            return numbers
+                .map((number) =>
+                    tiles
+                        .filter(([, tile]) => tile.object === number)
+                        .map(([id]) => id)
+                        .sort(),
+                )
+                .sort()
+        })
+        .toEqual(objects.map((ids) => [...ids].sort()).sort())
 }
 
 export async function expectZone(

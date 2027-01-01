@@ -196,24 +196,43 @@ describe('footprint shapes for the ghost', () => {
 describe('what a tool affects', () => {
     const cells: CellId[] = ['1,1', '2,1']
 
-    test('replacing is only another color or height', () => {
-        const on = (color: string, height: 1 | 2) =>
+    test('taking tiles from an object it doesn’t join is replacing', () => {
+        const on = (
+            merges: boolean,
+            color: string,
+            height: 1 | 2,
+            ...ids: CellId[]
+        ) =>
             wouldReplace(
-                new Map([['1,1', { color, height, lastNumber: height }]]),
+                new Map(
+                    ids.map((id) => [
+                        id,
+                        { color, height, lastNumber: height, object: 1 },
+                    ]),
+                ),
                 cells,
                 CRATES,
+                merges,
             )
-        expect(wouldReplace(new Map(), cells, CRATES)).toBe(false)
-        expect(on('#137ece', 1)).toBe(false)
-        expect(on('#137ece', 2)).toBe(true)
-        expect(on('#e66e6a', 1)).toBe(true)
+        for (const merges of [true, false]) {
+            expect(wouldReplace(new Map(), cells, CRATES, merges)).toBe(false)
+            expect(on(merges, '#137ece', 2, '1,1')).toBe(true)
+            expect(on(merges, '#e66e6a', 1, '1,1')).toBe(true)
+            // All of one that looks the same, like right after placing it
+            expect(on(merges, '#137ece', 1, '1,1')).toBe(false)
+        }
+        expect(on(true, '#137ece', 1, '1,1', '1,2')).toBe(false)
+        expect(on(false, '#137ece', 1, '1,1', '1,2')).toBe(true)
     })
 
     test('the eraser clears anything, or only the brush’s zone', () => {
         const map: MapDoc = {
             ...doc,
             tiles: new Map([
-                ['1,1', { color: '#e66e6a', height: 2, lastNumber: 2 }],
+                [
+                    '1,1',
+                    { color: '#e66e6a', height: 2, lastNumber: 2, object: 1 },
+                ],
             ]),
             zones: new Map([
                 ['EZ', new Set<CellId>(['2,1'])],

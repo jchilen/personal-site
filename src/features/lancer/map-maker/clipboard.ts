@@ -6,8 +6,9 @@ import {
     type GridKind,
     type GridSize,
     type MapContent,
-    type TileFill,
+    type PlacedTile,
 } from './map-state'
+import { takesTiles } from './objects'
 import { selectionInText } from './map-text'
 import type { Selected } from './selection'
 import type { ZoneKey } from './zones'
@@ -30,7 +31,7 @@ export function copySelected(
     map: MapContent,
     selected: readonly Selected[],
 ): MapCopy | null {
-    const tiles = new Map<CellId, TileFill>()
+    const tiles = new Map<CellId, PlacedTile>()
     const zones = new Map<ZoneKey, ReadonlySet<CellId>>()
     for (const { thing, cells } of selected) {
         if (thing.layer === 'zone') {
@@ -72,7 +73,7 @@ function middleTile(grid: Grid, cells: ReadonlySet<CellId>): Cell | null {
 export type Landing = Contents & {
     /** The copy's own tiles that would be off the map, so they're left out */
     dropped: readonly CellId[]
-    /** True if it would take tiles from an object with another color or height */
+    /** True if it would take tiles from an object that it doesn't become part of */
     replaces: boolean
 }
 
@@ -90,23 +91,23 @@ export function zonesWithoutRoom(
 }
 
 /** Where a copy lands with its anchor on a tile */
-export function landCopy(map: MapContent, copy: MapCopy, to: Cell): Landing {
+export function landCopy(
+    map: MapContent,
+    copy: MapCopy,
+    to: Cell,
+    merges = false,
+): Landing {
     const grid = gridFor(map.grid)
     const moved = (id: CellId): CellId | null => {
         const cell = grid.carry(parseCellId(id), copy.anchor, to)
         return grid.has(cell) ? cellId(cell) : null
     }
 
-    const tiles = new Map<CellId, TileFill>()
-    let replaces = false
+    const tiles = new Map<CellId, PlacedTile>()
     for (const [id, fill] of copy.tiles) {
         const at = moved(id)
         if (!at) continue
         tiles.set(at, fill)
-        const current = map.tiles.get(at)
-        replaces ||=
-            current !== undefined &&
-            (current.color !== fill.color || current.height !== fill.height)
     }
 
     const landed = new Map<ZoneKey, ReadonlySet<CellId>>()
@@ -120,6 +121,7 @@ export function landCopy(map: MapContent, copy: MapCopy, to: Cell): Landing {
     )
 
     const dropped = [...cellsOf(copy)].filter((id) => moved(id) === null)
+    const replaces = takesTiles(map.tiles, tiles, { merges })
     return { tiles, zones, dropped, replaces }
 }
 

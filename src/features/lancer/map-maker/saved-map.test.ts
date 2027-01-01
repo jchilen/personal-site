@@ -13,6 +13,7 @@ import {
     type TileFill,
 } from './map-state'
 import { editHeight, MAX_NAME_LENGTH } from './legend'
+import { mapObjects } from './derive'
 import { MAX_FILE_BYTES, parseMap, SAVE_VERSION, toSaved } from './saved-map'
 import { BUILT_IN_ZONE_IDS, customZoneKey } from './zones'
 
@@ -31,6 +32,7 @@ const FULL: MapDoc = {
                 height: 'half',
                 lastNumber: 'half',
                 name: 'Crate',
+                object: 1,
             },
         ],
         [
@@ -40,9 +42,10 @@ const FULL: MapDoc = {
                 height: 'infinite',
                 lastNumber: 7,
                 footprint: 3,
+                object: 2,
             },
         ],
-        ['4,2', { color: '#00ff00', height: 10, lastNumber: 10 }],
+        ['4,2', { color: '#00ff00', height: 10, lastNumber: 10, object: 3 }],
     ]),
     zones: new Map([
         ['EZ', new Set<CellId>(['0,0', '1,0'])],
@@ -104,7 +107,13 @@ describe('parseMap', () => {
             tiles: [
                 [
                     '0,0',
-                    { color: '#ff0000', height: 2, lastNumber: 2, extra: 'x' },
+                    {
+                        color: '#ff0000',
+                        height: 2,
+                        lastNumber: 2,
+                        object: 1,
+                        extra: 'x',
+                    },
                 ],
             ],
             zoneStampSizes: { EZ: 3, XZ: 2 },
@@ -117,7 +126,12 @@ describe('parseMap', () => {
     test('names are trimmed and their accents joined, and colors are lowercase', () => {
         const { doc } = parsed({
             name: '  Cafe\u0301 ',
-            tiles: [['0,0', { color: '#FF00AA', height: 2, lastNumber: 2 }]],
+            tiles: [
+                [
+                    '0,0',
+                    { color: '#FF00AA', height: 2, lastNumber: 2, object: 1 },
+                ],
+            ],
         })
         expect(doc?.name).toBe('Café')
         expect(doc?.tiles.get('0,0')?.color).toBe('#ff00aa')
@@ -158,7 +172,12 @@ describe('parseMap', () => {
             name: '火'.repeat(MAX_MAP_NAME_LENGTH),
             grid,
             colors: { background: color(0), grid: color(1) },
-            tiles: new Map([...cells].map((cell, i) => [cell, fill(i)])),
+            tiles: new Map(
+                [...cells].map((cell, i) => [
+                    cell,
+                    { ...fill(i), object: i + 1 },
+                ]),
+            ),
             zones: new Map(
                 [...BUILT_IN_ZONE_IDS, ...customs].map((zone) => [zone, cells]),
             ),
@@ -213,8 +232,25 @@ describe('parseMap', () => {
             })
             expect(restored?.tiles).toEqual(
                 new Map([
-                    ['0,0', { ...RED, height: 'infinite', lastNumber: 1 }],
-                    ['1,0', { ...RED, height: 6, lastNumber: 6, name: 'Wall' }],
+                    [
+                        '0,0',
+                        {
+                            ...RED,
+                            height: 'infinite',
+                            lastNumber: 1,
+                            object: 1,
+                        },
+                    ],
+                    [
+                        '1,0',
+                        {
+                            ...RED,
+                            height: 6,
+                            lastNumber: 6,
+                            name: 'Wall',
+                            object: 2,
+                        },
+                    ],
                 ]),
             )
             expect(restored?.legend).toEqual([
@@ -236,6 +272,7 @@ describe('parseMap', () => {
                 height: 2,
                 lastNumber: 2,
                 footprint: 2,
+                object: 1,
             })
             expect(restored?.tiles.get('1,0')?.footprint).toBe(1)
             expect(restored?.tiles.get('2,0')?.name).toBe('Height 3')
@@ -287,7 +324,11 @@ describe('parseMap', () => {
         expect(doc.tiles.get('0,0')?.name).toBe('Hab')
         expect(JSON.parse(JSON.stringify(toSaved(doc)))).toEqual({
             ...file,
-            version: 7,
+            version: 8,
+            tiles: file.tiles.map(([id, tile]) => [
+                id,
+                { ...Object(tile), object: 1 },
+            ]),
             colors: { background: '#000000', grid: '#5b5f66' },
         })
     })
@@ -296,7 +337,15 @@ describe('parseMap', () => {
         const withHeight = (height: unknown) =>
             parsed({
                 tiles: [
-                    ['0,0', { color: '#ff0000', height, lastNumber: height }],
+                    [
+                        '0,0',
+                        {
+                            color: '#ff0000',
+                            height,
+                            lastNumber: height,
+                            object: 1,
+                        },
+                    ],
                 ],
             }).doc?.tiles.get('0,0')?.height
         for (const height of [-99, -2, -1, 'negativeHalf', 'half', 1, 99])
@@ -371,13 +420,75 @@ describe('parseMap', () => {
         },
     )
 
+    describe('objects', () => {
+        const LOOK = { color: '#ff0000', height: 2, lastNumber: 2 }
+        const square = (changes: Record<string, unknown>) =>
+            parsed({ grid: { kind: 'square', cols: 5, rows: 5 }, ...changes })
+        const sizes = (doc: MapDoc | undefined): number[] =>
+            doc ? mapObjects(doc).map(({ cells }) => cells.size) : []
+
+        test('two that touch and look the same stay two', () => {
+            const tiles = [
+                ['0,0', { ...LOOK, object: 1 }],
+                ['1,0', { ...LOOK, object: 2 }],
+                ['2,0', { ...LOOK, object: 2 }],
+            ]
+            const { doc } = square({ tiles })
+            if (!doc) throw new Error('Expected a map')
+            expect(sizes(doc)).toEqual([1, 2])
+            expect(reload(doc)).toEqual(doc)
+        })
+
+        test.each([1, 2, 3, 4, 5, 6, 7])(
+            'in version %i, touching tiles that look the same are one',
+            (version) => {
+                const ids = ['0,0', '1,0', '1,1', '3,0', '4,0', '4,4']
+                const look = (id: string) =>
+                    id === '4,0' ? { ...LOOK, height: 3, lastNumber: 3 } : LOOK
+                const { doc } = square({
+                    version,
+                    tiles: ids.map((id) => [id, look(id)]),
+                })
+                if (!doc) throw new Error('Expected a map')
+                expect(mapObjects(doc).map(({ cells }) => [...cells])).toEqual([
+                    ['0,0', '1,0', '1,1'],
+                    ['3,0'],
+                    ['4,0'],
+                    ['4,4'],
+                ])
+                expect(reload(doc)).toEqual(doc)
+            },
+        )
+
+        test('numbers start from 1 again in the file', () => {
+            const doc: MapDoc = {
+                ...EMPTY_HEX,
+                tiles: new Map([
+                    ['0,0', { ...LOOK, object: 9000 }],
+                    ['1,0', { ...LOOK, object: 9000 }],
+                    ['2,0', { ...LOOK, object: 12 }],
+                ]),
+            }
+            const numbers = [...(reload(doc)?.tiles.values() ?? [])].map(
+                ({ object }) => object,
+            )
+            expect(numbers).toEqual([1, 1, 2])
+        })
+    })
+
     test('opacity comes back exactly, for objects and zones', () => {
         const hazy = customZoneKey({ name: 'Smoke', color: '#88888880' })
         const map: MapDoc = {
             ...FULL,
             tiles: new Map([
-                ['0,0', { color: '#ff000080', height: 2, lastNumber: 2 }],
-                ['1,0', { color: '#ff000000', height: 2, lastNumber: 2 }],
+                [
+                    '0,0',
+                    { color: '#ff000080', height: 2, lastNumber: 2, object: 1 },
+                ],
+                [
+                    '1,0',
+                    { color: '#ff000000', height: 2, lastNumber: 2, object: 2 },
+                ],
             ]),
             zones: new Map([[hazy, new Set<CellId>(['0,0'])]]),
         }

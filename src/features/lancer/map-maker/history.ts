@@ -1,7 +1,7 @@
 import type { CellId } from '@/lib/grid/types'
 import {
     sameCustomZoneTypes,
-    sameFill,
+    sameTile,
     sameLegend,
     sameMapColors,
     sameZoneStampSizes,
@@ -10,7 +10,7 @@ import {
     type LegendType,
     type MapColors,
     type MapTemplates,
-    type TileFill,
+    type PlacedTile,
     type UndoableMap,
 } from './map-state'
 import type { Selection } from './selection'
@@ -51,7 +51,7 @@ export type ChangeRecord = {
     legend?: BeforeAfter<readonly LegendType[]>
     customZoneTypes?: BeforeAfter<readonly CustomZoneType[]>
     zoneStampSizes?: BeforeAfter<MapTemplates['zoneStampSizes']>
-    tiles: ReadonlyMap<CellId, BeforeAfter<TileFill | undefined>>
+    tiles: ReadonlyMap<CellId, BeforeAfter<PlacedTile | undefined>>
     /** For each zone type, the tiles it gained (true) or lost (false) */
     zones: ReadonlyMap<ZoneKey, ReadonlyMap<CellId, boolean>>
     /** What was selected before and after moving it, so undo and redo can go along */
@@ -86,7 +86,7 @@ export function recordChanges(
     before: UndoableMap,
     after: UndoableMap,
 ): ChangeRecord | null {
-    const tiles = new Map<CellId, BeforeAfter<TileFill | undefined>>()
+    const tiles = new Map<CellId, BeforeAfter<PlacedTile | undefined>>()
     if (before.tiles !== after.tiles) {
         for (const id of new Set([
             ...before.tiles.keys(),
@@ -96,7 +96,7 @@ export function recordChanges(
                 before: before.tiles.get(id),
                 after: after.tiles.get(id),
             }
-            if (!sameFill(change.before, change.after)) tiles.set(id, change)
+            if (!sameTile(change.before, change.after)) tiles.set(id, change)
         }
     }
 

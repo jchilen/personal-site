@@ -36,7 +36,7 @@ export function isHeight(value: unknown): value is Height {
 
 export type GridSize = { kind: GridKind; cols: number; rows: number }
 
-/** What a painted tile holds. Neighbors with the same color and height are one object. */
+/** How an object looks, and what it's called */
 export type TileFill = {
     /** With its opacity, if it isn't solid. So the same color at another opacity is another object */
     color: string
@@ -47,6 +47,12 @@ export type TileFill = {
     name?: string
     /** Only for stamped pieces, since a size comes with a footprint */
     footprint?: FootprintSize
+}
+
+/** What a painted tile holds */
+export type PlacedTile = TileFill & {
+    /** The number of the object it's part of (see objects.ts) */
+    object: number
 }
 
 /**
@@ -80,7 +86,7 @@ export function sameMapColors(a: MapColors, b: MapColors): boolean {
 export type MapContent = {
     grid: GridSize
     colors: MapColors
-    tiles: ReadonlyMap<CellId, TileFill>
+    tiles: ReadonlyMap<CellId, PlacedTile>
     /** Each zone type's tiles. A type with none isn't listed. */
     zones: ReadonlyMap<ZoneKey, ReadonlySet<CellId>>
 }
@@ -190,6 +196,11 @@ export function sameFill(a?: TileFill, b?: TileFill): boolean {
         a?.name === b?.name &&
         a?.footprint === b?.footprint
     )
+}
+
+/** True if both hold the same part of the same object (or both are empty) */
+export function sameTile(a?: PlacedTile, b?: PlacedTile): boolean {
+    return a?.object === b?.object && sameFill(a, b)
 }
 
 function sameLegendType(a: LegendType, b: LegendType): boolean {

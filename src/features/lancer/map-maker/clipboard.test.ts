@@ -18,6 +18,7 @@ import {
     type MapDoc,
     type TileFill,
 } from './map-state'
+import { numberByLook } from './objects'
 import { pick, thingsAt, type Selected } from './selection'
 import { customZoneKey, type ZoneKey } from './zones'
 
@@ -36,9 +37,10 @@ function mapWith(
     zones: readonly (readonly [ZoneKey, readonly CellId[]])[] = [],
     kind: GridKind = 'hex',
 ): MapDoc {
+    const map = newMapDoc({ kind, cols: 10, rows: 10 })
     return {
-        ...newMapDoc({ kind, cols: 10, rows: 10 }),
-        tiles: new Map(tiles),
+        ...map,
+        tiles: numberByLook(map.grid, new Map(tiles)),
         zones: new Map(zones.map(([zone, cells]) => [zone, new Set(cells)])),
     }
 }
@@ -74,8 +76,8 @@ describe('copying', () => {
         const copy = copyOf(map, '2,2', '7,7', '5,5')
         expect(copy.title).toBe('2 objects and 1 zone')
         expect(sorted(copy.tiles.keys())).toEqual(sorted([...HAB_TILES, '7,7']))
-        expect(copy.tiles.get('2,2')).toEqual(HAB)
-        expect(copy.tiles.get('7,7')).toEqual(WALL)
+        expect(copy.tiles.get('2,2')).toMatchObject(HAB)
+        expect(copy.tiles.get('7,7')).toMatchObject(WALL)
         expect([...copy.zones]).toEqual([['EZ', new Set(['5,5', '6,5'])]])
     })
 
@@ -187,13 +189,19 @@ describe('landing', () => {
         expect(sorted(dropped)).toEqual(['4,0', '4,1'])
     })
 
-    test('warns only when it would take tiles from something different', () => {
+    test('warns when it would take tiles from an object it doesn’t join', () => {
         const target = mapWith([['5,5', WALL]])
         const single = copyOf(mapWith([['1,1', HAB]]), '1,1')
         expect(landCopy(target, single, at(5, 5)).replaces).toBe(true)
         expect(landCopy(target, single, at(6, 5)).replaces).toBe(false)
         const wall = copyOf(target, '5,5')
         expect(landCopy(target, wall, at(5, 5)).replaces).toBe(false)
+        const longer = mapWith([
+            ['5,5', WALL],
+            ['6,5', WALL],
+        ])
+        expect(landCopy(longer, wall, at(5, 5)).replaces).toBe(true)
+        expect(landCopy(longer, wall, at(5, 5), true).replaces).toBe(false)
     })
 
     test('leaves out the zones the map has no room for, and places the rest', () => {
@@ -246,15 +254,20 @@ test('the ghost’s own map has room for all of it, in the same shape', () => {
 })
 
 describe('placing', () => {
-    function placed(map: MapDoc, copy: MapCopy, to: Cell): MapState {
+    function placed(
+        map: MapDoc,
+        copy: MapCopy,
+        to: Cell,
+        merges = false,
+    ): MapState {
         const { tiles, zones } = landCopy(map, copy, to)
         return mapReducer(
             { ...EMPTY_STATE, doc: map },
-            { type: 'paste', tiles, zones },
+            { type: 'paste', tiles, zones, merges },
         )
     }
 
-    test('replaces only the tiles it covers, joins its own kind, and is one step', () => {
+    test('replaces only the tiles it covers, stays its own object, and is one step', () => {
         const map = mapWith(
             [
                 ['1,1', HAB],
@@ -272,18 +285,42 @@ describe('placing', () => {
         if (!copy) throw new Error('Nothing was copied')
         const after = placed(map, copy, at(5, 5))
         if (!after.doc) throw new Error('No map')
-        expect(after.doc.tiles.get('5,5')).toEqual(HAB)
-        expect(after.doc.tiles.get('6,5')).toEqual(WALL)
+        expect(after.doc.tiles.get('5,5')).toMatchObject(HAB)
+        expect(after.doc.tiles.get('6,5')).toMatchObject(WALL)
         expect(after.doc.zones.get('EZ')).toEqual(new Set(['1,1', '5,5']))
-        const joined = mapObjects(after.doc).find(({ cells }) =>
-            cells.has('5,5'),
-        )
-        expect(sorted(joined?.cells ?? [])).toEqual(['4,5', '5,5'])
+        const placedAt = (doc: MapDoc | null): CellId[] =>
+            sorted(
+                mapObjects(doc ?? map).find(({ cells }) => cells.has('5,5'))
+                    ?.cells ?? [],
+            )
+        expect(placedAt(after.doc)).toEqual(['5,5'])
+        expect(placedAt(placed(map, copy, at(5, 5), true).doc)).toEqual([
+            '4,5',
+            '5,5',
+        ])
 
         expect(after.history.past.map(({ kind }) => kind)).toEqual(['paste'])
         const undone = mapReducer(after, { type: 'undo' })
         expect(undone.doc?.tiles).toEqual(map.tiles)
         expect(undone.doc?.zones).toEqual(map.zones)
+    })
+
+    test('two touching objects that look the same land as two', () => {
+        const [one, other] = [
+            { ...HAB, object: 1 },
+            { ...HAB, object: 2 },
+        ]
+        const map: MapDoc = {
+            ...mapWith([]),
+            tiles: new Map([
+                ['1,1', one],
+                ['2,1', other],
+                ['3,1', other],
+            ]),
+        }
+        const { doc } = placed(map, copyOf(map, '1,1', '2,1'), at(5, 5))
+        const sizes = mapObjects(doc ?? map).map(({ cells }) => cells.size)
+        expect(sizes).toEqual([1, 2, 1, 2])
     })
 
     test('right on top of itself changes nothing, and adds no undo step', () => {

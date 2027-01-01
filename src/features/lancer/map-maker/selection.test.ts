@@ -10,6 +10,7 @@ import {
     type TileFill,
     type UndoableMap,
 } from './map-state'
+import { numberByLook } from './objects'
 import {
     addBox,
     findSelected,
@@ -43,8 +44,11 @@ function mapWith(
     const content: MapContent = {
         grid,
         colors: DEFAULT_MAP_COLORS,
-        tiles: new Map(
-            objects.flatMap(([fill, ids]) => ids.map((id) => [id, fill])),
+        tiles: numberByLook(
+            grid,
+            new Map(
+                objects.flatMap(([fill, ids]) => ids.map((id) => [id, fill])),
+            ),
         ),
         zones: new Map(zones.map(([zone, ids]) => [zone, new Set(ids)])),
     }
@@ -144,7 +148,7 @@ describe('keeping up with the map', () => {
             [RED, ['2,1', '3,1']],
         ])
         const selected = { ...pick(top(before, '1,1')), isEdited: true }
-        // Now it matches the object beside it
+        // Now it's part of the object beside it, which moving it there can do
         const after = mapWith([
             [{ ...RED, name: 'Mine' }, ['1,1']],
             [RED, ['2,1', '3,1']],

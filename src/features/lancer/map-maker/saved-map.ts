@@ -18,10 +18,12 @@ import {
     type MapColors,
     type MapDoc,
     type MapTemplates,
+    type PlacedTile,
     type TileFill,
 } from './map-state'
 import { autoName, heightTitle } from './map-text'
 import { hasHiddenCharacters } from './names'
+import { numberByLook, objectGroups, renumbered } from './objects'
 import { cleanColor, isHexColor, withOpacity } from './palette'
 import {
     BUILT_IN_ZONE_IDS,
@@ -42,15 +44,16 @@ import {
  * - 5: colors can have an opacity. Before, every object was solid and every zone faint
  * - 6: the map has its own background and grid colors
  * - 7: object types have no `flipped`, which a page from before would call a broken file
+ * - 8: objects have numbers, so two that look the same can touch. Before, those were one object
  */
-export const SAVE_VERSION = 7
+export const SAVE_VERSION = 8
 
 export type SavedMap = MapTemplates & {
     version: number
     name: string
     grid: GridSize
     colors: MapColors
-    tiles: [CellId, TileFill][]
+    tiles: [CellId, PlacedTile][]
     zones: [ZoneKey, CellId[]][]
 }
 
@@ -61,7 +64,8 @@ export function toSaved(doc: MapDoc): SavedMap {
         name: doc.name,
         grid: doc.grid,
         colors: doc.colors,
-        tiles: [...doc.tiles],
+        // From 1 again. Placing things leaves gaps, and files have no numbers past their tile count
+        tiles: [...renumbered(doc.grid, doc.tiles)],
         zones: [...doc.zones].map(([zone, cells]) => [zone, [...cells]]),
         legend: doc.legend,
         customZoneTypes: doc.customZoneTypes,
@@ -324,6 +328,16 @@ function fromVersion6(save: Fields): Fields {
     }
 }
 
+// Which tiles are one object is worked out once they're read, in readTiles
+function fromVersion7(save: Fields): Fields {
+    return {
+        ...commonFields(save),
+        version: 8,
+        name: field(save, 'name'),
+        colors: field(save, 'colors'),
+    }
+}
+
 /** Each step only knows the next version, so an old save goes through them all */
 function toCurrentVersion(save: Fields): Fields {
     let current = save
@@ -333,6 +347,7 @@ function toCurrentVersion(save: Fields): Fields {
     if (field(current, 'version') === 4) current = fromVersion4(current)
     if (field(current, 'version') === 5) current = fromVersion5(current)
     if (field(current, 'version') === 6) current = fromVersion6(current)
+    if (field(current, 'version') === 7) current = fromVersion7(current)
     return current
 }
 
@@ -423,14 +438,33 @@ function readCell(value: unknown, known: KnownCells): CellId {
     return id
 }
 
-function readTiles(value: unknown, known: KnownCells): MapDoc['tiles'] {
-    const tiles = new Map<CellId, TileFill>()
+function readObjectNumber(tile: Fields, known: KnownCells): number {
+    const object = field(tile, 'object')
+    // There can't be more objects than tiles
+    check(Number.isSafeInteger(object))
+    check(Number(object) >= 1 && Number(object) <= known.size)
+    return Number(object)
+}
+
+function readTiles(
+    value: unknown,
+    known: KnownCells,
+    grid: GridSize,
+    hasObjects: boolean,
+): MapDoc['tiles'] {
+    const tiles = new Map<CellId, PlacedTile>()
     for (const entry of readList(value, known.size)) {
         const [savedId, savedFill] = readList(entry, 2)
         const id = readCell(savedId, known)
         check(!tiles.has(id))
-        tiles.set(id, readFill(readFields(savedFill)))
+        const tile = readFields(savedFill)
+        const object = hasObjects ? readObjectNumber(tile, known) : 0
+        tiles.set(id, { ...readFill(tile), object })
     }
+    if (!hasObjects) return numberByLook(grid, tiles)
+    // Each number is one object: in one piece, and with one color and height
+    const numbers = new Set([...tiles.values()].map(({ object }) => object))
+    check(objectGroups(grid, tiles).length === numbers.size)
     return tiles
 }
 
@@ -505,7 +539,10 @@ function readZoneStampSizes(value: unknown): MapDoc['zoneStampSizes'] {
     return sizes
 }
 
-function readMap(save: Fields): MapDoc {
+/** The first version where objects have numbers */
+const OBJECTS_VERSION = 8
+
+function readMap(save: Fields, savedVersion: number): MapDoc {
     const grid = readGrid(field(save, 'grid'))
     const known: KnownCells = new Map(
         gridFor(grid).cells.map((cell) => [cellId(cell), cellId(cell)]),
@@ -514,7 +551,12 @@ function readMap(save: Fields): MapDoc {
         name: readName(field(save, 'name'), MAX_MAP_NAME_LENGTH),
         grid,
         colors: readMapColors(field(save, 'colors')),
-        tiles: readTiles(field(save, 'tiles'), known),
+        tiles: readTiles(
+            field(save, 'tiles'),
+            known,
+            grid,
+            savedVersion >= OBJECTS_VERSION,
+        ),
         zones: readZones(field(save, 'zones'), known),
         legend: readLegend(field(save, 'legend')),
         customZoneTypes: readCustomZoneTypes(field(save, 'customZoneTypes')),
@@ -557,9 +599,9 @@ export function parseFile(text: string): LoadedFile {
         const savedKind = field(save, 'kind')
         if (savedKind === 'object-types' || savedKind === 'custom-zones')
             return readTypesFile(save, savedKind)
-        if (readVersion(save) > SAVE_VERSION)
-            return { kind: 'newerVersion', of: 'map' }
-        return { kind: 'map', doc: readMap(toCurrentVersion(save)) }
+        const version = readVersion(save)
+        if (version > SAVE_VERSION) return { kind: 'newerVersion', of: 'map' }
+        return { kind: 'map', doc: readMap(toCurrentVersion(save), version) }
     } catch {
         // Nothing about the error is shown or logged, since it can quote the file
         return { kind: 'notOurs' }

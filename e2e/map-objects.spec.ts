@@ -1,0 +1,243 @@
+import { expect, test, type Locator } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import {
+    COLS,
+    expectObjects,
+    expectSays,
+    hexSpot,
+    openMap,
+    pickMapAction,
+    ROWS,
+    savedMap,
+    spot,
+    tool,
+} from './map-helpers'
+
+// Objects that touch and look the same, and are still separate
+
+const CRATES = { color: '#137ece', height: 33, name: 'Crates' }
+
+function mapWith(tiles: string[] = [], kind = 'square') {
+    return {
+        version: 1,
+        grid: { kind, cols: COLS, rows: ROWS },
+        tiles: tiles.map((id) => [id, CRATES]),
+        zones: [],
+        legend: [{ id: 'a', ...CRATES, footprint: 1, flipped: false }],
+        customZoneTypes: [],
+        zoneStampSizes: {},
+    }
+}
+
+/** Two rows that touch, one tile longer on the right each time */
+const TWO = {
+    ...mapWith(),
+    version: 8,
+    name: '',
+    colors: { background: '#000000', grid: '#5b5f66' },
+    tiles: [
+        ['2,2', 1],
+        ['3,2', 1],
+        ['4,2', 2],
+        ['5,2', 2],
+        ['6,2', 2],
+    ].map(([id, object]) => [id, { ...CRATES, lastNumber: 33, object }]),
+    legend: [{ id: 'a', ...CRATES, lastNumber: 33, footprint: 1 }],
+}
+const LEFT = ['2,2', '3,2']
+const RIGHT = ['4,2', '5,2', '6,2']
+
+// Not the one on the brush's ghost. The height isn't a number on the rulers
+const numbers = (area: Locator): Locator =>
+    area
+        .locator('text:not([data-testid="ghost"] text)')
+        .filter({ hasText: /^33$/ })
+
+async function tap(
+    area: Locator,
+    ...[col, row]: [number, number]
+): Promise<void> {
+    await area.click({ position: await within(area, col, row) })
+}
+
+async function within(
+    area: Locator,
+    col: number,
+    row: number,
+): Promise<{ x: number; y: number }> {
+    const [x, y] = await spot(area, col, row)
+    const box = await area.boundingBox()
+    return { x: x - (box?.x ?? 0), y: y - (box?.y ?? 0) }
+}
+
+test('an old map’s touching tiles that look the same are one object', async ({
+    page,
+}) => {
+    const area = await openMap(page, mapWith(['2,2', '3,2', '4,2', '7,2']))
+    await expect(numbers(area)).toHaveCount(2)
+    await tool(page, 'Select').click()
+    await tap(area, 2, 2)
+    await expectSays(page, 'Selected Crates')
+})
+
+test('stamps side by side are separate objects, and come back that way', async ({
+    page,
+}) => {
+    const area = await openMap(page, mapWith())
+    for (const col of [2, 3, 4]) {
+        await tap(area, col, 2)
+        await expectSays(page, /^Placed Crates/)
+    }
+    await expectObjects(page, [['2,2'], ['3,2'], ['4,2']])
+    await expect(numbers(area)).toHaveCount(3)
+
+    const download = page.waitForEvent('download')
+    await pickMapAction(page, 'Save')
+    const file = await readFile(await (await download).path())
+    expect(JSON.parse(file.toString()).tiles).toHaveLength(3)
+    await page.reload()
+    await expect(numbers(area)).toHaveCount(3)
+    await expectObjects(page, [['2,2'], ['3,2'], ['4,2']])
+})
+
+test('erasing the middle of one leaves two, each with its number', async ({
+    page,
+}) => {
+    const area = await openMap(page, TWO)
+    await tool(page, 'Erase').click()
+    await expect(
+        page.getByRole('radiogroup', { name: 'Eraser size' }),
+    ).toBeVisible()
+    // The right one's number is on its middle tile. On a phone, the sizes move the whole map up
+    const number = await numbers(area).nth(1).boundingBox()
+    if (!number) throw new Error('Not on the page')
+    await page.mouse.click(
+        number.x + number.width / 2,
+        number.y + number.height / 2,
+    )
+    await expectObjects(page, [LEFT, ['4,2'], ['6,2']])
+    await expect(numbers(area)).toHaveCount(3)
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expectObjects(page, [LEFT, RIGHT])
+    await page.getByRole('button', { name: 'Redo', exact: true }).click()
+    await expectObjects(page, [LEFT, ['4,2'], ['6,2']])
+})
+
+test.describe('with a mouse and keyboard', () => {
+    test.beforeEach(({ isMobile }) => {
+        test.skip(isMobile, 'needs a mouse')
+    })
+
+    test('each one is selected and deleted on its own', async ({ page }) => {
+        const area = await openMap(page, TWO)
+        await expect(numbers(area)).toHaveCount(2)
+        await tool(page, 'Select').click()
+        await tap(area, 3, 2)
+        await page.keyboard.press('Delete')
+        await expectObjects(page, [RIGHT])
+        await expect(numbers(area)).toHaveCount(1)
+        await page.keyboard.press('Control+z')
+        await expectObjects(page, [LEFT, RIGHT])
+        await expect(numbers(area)).toHaveCount(2)
+    })
+
+    test('one Draw stroke joins both, and undo separates them again', async ({
+        page,
+    }) => {
+        const area = await openMap(page, TWO)
+        await tool(page, 'Draw').click()
+        await page.mouse.move(...(await spot(area, 3, 3)))
+        await page.mouse.down()
+        await page.mouse.move(...(await spot(area, 4, 3)), { steps: 4 })
+        await page.mouse.up()
+        await expectObjects(page, [[...LEFT, ...RIGHT, '3,3', '4,3']])
+        await expect(numbers(area)).toHaveCount(1)
+        await page.keyboard.press('Control+z')
+        await expectObjects(page, [LEFT, RIGHT])
+    })
+
+    test('copying one copies only its tiles, and the copy stays separate', async ({
+        page,
+    }) => {
+        const area = await openMap(page, TWO)
+        await tool(page, 'Select').click()
+        await tap(area, 2, 2)
+        await page.keyboard.press('ControlOrMeta+c')
+        // Right under both
+        await tap(area, 3, 3)
+        await expect
+            .poll(async () => (await savedMap(page)).tiles.length)
+            .toBe(7)
+        await expect(numbers(area)).toHaveCount(3)
+        await page.keyboard.press('Control+z')
+        await expectObjects(page, [LEFT, RIGHT])
+    })
+
+    test('dragging one next to another keeps them apart, and only it moves', async ({
+        page,
+    }) => {
+        const area = await openMap(page, TWO)
+        await tool(page, 'Select').click()
+        await tap(area, 2, 2)
+        await page.mouse.move(...(await spot(area, 2, 2)))
+        await page.mouse.down()
+        await page.mouse.move(...(await spot(area, 4, 3)), { steps: 5 })
+        await page.mouse.up()
+        await expectObjects(page, [['4,3', '5,3'], RIGHT])
+        // It's still one thing that can be moved again
+        await page.mouse.move(...(await spot(area, 4, 3)))
+        await page.mouse.down()
+        await page.mouse.move(...(await spot(area, 4, 6)), { steps: 5 })
+        await page.mouse.up()
+        await expectObjects(page, [['4,6', '5,6'], RIGHT])
+        await page.keyboard.press('Control+z')
+        await page.keyboard.press('Control+z')
+        await expectObjects(page, [LEFT, RIGHT])
+    })
+
+    test('a box selects each, and the right-click list has only the one there', async ({
+        page,
+    }) => {
+        const area = await openMap(page, TWO)
+        await tool(page, 'Select').click()
+        await page.mouse.move(...(await spot(area, 3, 1)))
+        await page.mouse.down()
+        await page.mouse.move(...(await spot(area, 4, 2)), { steps: 5 })
+        await page.mouse.up()
+        await expectSays(page, 'Selected 2 objects')
+        await page.keyboard.press('Escape')
+        await page.mouse.click(...(await spot(area, 6, 2)), { button: 'right' })
+        await expect(
+            page.getByRole('menuitem', { name: 'Crates', exact: true }),
+        ).toHaveCount(1)
+    })
+
+    test('the landing outline warns before taking tiles from one', async ({
+        page,
+    }) => {
+        const area = await openMap(page, TWO)
+        const landing = page.getByTestId('landing')
+        await page.mouse.move(...(await spot(area, 2, 2)))
+        await expect(landing).toHaveAttribute('data-replaces', 'true')
+        await page.mouse.move(...(await spot(area, 2, 3)))
+        await expect(landing).not.toHaveAttribute('data-replaces')
+        // Draw joins it instead
+        await tool(page, 'Draw').click()
+        await page.mouse.move(...(await spot(area, 2, 2)))
+        await expect(landing).toBeVisible()
+        await expect(landing).not.toHaveAttribute('data-replaces')
+    })
+
+    test('hexes work the same way', async ({ page }) => {
+        const area = await openMap(page, mapWith([], 'hex'))
+        for (const [col, row] of [
+            [3, 3],
+            [4, 3],
+            [3, 4],
+        ]) {
+            await page.mouse.click(...(await hexSpot(area, col, row)))
+        }
+        await expectObjects(page, [['3,3'], ['4,3'], ['3,4']])
+        await expect(numbers(area)).toHaveCount(3)
+    })
+})

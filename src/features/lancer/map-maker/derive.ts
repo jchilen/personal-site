@@ -2,18 +2,13 @@ import { cellId, parseCellId, readingOrder } from '@/lib/grid/cells'
 import { connectedGroups } from '@/lib/grid/groups'
 import { rankLabelCells } from '@/lib/grid/label-placement'
 import type { Cell, CellId, FootprintSize, Grid } from '@/lib/grid/types'
-import {
-    gridFor,
-    type Height,
-    type MapContent,
-    type TileFill,
-} from './map-state'
+import { gridFor, type Height, type MapContent } from './map-state'
+import { objectGroups } from './objects'
 import { zoneDrawingOrder, type ZoneKey } from './zones'
 
-// Only tiles are stored. Objects and zone areas are worked out from them, so merging, splitting,
-// and "newest wins" need no code of their own.
+// Only tiles are stored. Objects and zone areas are worked out from them
 
-/** Tiles joined edge to edge, all with the same color and height */
+/** Tiles with the same object number (see objects.ts) */
 export type MapObject = {
     cells: ReadonlySet<CellId>
     color: string
@@ -37,7 +32,7 @@ function mostCommon<T>(values: readonly (T | undefined)[]): T | undefined {
     return first?.[0]
 }
 
-/** Tiles of one color and height as an object, whatever else they're joined to */
+/** Some of an object's tiles as an object of their own */
 export function objectOf(
     cells: ReadonlySet<CellId>,
     tiles: MapContent['tiles'],
@@ -65,14 +60,9 @@ export function mapObjects({
     grid,
     tiles,
 }: Pick<MapContent, 'grid' | 'tiles'>): MapObject[] {
-    const matches = (a?: TileFill, b?: TileFill): boolean =>
-        a?.color === b?.color && a?.height === b?.height
-    const groups = connectedGroups(
-        gridFor(grid),
-        new Set(tiles.keys()),
-        (a, b) => matches(tiles.get(a), tiles.get(b)),
+    return objectGroups(grid, tiles).flatMap(
+        (cells) => objectOf(cells, tiles) ?? [],
     )
-    return groups.flatMap((cells) => objectOf(cells, tiles) ?? [])
 }
 
 /** Every zone area in drawing order, so the last one is on top */

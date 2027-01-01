@@ -23,6 +23,7 @@ import {
 } from './map-state'
 import { mapSvg } from './map-svg'
 import { cleanName } from './names'
+import { renumbered } from './objects'
 import { MAX_FILE_BYTES, parseFile, parseMap, toSaved } from './saved-map'
 import { BUILT_IN_ZONE_IDS, customZoneKey } from './zones'
 
@@ -114,7 +115,13 @@ describe('names that look like code', () => {
                 tiles: [
                     [
                         '4,3',
-                        { color: '#137ece', height: 2, lastNumber: 2, name },
+                        {
+                            color: '#137ece',
+                            height: 2,
+                            lastNumber: 2,
+                            name,
+                            object: 1,
+                        },
                     ],
                 ],
                 zones: [[`custom:#ff8800:${name}`, ['0,0', '1,0', '2,0']]],
@@ -217,8 +224,47 @@ function allDifferent(values: readonly unknown[]): boolean {
 const isList = (value: unknown): value is unknown[] => Array.isArray(value)
 const isPair = (entry: unknown): entry is [unknown, unknown] =>
     isList(entry) && entry.length === 2
+type Fill = Record<string, unknown>
+
+/** Goes through each object from one of its tiles, which has to reach the rest */
+function goodObjects(
+    tiles: [unknown, unknown][],
+    isHex: boolean,
+    tileCount: number,
+): boolean {
+    const objects = new Map<unknown, { x: number; y: number; fill: Fill }[]>()
+    for (const [id, fill] of tiles) {
+        if (!isObject(fill)) return false
+        const [col, y] = String(id).split(',').map(Number)
+        // A hex map's odd rows are half a tile to the right
+        const x = isHex && y % 2 === 1 ? col + 0.5 : col
+        const tile = { x, y, fill }
+        objects.set(fill.object, [...(objects.get(fill.object) ?? []), tile])
+    }
+    return [...objects].every(([object, [first, ...others]]) => {
+        if (!whole(object, 1, tileCount)) return false
+        const reached = [first]
+        for (const tile of reached) {
+            for (const other of others) {
+                if (reached.includes(other)) continue
+                const across = Math.abs(tile.x - other.x)
+                const down = Math.abs(tile.y - other.y)
+                const touches =
+                    (down === 0 && across === 1) ||
+                    (down === 1 && across === (isHex ? 0.5 : 0))
+                if (touches) reached.push(other)
+            }
+        }
+        const look = ({ fill }: { fill: Fill }): string =>
+            `${String(fill.color).toLowerCase()} ${String(fill.height)}`
+        return (
+            reached.length === others.length + 1 &&
+            reached.every((tile) => look(tile) === look(first))
+        )
+    })
+}
 function followsTheRules(save: unknown): boolean {
-    if (!isObject(save) || save.version !== 7) return false
+    if (!isObject(save) || save.version !== 8) return false
     if (/"(__proto__|constructor|prototype)":/.test(JSON.stringify(save)))
         return false
     const { grid, colors, tiles, zones, legend } = save
@@ -266,6 +312,12 @@ function followsTheRules(save: unknown): boolean {
     return (
         tiles.every(([id, fill]) => isOnMap(id) && goodFill(fill)) &&
         allDifferent(tiles.map(([id]) => id)) &&
+        goodObjects(
+            tiles,
+            kind === 'hex',
+            // A hex map's rows each have one more, from the two halves
+            (Number(cols) + (kind === 'hex' ? 1 : 0)) * Number(rows),
+        ) &&
         zones.every(([key, cells]) => {
             if (typeof key !== 'string' || !isList(cells)) return false
             const custom = /^custom:(#[0-9a-f]+):([^]*)$/.exec(key)
@@ -427,14 +479,17 @@ describe('thousands of random changes', () => {
             const { doc } = parseMap(text)
             const input: unknown = JSON.parse(text)
             // An older version has its own rules, so only what comes out of it is checked
-            const isOlder = isObject(input) && whole(input.version, 1, 6)
+            const isOlder = isObject(input) && whole(input.version, 1, 7)
             if (!isOlder && (doc !== undefined) !== followsTheRules(input))
                 throw new Error(`${doc ? 'Accepted' : 'Rejected'}: ${text}`)
             if (!doc) continue
             accepted++
             const saved = JSON.stringify(toSaved(doc))
             expect(followsTheRules(JSON.parse(saved))).toBe(true)
-            expect(parseMap(saved).doc).toEqual(doc)
+            expect(parseMap(saved).doc).toEqual({
+                ...doc,
+                tiles: renumbered(doc.grid, doc.tiles),
+            })
         }
         // Both answers come up often enough to mean something
         expect(accepted).toBeGreaterThan(1000)
@@ -555,7 +610,12 @@ describe('what the page makes itself', () => {
                 const fill = { color: color(), ...heightOf(), name: name() }
                 const id = crypto.randomUUID()
                 const action = pick<() => MapAction>([
-                    () => ({ type: 'paintTiles', cells, fill }),
+                    () => ({
+                        type: 'paintTiles',
+                        cells,
+                        fill,
+                        merges: random() < 0.5,
+                    }),
                     () => ({
                         type: 'paintTiles',
                         cells,
@@ -623,7 +683,7 @@ describe('what the page makes itself', () => {
             if (!doc) throw new Error('Expected a map')
             const again = parseMap(JSON.stringify(toSaved(doc)))
             expect(again.problem).toBeUndefined()
-            expect(again.doc?.tiles).toEqual(doc.tiles)
+            expect(again.doc?.tiles).toEqual(renumbered(doc.grid, doc.tiles))
             expect(again.doc?.zones).toEqual(doc.zones)
         }
     })

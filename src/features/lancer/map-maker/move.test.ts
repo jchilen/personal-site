@@ -12,6 +12,7 @@ import {
     type TileFill,
 } from './map-state'
 import { landMove, startMove, tileUnder, type Move } from './move'
+import { numberByLook } from './objects'
 import {
     findSelected,
     followStep,
@@ -30,13 +31,13 @@ function mapWith(
     zones: readonly (readonly [ZoneKey, readonly CellId[]])[] = [],
     kind: GridKind = 'square',
 ): MapDoc {
+    const map = newMapDoc({ kind, cols: 10, rows: 10 })
+    const tiles = objects.flatMap(([fill, ids]) =>
+        ids.map((id) => [id, fill] as const),
+    )
     return {
-        ...newMapDoc({ kind, cols: 10, rows: 10 }),
-        tiles: new Map(
-            objects.flatMap(([fill, ids]) =>
-                ids.map((id) => [id, fill] as const),
-            ),
-        ),
+        ...map,
+        tiles: numberByLook(map.grid, new Map(tiles)),
         zones: new Map(zones.map(([zone, ids]) => [zone, new Set(ids)])),
     }
 }
@@ -66,12 +67,13 @@ function dropped(
     map: MapDoc,
     move: Move | null,
     [col, row]: [number, number],
+    merges = false,
 ): { state: MapState; doc: MapDoc; landed: Selection } {
     if (!move) throw new Error('Nothing to move')
     const { tiles, zones, landed } = landMove(move, { col, row })
     const state = mapReducer(
         { ...EMPTY_STATE, doc: map },
-        { type: 'move', parts: move.parts, landed, tiles, zones },
+        { type: 'move', parts: move.parts, landed, tiles, zones, merges },
     )
     if (!state.doc) throw new Error('No map')
     return { state, doc: state.doc, landed }
@@ -130,23 +132,28 @@ describe('landing', () => {
         const to = { col: 2, row: 1 }
         expect(landCopy(both.rest, both.copy, to).replaces).toBe(false)
         const after = dropped(pair, both, [2, 1]).doc
-        expect(after.tiles.get('2,1')).toEqual(HAB)
-        expect(after.tiles.get('3,1')).toEqual(WALL)
+        expect(after.tiles.get('2,1')).toMatchObject(HAB)
+        expect(after.tiles.get('3,1')).toMatchObject(WALL)
         expect(after.tiles.size).toBe(2)
     })
 
-    test('takes the tiles it covers and joins its own kind, and only what moved stays selected', () => {
+    test('takes the tiles it covers, joins its own kind only if it’s told to, and stays selected', () => {
         const map = mapWith([
             [HAB, ['1,1', '2,1']],
             [HAB, ['7,5']],
             [WALL, ['5,5', '5,6']],
         ])
         const move = pressed(map, select(map, '1,1'), [1, 1])
-        const { doc, landed } = dropped(map, move, [5, 5])
-        expect(doc.tiles.get('5,5')).toEqual(HAB)
-        expect(doc.tiles.get('5,6')).toEqual(WALL)
-        const joined = mapObjects(doc).find(({ cells }) => cells.has('5,5'))
-        expect(sorted(joined?.cells ?? [])).toEqual(['5,5', '6,5', '7,5'])
+        const at55 = (doc: MapDoc): CellId[] =>
+            sorted(
+                mapObjects(doc).find(({ cells }) => cells.has('5,5'))?.cells ??
+                    [],
+            )
+        expect(at55(dropped(map, move, [5, 5]).doc)).toEqual(['5,5', '6,5'])
+        const { doc, landed } = dropped(map, move, [5, 5], true)
+        expect(doc.tiles.get('5,5')).toMatchObject(HAB)
+        expect(doc.tiles.get('5,6')).toMatchObject(WALL)
+        expect(at55(doc)).toEqual(['5,5', '6,5', '7,5'])
         const selected = findSelected(thingsOf(doc), landed, doc.tiles)
         expect(cellsIn(selected)).toEqual([['5,5', '6,5']])
     })

@@ -115,7 +115,7 @@ test('hostile files are refused, and the map stays as it was', async ({
         await expectRefused(page, 'That file is too large to be a map.')
     })
     await test.step('a newer version', async () => {
-        await load(page, saveWith({ version: 8 }))
+        await load(page, saveWith({ version: 9 }))
         await expectRefused(
             page,
             'That map was saved by a newer version of this page.',
@@ -141,7 +141,13 @@ test('names that look like code load as plain text, and export as text', async (
             name: SCRIPT_NAMES[0],
             tiles: SCRIPT_NAMES.map((name, i) => [
                 `${i},0`,
-                { color, height: 1 + i, lastNumber: 1 + i, name },
+                {
+                    color,
+                    height: 1 + i,
+                    lastNumber: 1 + i,
+                    name,
+                    object: 1 + i,
+                },
             ]),
             zones: SCRIPT_NAMES.map((name, i) => [
                 `custom:${color}:${name}`,

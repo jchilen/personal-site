@@ -14,6 +14,8 @@ import {
     type MapDoc,
     type TileFill,
 } from './map-state'
+import { takesTiles } from './objects'
+import { cleanColor } from './palette'
 import {
     BUILT_IN_ZONE_IDS,
     customZoneKey,
@@ -186,18 +188,16 @@ export function sweptCells(
     return [...new Set(cells.flat())]
 }
 
-/** True if painting here would take tiles from an object with another color or height */
+/** True if painting here would take tiles from an object that it doesn't become part of */
 export function wouldReplace(
     tiles: MapContent['tiles'],
     cells: readonly CellId[],
-    { color, height }: TileFill,
+    fill: TileFill,
+    merges: boolean,
 ): boolean {
-    return cells.some((id) => {
-        const current = tiles.get(id)
-        return (
-            current !== undefined &&
-            (current.color !== color.toLowerCase() || current.height !== height)
-        )
+    const placed = { ...fill, color: cleanColor(fill.color) }
+    return takesTiles(tiles, new Map(cells.map((id) => [id, placed])), {
+        merges,
     })
 }
 

@@ -1,0 +1,222 @@
+import { cellId, parseCellId } from '@/lib/grid/cells'
+import { connectedGroups } from '@/lib/grid/groups'
+import type { CellId } from '@/lib/grid/types'
+import {
+    gridFor,
+    type GridSize,
+    type MapContent,
+    type PlacedTile,
+    type TileFill,
+} from './map-state'
+
+// Which tiles are one object. Each tile has its object's number, and the map always keeps to this: the
+// tiles with one number are joined edge to edge, and have the same color and height. So two objects can
+// touch and look the same, and still be two
+
+type Tiles = MapContent['tiles']
+
+/** Objects that look like this can become one */
+export function sameLook(a: TileFill, b: TileFill): boolean {
+    return a.color === b.color && a.height === b.height
+}
+
+/** Each object's tiles */
+export function objectGroups(size: GridSize, tiles: Tiles): Set<CellId>[] {
+    return connectedGroups(gridFor(size), new Set(tiles.keys()), (a, b) => {
+        const [one, other] = [tiles.get(a), tiles.get(b)]
+        return (
+            one !== undefined &&
+            other !== undefined &&
+            one.object === other.object &&
+            sameLook(one, other)
+        )
+    })
+}
+
+function numbered(
+    tiles: ReadonlyMap<CellId, TileFill>,
+    groups: readonly ReadonlySet<CellId>[],
+): Tiles {
+    const objectAt = new Map(
+        groups.flatMap((cells, i) => [...cells].map((id) => [id, i + 1])),
+    )
+    return new Map(
+        [...tiles].map(([id, fill]) => [
+            id,
+            { ...fill, object: objectAt.get(id) ?? 0 },
+        ]),
+    )
+}
+
+/** Tiles from before objects had numbers, when neighbors with the same color and height were one */
+export function numberByLook(
+    size: GridSize,
+    tiles: ReadonlyMap<CellId, TileFill>,
+): Tiles {
+    const groups = connectedGroups(
+        gridFor(size),
+        new Set(tiles.keys()),
+        (a, b) => {
+            const [one, other] = [tiles.get(a), tiles.get(b)]
+            return (
+                one !== undefined && other !== undefined && sameLook(one, other)
+            )
+        },
+    )
+    return numbered(tiles, groups)
+}
+
+/** The same objects, numbered from 1 with no gaps */
+export function renumbered(size: GridSize, tiles: Tiles): Tiles {
+    return numbered(tiles, objectGroups(size, tiles))
+}
+
+function highestNumber(tiles: Tiles): number {
+    let highest = 0
+    for (const { object } of tiles.values()) highest = Math.max(highest, object)
+    return highest
+}
+
+/** Gives every piece of an object that was cut up its own number, except the first */
+export function separatePieces(size: GridSize, tiles: Tiles): Tiles {
+    const used = new Set<number>()
+    const next = new Map(tiles)
+    let highest = highestNumber(tiles)
+    let isChanged = false
+    for (const cells of objectGroups(size, tiles)) {
+        const [first] = cells
+        const object = tiles.get(first)?.object ?? 0
+        if (!used.has(object)) {
+            used.add(object)
+            continue
+        }
+        isChanged = true
+        highest += 1
+        for (const id of cells) {
+            const tile = tiles.get(id)
+            if (tile) next.set(id, { ...tile, object: highest })
+        }
+    }
+    return isChanged ? next : tiles
+}
+
+function tilesByObject(tiles: Tiles): Map<number, CellId[]> {
+    const objects = new Map<number, CellId[]>()
+    for (const [id, { object }] of tiles) {
+        const cells = objects.get(object)
+        if (cells) cells.push(id)
+        else objects.set(object, [id])
+    }
+    return objects
+}
+
+/**
+ * Gives an object that exactly covers an old one its number, so that placing the same thing in the same
+ * spot changes nothing
+ */
+export function keepNumbers(before: Tiles, after: Tiles): Tiles {
+    if (before === after) return after
+    const old = tilesByObject(before)
+    const next = new Map(after)
+    for (const [object, cells] of tilesByObject(after)) {
+        const covered = before.get(cells[0])?.object
+        if (old.has(object) || covered === undefined) continue
+        const isSame =
+            old.get(covered)?.length === cells.length &&
+            cells.every((id) => before.get(id)?.object === covered)
+        if (!isSame) continue
+        for (const id of cells) {
+            const tile = after.get(id)
+            if (tile) next.set(id, { ...tile, object: covered })
+        }
+    }
+    return next
+}
+
+type PlaceOptions = {
+    /** Joins every object it touches that looks the same */
+    merges: boolean
+    /** What the same stroke already painted, which the rest of it joins either way */
+    painted?: ReadonlySet<CellId>
+}
+
+const NO_CELLS: ReadonlySet<CellId> = new Set()
+
+/** True if placing these would take tiles from an object they don't become part of */
+export function takesTiles(
+    tiles: Tiles,
+    placed: ReadonlyMap<CellId, TileFill>,
+    { merges, painted = NO_CELLS }: PlaceOptions,
+): boolean {
+    const covered = new Set<number>()
+    for (const [id, fill] of placed) {
+        const current = tiles.get(id)
+        if (!current || painted.has(id)) continue
+        if (!sameLook(current, fill)) return true
+        if (!merges) covered.add(current.object)
+    }
+    // One that looks the same and is covered whole looks no different afterwards
+    return [...tiles].some(
+        ([id, { object }]) => covered.has(object) && !placed.has(id),
+    )
+}
+
+/**
+ * Places objects over whatever is on their tiles. Their numbers only say which tiles go together. They
+ * get new ones, or that of the object they join
+ */
+export function placeObjects(
+    { grid: size, tiles }: Pick<MapContent, 'grid' | 'tiles'>,
+    placed: Tiles,
+    { merges, painted = NO_CELLS }: PlaceOptions,
+): Tiles {
+    const grid = gridFor(size)
+    const left = new Map(tiles)
+    for (const id of placed.keys()) left.delete(id)
+    const next = new Map(separatePieces(size, left))
+    const objects = tilesByObject(next)
+    let highest = Math.max(highestNumber(tiles), highestNumber(next))
+
+    const wasHere = (object: number): boolean =>
+        objects
+            .get(object)
+            ?.some((id) => !painted.has(id) && !placed.has(id)) ?? false
+    const sizeOf = (object: number): number => objects.get(object)?.length ?? 0
+
+    /** The objects that a piece joins, with the one it becomes part of first */
+    function joinedBy(piece: ReadonlySet<CellId>): number[] {
+        const joined = new Set<number>()
+        for (const id of piece) {
+            const fill = placed.get(id)
+            for (const cell of grid.neighbors(parseCellId(id))) {
+                const beside = next.get(cellId(cell))
+                if (!fill || !beside || !sameLook(fill, beside)) continue
+                if (merges || painted.has(cellId(cell)))
+                    joined.add(beside.object)
+            }
+        }
+        return [...joined].sort(
+            (a, b) =>
+                Number(wasHere(b)) - Number(wasHere(a)) ||
+                sizeOf(b) - sizeOf(a),
+        )
+    }
+
+    for (const piece of objectGroups(size, placed)) {
+        const joined = joinedBy(piece)
+        const object = joined.at(0) ?? (highest += 1)
+        const cells = [...joined.flatMap((id) => objects.get(id) ?? [])]
+        for (const id of piece) {
+            const fill = placed.get(id)
+            if (fill) next.set(id, { ...fill, object })
+        }
+        for (const id of cells) {
+            const tile: PlacedTile | undefined = next.get(id)
+            if (tile && tile.object !== object)
+                next.set(id, { ...tile, object })
+        }
+        for (const id of joined) objects.delete(id)
+        objects.set(object, [...cells, ...piece])
+    }
+    return next
+}

@@ -159,7 +159,7 @@ export type MapEditor = BrushControls & {
     deleteThing: (thing: Thing, cells?: ReadonlySet<CellId>) => void
     deleteSelected: () => void
     /**
-     * Changes the tiles that were selected, even if they now match a neighbor. Changing the same thing
+     * Changes the tiles that were selected, even if they're now part of a bigger zone. Changing the same thing
      * again is one undo step, unless `run` is different
      */
     editSelected: (changes: SelectedChanges, run?: number) => void
@@ -315,6 +315,7 @@ export function useMapEditor(
                 // Only a stamp has the type's footprint, so only it can be "Size 2"
                 footprint: isStamp ? footprint : undefined,
             },
+            merges: !isStamp,
         })
     }
 
@@ -586,8 +587,8 @@ export function useMapEditor(
     function editSelectedHeights(edit: HeightEdit): void {
         const edits = selected.flatMap(({ thing, cells }) => {
             if (thing.layer === 'zone') return []
-            // Pieces that merged at ∞ can have different numbers to go back to. They're one object
-            // now, so they stay one
+            // Tiles that joined at ∞ can have different numbers to go back to. They're one object, so
+            // they stay one
             const [firstTile] = cells
             const before = doc?.tiles.get(firstTile)
             return before ? { cells, ...editHeight(before, edit) } : []
