@@ -14,24 +14,46 @@ import { withoutParts } from './map-reducer'
 import { gridFor, type MapContent } from './map-state'
 import { toSelection, type Selected, type Selection } from './selection'
 
-type Things = { objects: readonly MapObject[]; areas: readonly ZoneArea[] }
+export type Things = {
+    objects: readonly MapObject[]
+    areas: readonly ZoneArea[]
+}
+
+/** The map without a selection, so that it never runs into the tiles it came from */
+export type Without = { rest: MapContent; restThings: Things }
+
+export function withoutSelected(
+    map: MapContent,
+    { objects, areas }: Things,
+    parts: Selection,
+): Without {
+    const rest = withoutParts(map, parts)
+    // Hands back the objects that stay put, so only what changes is drawn again
+    const [keptObjects, keptAreas] = [keepObjects(), keepAreas()]
+    keptObjects(objects)
+    keptAreas(areas)
+    return {
+        rest,
+        restThings: {
+            objects: keptObjects(mapObjects(rest)),
+            areas: keptAreas(zoneAreas(rest)),
+        },
+    }
+}
 
 /** A selection being dragged to another spot */
-export type Move = {
+export type Move = Without & {
     /** Held by the tile that was pressed */
     copy: MapCopy
     /** How far from the middle of that tile the press was */
     grip: LatticePoint
     parts: Selection
-    /** The map without it, so it never runs into the tiles it came from */
-    rest: MapContent
-    restThings: Things
 }
 
 /** Null if the press wasn't on something that's selected */
 export function startMove(
     map: MapContent,
-    { objects, areas }: Things,
+    things: Things,
     selected: readonly Selected[],
     from: LatticePoint,
 ): Move | null {
@@ -45,20 +67,11 @@ export function startMove(
 
     const middle = grid.center(anchor)
     const parts = toSelection(selected)
-    const rest = withoutParts(map, parts)
-    // Hands back the objects that stay put, so only what changes is drawn again
-    const [keptObjects, keptAreas] = [keepObjects(), keepAreas()]
-    keptObjects(objects)
-    keptAreas(areas)
     return {
+        ...withoutSelected(map, things, parts),
         copy: { ...copy, anchor },
         grip: { x: from.x - middle.x, y: from.y - middle.y },
         parts,
-        rest,
-        restThings: {
-            objects: keptObjects(mapObjects(rest)),
-            areas: keptAreas(zoneAreas(rest)),
-        },
     }
 }
 

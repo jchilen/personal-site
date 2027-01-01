@@ -8,6 +8,13 @@ const HAS_ITS_OWN_KEYS =
 
 const BROWSER_HAS_TOO: readonly PageKeyAction[] = ['copy', 'cut', 'paste']
 
+function isPressedByEnter(target: EventTarget | null): boolean {
+    return (
+        target instanceof Element &&
+        target.closest('button, a, summary, [role="radio"]') !== null
+    )
+}
+
 const TURNS: readonly PageKeyAction[] = ['turnLeft', 'turnRight']
 
 /** Undo, redo, copy, cut, paste, eraser size, rotating and Esc, wherever focus is on the page */
@@ -23,6 +30,7 @@ export function usePageKeys(
             return
         const action = pageKeyAction(event)
         if (!action) return
+        if (action === 'apply' && isPressedByEnter(target)) return
         // The browser's own copy still works, for text selected elsewhere on the page
         if (!BROWSER_HAS_TOO.includes(action)) event.preventDefault()
         // Holding the key down would spin it, with an undo step for every turn

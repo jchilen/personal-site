@@ -8,7 +8,7 @@ import {
     type MapContent,
     type PlacedTile,
 } from './map-state'
-import { takesTiles, type Merges } from './objects'
+import { replacedTiles, type Merges } from './objects'
 import { selectionInText } from './map-text'
 import type { Selected } from './selection'
 import type { ZoneKey } from './zones'
@@ -121,7 +121,7 @@ export function landCopy(
     )
 
     const dropped = [...cellsOf(copy)].filter((id) => moved(id) === null)
-    const replaces = takesTiles(map.tiles, tiles, { merges })
+    const replaces = replacedTiles(map.tiles, tiles, { merges }).length > 0
     return { tiles, zones, dropped, replaces }
 }
 

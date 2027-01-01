@@ -1,4 +1,10 @@
-import type { ReactNode, Ref, RefObject } from 'react'
+import {
+    useEffect,
+    useRef,
+    type ReactNode,
+    type Ref,
+    type RefObject,
+} from 'react'
 import {
     IconCopy,
     IconLayersUnion,
@@ -15,7 +21,7 @@ import { PanelHeader } from '@/components/panel-header'
 import { Button } from '@/components/ui/button'
 import { BorderField } from './border-field'
 import { zonesWithoutRoom, type MapCopy } from './clipboard'
-import { turnAngle } from './custom-shapes'
+import { canTurn, shapeFrom, turnAngle } from './custom-shapes'
 import { HeightField } from './height-field'
 import { shortcutLabel } from './input-mapping'
 import { LOCK_REASONS } from './lock-reasons'
@@ -25,8 +31,14 @@ import {
     type LegendType,
     type MapDoc,
 } from './map-state'
-import { autoName, titleOf, severalInText, tileCount } from './map-text'
-import { recolor } from './palette'
+import {
+    autoName,
+    rotationNotes,
+    titleOf,
+    severalInText,
+    tileCount,
+} from './map-text'
+import { recolor, REMOVAL_COLOR, REPLACE_COLOR } from './palette'
 import { RotateField } from './rotate-field'
 import type { Selected } from './selection'
 import { SidePanel } from './side-panel'
@@ -62,6 +74,8 @@ export type SelectedDetailsProps = {
     onCopySelected: () => void
     onCutSelected: () => void
     onMergeSelected: () => void
+    onApplyRotation: () => void
+    onDropRotation: () => void
     onAddNewType: () => void
     onDeleteSelected: () => void
     /** Opens the editor for a type's own footprint */
@@ -294,6 +308,61 @@ function CopyAndCut({
     )
 }
 
+/** What turning the object would do, and the buttons that decide it */
+function RotationActions({
+    rotating: { rotation, turned },
+    phoneLayout,
+    onApplyRotation,
+    onDropRotation,
+}: SelectedDetailsProps & {
+    rotating: NonNullable<MapEditor['rotating']>
+}) {
+    const { replaces, loses } = rotationNotes(rotation, turned)
+    return (
+        <div
+            className={cn(
+                'flex flex-col gap-2 py-1',
+                // In a short panel, it covers the color and border instead of being out of view
+                !phoneLayout && 'sticky -bottom-1 bg-card',
+            )}
+        >
+            {replaces && (
+                <OutcomeNote color={REPLACE_COLOR}>{replaces}</OutcomeNote>
+            )}
+            {loses && <OutcomeNote color={REMOVAL_COLOR}>{loses}</OutcomeNote>}
+            <div className="flex gap-2">
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onDropRotation}
+                    className="h-8 flex-1 short-desktop:h-7"
+                >
+                    Cancel
+                </Button>
+                <Button
+                    type="button"
+                    onClick={onApplyRotation}
+                    className="h-8 flex-1 short-desktop:h-7"
+                >
+                    Apply
+                </Button>
+            </div>
+        </div>
+    )
+}
+
+/** In the same color as the part of the preview it's about, or close to it where that's hard to read */
+function OutcomeNote({ color, children }: { color: string; children: string }) {
+    return (
+        <p
+            style={{ '--note': color }}
+            className="text-sm text-[color-mix(in_oklab,var(--note),black_45%)] dark:text-(--note)"
+        >
+            {children}
+        </p>
+    )
+}
+
 type DeleteButtonProps = {
     label: string
     onClick: () => void
@@ -327,7 +396,7 @@ function LegendTypeDetails({
     onDelete,
 }: TypeDetailsProps & { type: LegendType }) {
     const { kind } = doc.grid
-    const canTurn = canTurnType(kind, type)
+    const turns = canTurnType(kind, type)
     const edit = (changes: Partial<LegendType>, run?: number): void =>
         editor.editLegendType(type, changes, run)
     return (
@@ -362,8 +431,8 @@ function LegendTypeDetails({
                 }}
             />
             <RotateField
-                angle={canTurn ? typeTurns(kind, type) * turnAngle(kind) : 0}
-                canTurn={canTurn}
+                angle={turns ? typeTurns(kind, type) * turnAngle(kind) : 0}
+                canTurn={turns}
                 onTurn={(by) => editor.turnLegendType(type, by)}
             />
             <ColorField
@@ -550,8 +619,17 @@ function TilesDetails(props: SelectionDetailsProps) {
 }
 
 function WholeDetails(props: SelectionDetailsProps) {
-    const { doc, editor, selected, onDeleteSelected } = props
+    const { doc, editor, selected, phoneLayout } = props
+    const { onDeleteSelected, onApplyRotation } = props
     const [{ thing }] = selected
+    const { rotating } = editor
+    const rotateRef = useRef<HTMLDivElement>(null)
+    // Half of a phone's drawer only has room for this and what comes under it. Only when it starts, so
+    // the arrows stay put under a finger that keeps tapping
+    const needsRoom = phoneLayout && rotating !== null
+    useEffect(() => {
+        if (needsRoom) rotateRef.current?.scrollIntoView({ block: 'start' })
+    }, [needsRoom])
     const swatch = <ThingSwatch kind={doc.grid.kind} thing={thing} />
 
     if (thing.layer === 'object') {
@@ -576,6 +654,19 @@ function WholeDetails(props: SelectionDetailsProps) {
                     heights={[object.height]}
                     onEdit={editor.editSelectedHeights}
                 />
+                <div ref={rotateRef} className="scroll-mt-2">
+                    <RotateField
+                        angle={rotating?.angle ?? 0}
+                        canTurn={canTurn(
+                            shapeFrom(doc.grid.kind, object.cells),
+                        )}
+                        onTurn={editor.turn}
+                        onApply={rotating ? onApplyRotation : undefined}
+                    />
+                </div>
+                {rotating && phoneLayout && (
+                    <RotationActions {...props} rotating={rotating} />
+                )}
                 <ColorField
                     layer="object"
                     eyedropper={editor.eyedropper}
@@ -590,7 +681,10 @@ function WholeDetails(props: SelectionDetailsProps) {
                         editor.editSelected({ border }, run)
                     }
                 />
-                <CopyAndCut {...props} />
+                {!rotating && <CopyAndCut {...props} />}
+                {rotating && !phoneLayout && (
+                    <RotationActions {...props} rotating={rotating} />
+                )}
                 <AddToObjects {...props} />
                 <DeleteButton
                     label="Delete object"

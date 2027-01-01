@@ -15,6 +15,7 @@ import {
 } from './map-state'
 import type { ImageFormat } from './page-settings'
 import type { FileKind, LoadedFile } from './saved-map'
+import type { Rotation, Turned } from './rotation'
 import type { Selected, Thing } from './selection'
 import { footprintShape, type Footprint } from './tools'
 import { zoneLook, type ZoneKey } from './zones'
@@ -260,6 +261,41 @@ export function selectionTitle(selected: readonly Selected[]): string {
 /** "2 objects and 1 zone will lose tiles." */
 export function losingTiles(objects: number, zones: number): string {
     return `${countThings(objects, zones)} will lose tiles.`
+}
+
+/** What turning an object would do to the map besides turning it */
+export function rotationNotes(
+    { kind, object }: Pick<Rotation, 'kind' | 'object'>,
+    { tiles, dropped, replaced, replacedObjects, landed }: Turned,
+): { replaces: string | null; loses: string | null } {
+    const [first] = replacedObjects
+    const from =
+        replacedObjects.length === 1
+            ? titleInText(first)
+            : counted(replacedObjects.length, 'object')
+    return {
+        replaces:
+            replaced.size > 0
+                ? `Replaces ${tileCount(replaced.size)} of ${from}.`
+                : null,
+        loses:
+            dropped.length > 0
+                ? `${countOfKind(kind, dropped.length)} ${
+                      dropped.length === 1 ? 'is' : 'are'
+                  } off the map. Applying removes ${
+                      dropped.length === 1 ? 'it' : 'them'
+                  }, leaving ${whatsLeft()}.`
+                : null,
+    }
+
+    function whatsLeft(): string {
+        const name = object.name ?? 'object'
+        if (landed.length > 1) return `${landed.length} pieces of ${name}`
+        const { size } = tiles
+        // Eight, eleven, eighteen, and the eighties
+        const article = /^(8|11$|18$)/.test(String(size)) ? 'an' : 'a'
+        return `${article} ${size}-${kind} ${name}`
+    }
 }
 
 /** "Undid stamp" */

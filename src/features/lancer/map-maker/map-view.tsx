@@ -32,6 +32,7 @@ import { gridFor, type MapDoc } from './map-state'
 import { describeTile, EXPORT_TILE_SIZE, mapSizeLabel } from './map-text'
 import { MovePreview, PastePreview } from './paste-preview'
 import { DeletePreview, PlacementPreview } from './placement-preview'
+import { RotatePreview } from './rotate-preview'
 import { Ruler, RulerLines, type RulerNumber } from './ruler'
 import type { Thing } from './selection'
 import { SelectionBox, SelectionOutline } from './selection-outline'
@@ -87,6 +88,8 @@ export function MapView({
         [size, colors, tiles, zones],
     )
     const { objects, areas, tool, brush, placing, selected, moving } = editor
+    const { rotating } = editor
+    const without = moving ?? rotating?.rotation
     const { eyedropper } = editor
     const isPickingColor = useEyedropper(eyedropper)
     // The keyboard can pick from the map too, and has nowhere else to go on phones
@@ -248,7 +251,11 @@ export function MapView({
                     role="application"
                     aria-label={mapSizeLabel(size)}
                     tabIndex={0}
-                    onKeyDown={cursor.mapProps.onKeyDown}
+                    onKeyDown={(event) => {
+                        // Applies the rotation instead, wherever the cursor is
+                        if (rotating && event.key === 'Enter') return
+                        cursor.mapProps.onKeyDown(event)
+                    }}
                     onFocus={cursor.mapProps.onFocus}
                     onBlur={cursor.mapProps.onBlur}
                     {...toolPointer}
@@ -290,8 +297,8 @@ export function MapView({
                         >
                             <MapLayers
                                 grid={grid}
-                                content={moving?.rest ?? content}
-                                {...(moving?.restThings ?? { objects, areas })}
+                                content={without?.rest ?? content}
+                                {...(without?.restThings ?? { objects, areas })}
                                 showNames={showNames}
                                 viewport={viewport}
                             />
@@ -306,7 +313,16 @@ export function MapView({
                             {editor.guide && (
                                 <GuideLines grid={grid} point={editor.guide} />
                             )}
-                            {!moving &&
+                            {rotating && (
+                                <RotatePreview
+                                    grid={grid}
+                                    rotation={rotating.rotation}
+                                    turned={rotating.turned}
+                                    showNames={showNames}
+                                    viewport={viewport}
+                                />
+                            )}
+                            {!without &&
                                 selected.map(({ thing, cells }) => (
                                     <SelectionOutline
                                         key={selectionKey(thing, cells)}

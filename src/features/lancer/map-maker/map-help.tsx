@@ -41,8 +41,8 @@ type Shortcut = {
 }
 
 const ROTATE_KEYS: readonly Shortcut[] = [
-    { keys: ['R'], does: 'Rotates the footprint right' },
-    { keys: ['Shift', 'R'], does: 'Rotates the footprint left' },
+    { keys: ['R'], does: 'Rotates the footprint or the selected object right' },
+    { keys: ['Shift', 'R'], does: 'Rotates it left' },
 ]
 
 const SELECT_ACTIONS: readonly Shortcut[] = [
@@ -346,6 +346,11 @@ const CHAPTERS: Chapter[] = [
                     removes what's selected. <Name>Ctrl + V</Name> brings the
                     last copy back. The <Name>Copy</Name> and <Name>Cut</Name>{' '}
                     buttons in the Selected panel do the same.
+                </p>
+                <p>
+                    Rotating a placed object shows a preview first. Tiles it
+                    would replace are outlined, and hexes past the map's edge
+                    show in red and are removed when you apply.
                 </p>
                 <p>
                     Each line in the right-click list has a button for deleting

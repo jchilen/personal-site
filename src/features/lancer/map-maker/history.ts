@@ -25,6 +25,7 @@ export type StepKind =
     | 'paste'
     | 'merge'
     | 'move'
+    | 'rotate'
     | 'draw'
     | 'erase'
     | 'edit'

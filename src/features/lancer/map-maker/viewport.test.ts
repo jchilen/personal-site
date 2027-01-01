@@ -5,6 +5,7 @@ import {
     minZoom,
     resizeView,
     revealBox,
+    roomForBox,
     sidesInView,
     viewAtSide,
     zoomAround,
@@ -153,4 +154,41 @@ test('resizing the view keeps the same spot in the middle', () => {
 
 test('labels a zoom as a whole percentage', () => {
     expect(zoomLabel(0.1732)).toBe('17%')
+})
+
+describe('room past the edge of the map', () => {
+    // Past the left and bottom edges
+    const BOX = { x: -100, y: 1900, width: 200, height: 250 }
+    const roomy = { ...MAP, room: roomForBox(BOX, MAP) }
+
+    test('is only on the sides that the box goes past', () => {
+        expect(roomy.room).toEqual({ top: 0, right: 0, bottom: 150, left: 100 })
+    })
+
+    test('lets a map that fills the view move just far enough', () => {
+        const fitted = fitView(MAP, VISIBLE)
+        // At 20%, 100 pixels of the map are 20 on screen. There was already room below
+        expect(revealBox(fitted, BOX, roomy, VISIBLE)).toEqual({
+            x: 20,
+            y: 50,
+            zoom: 0.2,
+        })
+        // Zoomed in, it can be moved that far and no further
+        const far = { x: 999, y: -9999, zoom: 1 }
+        expect(limitView(far, roomy, VISIBLE)).toEqual({
+            x: 100,
+            y: 500 - 2000 - 150,
+            zoom: 1,
+        })
+        expect(limitView(far, MAP, VISIBLE)).toEqual({
+            x: 0,
+            y: 500 - 2000,
+            zoom: 1,
+        })
+    })
+
+    test('goes back to the middle once it’s gone', () => {
+        const moved = revealBox(fitView(MAP, VISIBLE), BOX, roomy, VISIBLE)
+        expect(limitView(moved, MAP, VISIBLE)).toEqual(fitView(MAP, VISIBLE))
+    })
 })

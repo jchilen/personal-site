@@ -13,6 +13,12 @@ export type MapSide = (typeof MAP_SIDES)[number]
 /** A box on the map, in map pixels */
 export type MapBox = PixelPoint & Size
 
+/** How much further than each of its sides the map can be moved, in map pixels */
+type Room = Record<MapSide, number>
+
+/** The map's size, and for as long as there's something past its edge to see, room for that */
+export type MapArea = Size & { room?: Room }
+
 const SMALLEST_ZOOM = 0.1
 export const MAX_ZOOM = 2
 
@@ -29,23 +35,53 @@ export function minZoom(map: Size, visible: Size): number {
     return Math.min(SMALLEST_ZOOM, fitZoom(map, visible))
 }
 
-function limitOffset(offset: number, map: number, visible: number): number {
-    if (map <= visible) return (visible - map) / 2
-    return Math.min(0, Math.max(visible - map, offset))
+function limitOffset(
+    offset: number,
+    map: number,
+    visible: number,
+    { before, after }: { before: number; after: number },
+): number {
+    if (before + after === 0 && map <= visible) return (visible - map) / 2
+    // Its start can go this far in, and with space to spare, no less than that
+    const atStart = before
+    const atEnd = visible - map - after
+    return Math.min(
+        Math.max(atStart, atEnd),
+        Math.max(Math.min(atStart, atEnd), offset),
+    )
+}
+
+const NO_ROOM: Room = { top: 0, right: 0, bottom: 0, left: 0 }
+
+/** Room for a box that's partly or all past the map's edge */
+export function roomForBox({ x, y, width, height }: MapBox, map: Size): Room {
+    return {
+        top: Math.max(0, -y),
+        left: Math.max(0, -x),
+        bottom: Math.max(0, y + height - map.height),
+        right: Math.max(0, x + width - map.width),
+    }
 }
 
 /** The closest allowed view: no empty space past an edge, or centered if the map is smaller */
-export function limitView(view: View, map: Size, visible: Size): View {
+export function limitView(view: View, map: MapArea, visible: Size): View {
     const zoom = Math.min(MAX_ZOOM, Math.max(minZoom(map, visible), view.zoom))
+    const { top, right, bottom, left } = map.room ?? NO_ROOM
     return {
-        x: limitOffset(view.x, map.width * zoom, visible.width),
-        y: limitOffset(view.y, map.height * zoom, visible.height),
+        x: limitOffset(view.x, map.width * zoom, visible.width, {
+            before: left * zoom,
+            after: right * zoom,
+        }),
+        y: limitOffset(view.y, map.height * zoom, visible.height, {
+            before: top * zoom,
+            after: bottom * zoom,
+        }),
         zoom,
     }
 }
 
 /** The whole map, as large as fits */
-export function fitView(map: Size, visible: Size): View {
+export function fitView(map: MapArea, visible: Size): View {
     return limitView({ x: 0, y: 0, zoom: fitZoom(map, visible) }, map, visible)
 }
 
@@ -54,7 +90,7 @@ export function zoomAround(
     view: View,
     point: PixelPoint,
     zoom: number,
-    map: Size,
+    map: MapArea,
     visible: Size,
 ): View {
     const allowed = Math.min(MAX_ZOOM, Math.max(minZoom(map, visible), zoom))
@@ -87,7 +123,7 @@ export function sidesInView(
 export function viewAtSide(
     view: View,
     side: MapSide,
-    map: Size,
+    map: MapArea,
     visible: Size,
 ): View {
     const offsets = {
@@ -114,7 +150,7 @@ function revealOffset(
 export function revealBox(
     view: View,
     box: MapBox,
-    map: Size,
+    map: MapArea,
     visible: Size,
 ): View {
     const { zoom } = view
@@ -132,7 +168,12 @@ export function revealBox(
 }
 
 /** A resized view that keeps the same spot in the middle */
-export function resizeView(view: View, map: Size, from: Size, to: Size): View {
+export function resizeView(
+    view: View,
+    map: MapArea,
+    from: Size,
+    to: Size,
+): View {
     const centered = {
         ...view,
         x: view.x + (to.width - from.width) / 2,

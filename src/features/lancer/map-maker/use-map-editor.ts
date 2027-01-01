@@ -33,6 +33,7 @@ import {
     footprintLabel,
     heightRangeLabel,
     historyMessage,
+    rotationNotes,
     mapSizeLabel,
     selectionInText,
     tileCount,
@@ -70,6 +71,13 @@ import {
     type EraserSize,
     type Tool,
 } from './tools'
+import {
+    startRotation,
+    turnObject,
+    type Rotation,
+    type Turned,
+} from './rotation'
+import { canTurn, shapeFrom, turnAngle } from './custom-shapes'
 import { typeFromObject, type TypeFromObject } from './type-from-object'
 import { useBrush, type BrushControls } from './use-brush'
 import {
@@ -192,8 +200,16 @@ export type MapEditor = BrushControls & {
     /** Changes the height of every selected object, as part of the same undo step each time */
     editSelectedHeights: (edit: HeightEdit) => void
 
-    /** Turns what Stamp or Draw is about to place, one step to the right, or left with -1 */
+    /**
+     * Turns what Stamp or Draw is about to place, one step to the right, or left with -1. For a selected
+     * object, it only shows a preview, until `applyRotation`
+     */
     turn: (by: 1 | -1) => void
+    /** The selected object, turned but not yet changed on the map */
+    rotating: { angle: number; rotation: Rotation; turned: Turned } | null
+    applyRotation: () => void
+    /** Leaves the object as it is */
+    dropRotation: () => void
 
     /** Uses the current tool at a point. Draw and Erase then follow `drag` until `release` */
     press: (point: LatticePoint, options?: PressOptions) => void
@@ -222,7 +238,7 @@ export type MapEditor = BrushControls & {
 
     undo: () => void
     redo: () => void
-    /** Drops the selection box or a move, or stops placing a guide or pasting, or clears the selection. False if there was none */
+    /** Drops the selection box, a move, or a rotation, or stops placing a guide or pasting, or clears the selection. False if there was none */
     cancel: () => boolean
     /** Back to how the page starts, for a newly opened map */
     reset: () => void
@@ -327,6 +343,13 @@ export function useMapEditor(
     const [boxStart, setBoxStart] = useState<LatticePoint | null>(null)
     const [moving, setMoving] = useState<Move | null>(null)
     const [isOverLegend, setIsOverLegend] = useState(false)
+    const [turning, setTurning] = useState<{
+        /** What it was made from. If either changes, there's nothing to preview any more */
+        doc: MapDoc
+        selectionId: number
+        rotation: Rotation
+        turns: number
+    } | null>(null)
     const [announcement, setAnnouncement] = useState('')
     const stroke = useRef<Stroke | null>(null)
     // The zone being edited, as it was when its last undo step began
@@ -339,6 +362,20 @@ export function useMapEditor(
     const selected = doc ? findSelected(things, selection.parts, doc.tiles) : []
     const merge = doc && selectedObjectsMerge(doc, selected)
     const newType = doc && selectedObjectType(doc, selected)
+    const isTurning =
+        turning !== null &&
+        turning.doc === doc &&
+        turning.selectionId === selection.id
+    const turnedFrom = isTurning ? turning : null
+    const rotating = useMemo((): MapEditor['rotating'] => {
+        if (!turnedFrom) return null
+        const { rotation, turns } = turnedFrom
+        return {
+            angle: turns * turnAngle(rotation.kind),
+            rotation,
+            turned: turnObject(rotation, turns, merges.place),
+        }
+    }, [turnedFrom, merges.place])
     const isAdding = hasAddToggle && selection.isAdding && selected.length > 0
 
     function announce(text: string): void {
@@ -531,6 +568,7 @@ export function useMapEditor(
             setPlacing(null)
             return announce(`Placed guide at ${guideLabel(grid, spot)}`)
         }
+        if (rotating) return dropRotation()
         if (tool === 'select') return pressSelect(grid, point, options)
         if (pasting) return placeCopy(doc, pasting, point)
         if (
@@ -626,6 +664,49 @@ export function useMapEditor(
         if (verb === 'Cut') remove(selected, 'cut')
         setCopied(copy)
         startPasting(copy, verb)
+    }
+
+    function turnSelected(by: 1 | -1): void {
+        if (!doc || stroke.current) return
+        const rotation =
+            turnedFrom?.rotation ?? startRotation(doc, things, selected)
+        if (!rotation) return
+        const { kind, object } = rotation
+        if (!canTurn(shapeFrom(kind, object.cells)))
+            return announce(LOCK_REASONS.sameAtEveryAngle)
+        const all = gridFor(doc.grid).turns
+        const turns = ((turnedFrom?.turns ?? 0) + by + all) % all
+        const angle = `${turns * turnAngle(kind)}°.`
+        // All the way around, it's back where it is on the map
+        if (turns === 0) {
+            setTurning(null)
+            return announce(angle)
+        }
+        setTurning({ doc, selectionId: selection.id, rotation, turns })
+        const turned = turnObject(rotation, turns, merges.place)
+        const { replaces, loses } = rotationNotes(rotation, turned)
+        announce([angle, replaces, loses].filter(Boolean).join(' '))
+    }
+
+    function dropRotation(): void {
+        setTurning(null)
+        announce('Stopped rotating')
+    }
+
+    function applyRotation(): void {
+        if (!rotating) return
+        const { rotation, turned } = rotating
+        const { tiles, landed } = turned
+        dispatch({
+            type: 'rotate',
+            parts: rotation.parts,
+            landed,
+            tiles,
+            zones: new Map(),
+            merges: merges.place,
+        })
+        setSelection((last) => ({ ...last, id: last.id + 1, parts: landed }))
+        announce(`Rotated ${titleInText(rotation.object)}`)
     }
 
     function mergeSelected(): void {
@@ -854,14 +935,19 @@ export function useMapEditor(
         editSelectedHeights,
 
         turn: (by) => {
+            if (tool === 'select') return turnSelected(by)
             const paints = tool === 'stamp' || tool === 'draw'
             if (!paints || pasting || placing || stroke.current) return
             if (brush?.layer === 'object')
                 brushControls.turnLegendType(brush.type, by)
         },
+        rotating,
+        applyRotation,
+        dropRotation,
 
         press,
         startDragging: (from, { adds }) => {
+            setTurning(null)
             if (isAdding) {
                 stroke.current = {
                     type: 'add',
@@ -912,6 +998,7 @@ export function useMapEditor(
                 dropMove()
                 announce('Stopped moving')
             } else if (placing) setPlacing(null)
+            else if (rotating) dropRotation()
             else if (pasting) {
                 setIsPasting(false)
                 // Where copying starts, and where a stray click places nothing

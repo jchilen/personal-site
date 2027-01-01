@@ -8,6 +8,8 @@ import {
     revealBox,
     viewAtSide,
     zoomAround,
+    roomForBox,
+    type MapArea,
     type MapBox,
     type MapSide,
     type View,
@@ -17,7 +19,7 @@ import { nextZoomLevel, type ZoomDirection } from './zoom-ladder'
 export type ViewportState = {
     view: View
     /** The whole map, in map pixels */
-    map: Size
+    map: MapArea
     /** The part of the map area that nothing covers */
     visible: Size
 }
@@ -65,6 +67,24 @@ export class Viewport {
         const wasFitted = this.#fitted
         this.#state = { ...this.#state, visible }
         this.#glide((view) => view)
+        this.#fitted = wasFitted
+    }
+
+    /**
+     * Lets the map be moved far enough to see a box that's past its edge, and glides there. With null, the
+     * map goes back within its limits
+     */
+    makeRoom(box: MapBox | null): void {
+        const { map, visible } = this.#state
+        if (!box && !map.room) return
+        const wasFitted = this.#fitted
+        const { width, height } = map
+        const room = box ? roomForBox(box, map) : undefined
+        const area: MapArea = { width, height, ...(room && { room }) }
+        this.#state = { ...this.#state, map: area }
+        this.#glide((view) =>
+            box ? revealBox(view, box, area, visible) : view,
+        )
         this.#fitted = wasFitted
     }
 

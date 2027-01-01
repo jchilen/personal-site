@@ -257,27 +257,38 @@ function LandingOutline({
     )
 }
 
+type DashedPathProps = {
+    d: string
+    /** Left out, it's the map's usual line */
+    color?: string
+}
+
 export function DashedOutline({
     grid,
     cells,
     color,
-}: TilesProps & {
-    /** Left out, it's the map's usual line */
-    color?: string
-}) {
-    const path = outlinePath(grid, cells, EXPORT_TILE_SIZE)
+}: TilesProps & Pick<DashedPathProps, 'color'>) {
+    return (
+        <DashedPath
+            d={outlinePath(grid, cells, EXPORT_TILE_SIZE)}
+            color={color}
+        />
+    )
+}
+
+export function DashedPath({ d, color }: DashedPathProps) {
     return (
         <g fill="none">
             {/* An edge underneath, so it shows over any fill */}
             <path
-                d={path}
+                d={d}
                 stroke={color ? '#000000' : MAP_LINE_EDGE}
                 strokeOpacity={0.5}
                 strokeWidth={4}
                 vectorEffect="non-scaling-stroke"
             />
             <path
-                d={path}
+                d={d}
                 stroke={color ?? MAP_LINE}
                 strokeOpacity={0.85}
                 strokeWidth={2}

@@ -1,4 +1,9 @@
-import type { ReactNode } from 'react'
+import {
+    useRef,
+    type KeyboardEvent,
+    type MouseEvent,
+    type ReactNode,
+} from 'react'
 import { IconRotate, IconRotateClockwise } from '@tabler/icons-react'
 import { cn } from 'cn'
 import { lockedButtonClass } from '@/components/field-styles'
@@ -15,9 +20,30 @@ type RotateFieldProps = {
     canTurn: boolean
     /** One step to the right, or with -1 to the left */
     onTurn: (by: 1 | -1) => void
+    /** Applies the angle. Only there while it's a preview, which shows in gold */
+    onApply?: () => void
 }
 
-export function RotateField({ angle, canTurn, onTurn }: RotateFieldProps) {
+export function RotateField({
+    angle,
+    canTurn,
+    onTurn,
+    onApply,
+}: RotateFieldProps) {
+    // After a click, focus stays on the arrow, where Enter would only turn it again
+    const wasClicked = useRef(false)
+    const arrow = (by: 1 | -1): ArrowProps => ({
+        isLocked: !canTurn,
+        onClick: ({ detail }) => {
+            wasClicked.current = detail > 0
+            onTurn(by)
+        },
+        onKeyDown: (event) => {
+            if (event.key !== 'Enter' || !onApply || !wasClicked.current) return
+            event.preventDefault()
+            onApply()
+        },
+    })
     return (
         <div className="flex items-center justify-between gap-3">
             <span className={eyebrowClass}>Rotate</span>
@@ -29,19 +55,22 @@ export function RotateField({ angle, canTurn, onTurn }: RotateFieldProps) {
                             <KeyCap>Shift</KeyCap> + <KeyCap>R</KeyCap>
                         </>
                     }
-                    isLocked={!canTurn}
-                    onClick={() => onTurn(-1)}
+                    {...arrow(-1)}
                 >
                     <IconRotate />
                 </TurnButton>
-                <span className="w-11 text-center font-heading text-lg leading-7 font-semibold">
+                <span
+                    className={cn(
+                        'w-11 text-center font-heading text-lg leading-7 font-semibold',
+                        onApply && 'text-primary',
+                    )}
+                >
                     {angle}°
                 </span>
                 <TurnButton
                     label="Rotate right"
                     keys={<KeyCap>R</KeyCap>}
-                    isLocked={!canTurn}
-                    onClick={() => onTurn(1)}
+                    {...arrow(1)}
                 >
                     <IconRotateClockwise />
                 </TurnButton>
@@ -50,11 +79,15 @@ export function RotateField({ angle, canTurn, onTurn }: RotateFieldProps) {
     )
 }
 
-type TurnButtonProps = {
+type ArrowProps = {
+    isLocked: boolean
+    onClick: (event: MouseEvent) => void
+    onKeyDown: (event: KeyboardEvent) => void
+}
+
+type TurnButtonProps = ArrowProps & {
     label: string
     keys: ReactNode
-    isLocked: boolean
-    onClick: () => void
     children: ReactNode
 }
 
@@ -63,6 +96,7 @@ function TurnButton({
     keys,
     isLocked,
     onClick,
+    onKeyDown,
     children,
 }: TurnButtonProps) {
     return (
@@ -76,9 +110,10 @@ function TurnButton({
                 size="icon-sm"
                 aria-label={label}
                 aria-disabled={isLocked}
-                onClick={() => {
-                    if (!isLocked) onClick()
+                onClick={(event) => {
+                    if (!isLocked) onClick(event)
                 }}
+                onKeyDown={onKeyDown}
                 className={cn('size-7', isLocked && lockedButtonClass)}
             >
                 {children}

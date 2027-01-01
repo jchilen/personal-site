@@ -65,9 +65,9 @@ export type ContentAction =
     | { type: 'eraseTiles'; cells: Cells }
     // Placing a copy, which makes it stamped, like stamping all of it at once. Zones past the most a map can have are left out
     | ({ type: 'paste'; merges?: Merges } & Pick<MapContent, 'tiles' | 'zones'>)
-    // Dragging a selection somewhere else, which places it by the same rules
+    // Dragging a selection somewhere else, or turning an object, which place it by the same rules
     | ({
-          type: 'move'
+          type: 'move' | 'rotate'
           parts: Selection
           /** What's selected afterwards */
           landed: Selection
@@ -185,6 +185,7 @@ const STEP_KINDS: Record<UndoableAction['type'], StepKind> = {
     eraseTiles: 'erase',
     paste: 'paste',
     move: 'move',
+    rotate: 'rotate',
     merge: 'merge',
     editTiles: 'edit',
     editHeights: 'edit',
@@ -390,6 +391,7 @@ function changeContent(
         case 'paste':
             return withCopy(map, action)
         case 'move':
+        case 'rotate':
             return withCopy(withoutParts(map, action.parts), action)
         case 'merge': {
             const cells = action.parts.flatMap((part) =>

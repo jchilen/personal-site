@@ -153,23 +153,32 @@ function canJoin({ stamped }: PlacedTile, merges: Merges): boolean {
     return merges === 'all' || (merges === 'drawn' && !stamped)
 }
 
-/** True if placing these would take tiles from an object they don't become part of */
-export function takesTiles(
+/** The tiles that placing these would take from objects they don't become part of */
+export function replacedTiles(
     tiles: Tiles,
     placed: ReadonlyMap<CellId, Look>,
     { merges, painted = NO_CELLS }: PlaceOptions,
-): boolean {
-    const covered = new Set<number>()
+): CellId[] {
+    const taken: CellId[] = []
+    const covered = new Map<number, CellId[]>()
     for (const [id, fill] of placed) {
         const current = tiles.get(id)
         if (!current || painted.has(id)) continue
-        if (!sameLook(current, fill)) return true
-        if (!canJoin(current, merges)) covered.add(current.object)
+        if (!sameLook(current, fill)) taken.push(id)
+        else if (!canJoin(current, merges)) {
+            const { object } = current
+            covered.set(object, [...(covered.get(object) ?? []), id])
+        }
     }
+    if (covered.size === 0) return taken
     // One that looks the same and is covered whole looks no different afterwards
-    return [...tiles].some(
-        ([id, { object }]) => covered.has(object) && !placed.has(id),
-    )
+    const cutUp = new Set<number>()
+    for (const [id, { object }] of tiles)
+        if (covered.has(object) && !placed.has(id)) cutUp.add(object)
+    return [
+        ...taken,
+        ...[...cutUp].flatMap((object) => covered.get(object) ?? []),
+    ]
 }
 
 /**

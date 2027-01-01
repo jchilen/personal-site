@@ -341,6 +341,8 @@ export function MapMakerPage() {
             editor.cut()
             focusAfterSelection()?.focus()
         },
+        onApplyRotation: () => keepFocus(editor.applyRotation),
+        onDropRotation: () => keepFocus(editor.dropRotation),
         onMergeSelected: () => {
             editor.mergeSelected()
             focusAfterSelection()?.focus()
@@ -407,7 +409,14 @@ export function MapMakerPage() {
         bigger: () => editor.stepEraserSize(1),
         turnLeft: () => editor.turn(-1),
         turnRight: () => editor.turn(1),
-        cancel: editor.cancel,
+        apply: () => {
+            if (editor.rotating) keepFocus(editor.applyRotation)
+        },
+        cancel: () => {
+            // Its buttons go away
+            if (editor.rotating) keepFocus(editor.cancel)
+            else editor.cancel()
+        },
     })
 
     return (

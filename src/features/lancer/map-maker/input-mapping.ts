@@ -172,6 +172,7 @@ export type PageKeyAction =
     | 'bigger'
     | 'turnLeft'
     | 'turnRight'
+    | 'apply'
     | 'cancel'
 
 /** What a key does anywhere on the page, outside text fields and dialogs */
@@ -190,5 +191,6 @@ export function pageKeyAction(input: KeyInput): PageKeyAction | null {
     if (key === '[') return 'smaller'
     if (key === ']') return 'bigger'
     if (key === 'r' && !ctrlKey) return shiftKey ? 'turnLeft' : 'turnRight'
+    if (key === 'enter' && !shiftKey && !altKey) return 'apply'
     return key === 'escape' ? 'cancel' : null
 }
