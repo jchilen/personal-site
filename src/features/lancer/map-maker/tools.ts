@@ -14,7 +14,7 @@ import {
     type MapDoc,
     type TileFill,
 } from './map-state'
-import { takesTiles } from './objects'
+import { takesTiles, type PlaceOptions } from './objects'
 import { cleanColor } from './palette'
 import {
     BUILT_IN_ZONE_IDS,
@@ -193,12 +193,10 @@ export function wouldReplace(
     tiles: MapContent['tiles'],
     cells: readonly CellId[],
     fill: TileFill,
-    merges: boolean,
+    options: PlaceOptions,
 ): boolean {
     const placed = { ...fill, color: cleanColor(fill.color) }
-    return takesTiles(tiles, new Map(cells.map((id) => [id, placed])), {
-        merges,
-    })
+    return takesTiles(tiles, new Map(cells.map((id) => [id, placed])), options)
 }
 
 /** Which of these tiles the eraser would clear: any with something on them, or only the brush's zone */

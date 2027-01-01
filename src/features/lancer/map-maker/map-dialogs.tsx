@@ -1,3 +1,4 @@
+import { Choice } from '@/components/choice'
 import { reducedMotionClass } from '@/components/motion-styles'
 import {
     AlertDialog,
@@ -19,6 +20,7 @@ import {
 } from '@/components/ui/dialog'
 import type { GridSize } from './map-state'
 import { NewMapForm } from './new-map-form'
+import type { MergeChoice } from './page-settings'
 import { SettingRow } from './setting-row'
 
 type MapDialogProps = {
@@ -155,9 +157,11 @@ type SettingsDialogProps = MapDialogProps & {
     rulers: boolean
     objectNames: boolean
     swapZoom: boolean
+    merging: MergeChoice
     onChangeRulers: (on: boolean) => void
     onChangeObjectNames: (on: boolean) => void
     onChangeSwapZoom: (on: boolean) => void
+    onChangeMerging: (choice: MergeChoice) => void
 }
 
 export function SettingsDialog({
@@ -167,9 +171,11 @@ export function SettingsDialog({
     rulers,
     objectNames,
     swapZoom,
+    merging,
     onChangeRulers,
     onChangeObjectNames,
     onChangeSwapZoom,
+    onChangeMerging,
 }: SettingsDialogProps) {
     return (
         <Dialog open={open} onOpenChange={onClose}>
@@ -196,6 +202,17 @@ export function SettingsDialog({
                         label="Swap wheel zoom and scroll"
                         checked={swapZoom}
                         onChange={onChangeSwapZoom}
+                    />
+                    <Choice
+                        label="Merge touching objects"
+                        value={merging}
+                        options={[
+                            ['default', 'Default'],
+                            ['on', 'On everywhere'],
+                            ['off', 'Off everywhere'],
+                        ]}
+                        note="Default: Draw merges, Stamp doesn't."
+                        onChange={onChangeMerging}
                     />
                 </div>
             </DialogContent>

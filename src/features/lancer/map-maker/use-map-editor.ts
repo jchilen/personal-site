@@ -39,6 +39,7 @@ import {
     titleInText,
 } from './map-text'
 import { landMove, startMove, tileUnder, type Move } from './move'
+import type { MergeChoice } from './page-settings'
 import { recolor, type ColorChange } from './palette'
 import {
     addBox,
@@ -121,6 +122,13 @@ export type MapEditor = BrushControls & {
 
     objects: readonly MapObject[]
     areas: readonly ZoneArea[]
+    /**
+     * If drawn and placed objects join the ones they touch that look the same. Placing is Stamp, pasting
+     * and moving
+     */
+    merges: { draw: boolean; place: boolean }
+    /** The tiles that the stroke in progress has painted */
+    painted: ReadonlySet<CellId> | undefined
 
     /** The placed guide */
     guide: LatticePoint | null
@@ -239,8 +247,14 @@ function useThings(doc: MapDoc | null): typeof NO_THINGS {
 export function useMapEditor(
     { doc, history, step }: MapState,
     dispatch: Dispatch<MapAction>,
-    /** Desktop has Ctrl and Shift instead */
-    { hasAddToggle }: { hasAddToggle: boolean },
+    {
+        hasAddToggle,
+        merging,
+    }: {
+        /** Desktop has Ctrl and Shift instead */
+        hasAddToggle: boolean
+        merging: MergeChoice
+    },
 ): MapEditor {
     const [eyedropper] = useState(() => new Eyedropper())
     const [tool, setTool] = useState<Tool>('stamp')
@@ -267,6 +281,10 @@ export function useMapEditor(
     // The zone being edited, as it was when its last undo step began
     const zoneEdit = useRef<{ group: string; zone: ZoneKey } | null>(null)
 
+    const merges = {
+        draw: merging !== 'off',
+        place: merging === 'on',
+    }
     const things = useThings(doc)
     const brushControls = useBrush(doc, dispatch, announce)
     const { brush } = brushControls
@@ -315,7 +333,7 @@ export function useMapEditor(
                 // Only a stamp has the type's footprint, so only it can be "Size 2"
                 footprint: isStamp ? footprint : undefined,
             },
-            merges: !isStamp,
+            merges: isStamp ? merges.place : merges.draw,
         })
     }
 
@@ -364,7 +382,7 @@ export function useMapEditor(
             if (skipsZones) announce(LOCK_REASONS.mapZonesFull)
             return
         }
-        dispatch({ type: 'paste', tiles, zones })
+        dispatch({ type: 'paste', tiles, zones, merges: merges.place })
         announce(
             skipsZones
                 ? `Placed what fits. ${LOCK_REASONS.mapZonesFull}`
@@ -436,7 +454,14 @@ export function useMapEditor(
         const isBack = to?.col === anchor.col && to.row === anchor.row
         if (!to || isBack) return
         const { tiles, zones, landed } = landMove(move, to)
-        dispatch({ type: 'move', parts, landed, tiles, zones })
+        dispatch({
+            type: 'move',
+            parts,
+            landed,
+            tiles,
+            zones,
+            merges: merges.place,
+        })
         setSelection((last) => ({ ...last, id: last.id + 1, parts: landed }))
         announce(`Moved ${copy.title}`)
     }
@@ -679,6 +704,8 @@ export function useMapEditor(
         },
 
         ...things,
+        merges,
+        painted: step?.painted,
 
         guide,
         placing,

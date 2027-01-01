@@ -10,12 +10,17 @@ export type NewMapChoices = {
     rows: number
 }
 
+/** Which tools join the objects they touch that look the same. By default, only Draw does */
+export const MERGE_CHOICES = ['default', 'on', 'off'] as const
+export type MergeChoice = (typeof MERGE_CHOICES)[number]
+
 export type MapSettings = {
     /** Null until it's changed, since the default depends on the screen: on for desktop, off for phones */
     rulers: boolean | null
     /** On the map while editing. Images have their own */
     objectNames: boolean
     swapZoom: boolean
+    merging: MergeChoice
 }
 
 export const IMAGE_FORMATS = ['png', 'webp', 'svg'] as const
@@ -61,6 +66,7 @@ export function restoreMapSettings(saved: unknown): MapSettings {
         rulers: typeof rulers === 'boolean' ? rulers : null,
         objectNames: field(saved, 'objectNames') === true,
         swapZoom: field(saved, 'swapZoom') === true,
+        merging: oneOf(field(saved, 'merging'), MERGE_CHOICES, 'default'),
     }
 }
 

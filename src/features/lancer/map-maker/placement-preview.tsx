@@ -36,6 +36,10 @@ type PlacementPreviewProps = {
     tool: Exclude<Tool, 'select'>
     brush: Brush
     eraserSize: EraserSize
+    /** It joins the objects it touches that look the same */
+    merges: boolean
+    /** The tiles that the stroke in progress has painted, which the rest of it joins either way */
+    painted?: ReadonlySet<CellId>
     pointer: MapPointer
     /** The middle of the keyboard's tile, or null to follow the pointer */
     keyboardSpot: LatticePoint | null
@@ -51,6 +55,8 @@ export function PlacementPreview({
     tool,
     brush,
     eraserSize,
+    merges,
+    painted,
     pointer,
     keyboardSpot,
     showNames,
@@ -84,7 +90,8 @@ export function PlacementPreview({
                 tiles={doc.tiles}
                 size={size}
                 brush={tool === 'erase' ? null : brush}
-                merges={tool === 'draw'}
+                merges={merges}
+                painted={painted}
                 pointer={pointer}
                 keyboardSpot={keyboardSpot}
             />
@@ -196,16 +203,14 @@ export function DeletePreview({ grid, cells }: TilesProps) {
     )
 }
 
-type LandingOutlineProps = {
-    grid: Grid
+type LandingOutlineProps = Pick<
+    PlacementPreviewProps,
+    'grid' | 'merges' | 'painted' | 'pointer' | 'keyboardSpot'
+> & {
     tiles: MapDoc['tiles']
     size: FootprintSize
     /** Null for the eraser */
     brush: Brush | null
-    /** It joins the objects it touches that look the same */
-    merges: boolean
-    pointer: MapPointer
-    keyboardSpot: LatticePoint | null
 }
 
 function LandingOutline({
@@ -214,6 +219,7 @@ function LandingOutline({
     size,
     brush,
     merges,
+    painted,
     pointer,
     keyboardSpot,
 }: LandingOutlineProps) {
@@ -228,7 +234,7 @@ function LandingOutline({
     const cells = landing.split(' ').filter(isCellId)
     const replaces =
         brush?.layer === 'object' &&
-        wouldReplace(tiles, cells, brush.type, merges)
+        wouldReplace(tiles, cells, brush.type, { merges, painted })
     const placeColor = replaces ? REPLACE_COLOR : undefined
     return (
         <g data-testid="landing" data-replaces={replaces || undefined}>

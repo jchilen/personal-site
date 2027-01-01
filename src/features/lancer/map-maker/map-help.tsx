@@ -231,7 +231,9 @@ const CHAPTERS: Chapter[] = [
                 </List>
                 <p>
                     Objects with the same color, opacity, and height become one
-                    object if they share a side.
+                    object if they share a side. By default only Draw joins
+                    them. Change this with <Name>Merge touching objects</Name>{' '}
+                    in Settings.
                 </p>
             </>
         ),

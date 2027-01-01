@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import {
     COLS,
@@ -58,6 +58,14 @@ async function tap(
     ...[col, row]: [number, number]
 ): Promise<void> {
     await area.click({ position: await within(area, col, row) })
+}
+
+async function openSettings(page: Page): Promise<void> {
+    const settings = page.getByRole('button', { name: 'Settings' })
+    const more = page.getByRole('button', { name: 'More' })
+    await expect(settings.or(more)).toBeVisible()
+    if (await settings.isVisible()) await settings.click()
+    else await pickMapAction(page, 'Settings')
 }
 
 async function within(
@@ -121,6 +129,34 @@ test('erasing the middle of one leaves two, each with its number', async ({
     await expectObjects(page, [LEFT, RIGHT])
     await page.getByRole('button', { name: 'Redo', exact: true }).click()
     await expectObjects(page, [LEFT, ['4,2'], ['6,2']])
+})
+
+test('the merge setting is remembered, and changes nothing that’s already there', async ({
+    page,
+}) => {
+    const area = await openMap(page, TWO)
+    const choices = page.getByRole('radiogroup', {
+        name: 'Merge touching objects',
+    })
+    await openSettings(page)
+    await expect(choices).toHaveAccessibleDescription(
+        "Default: Draw merges, Stamp doesn't.",
+    )
+    await expect(choices.getByRole('radio', { name: 'Default' })).toBeChecked()
+    for (const name of ['On everywhere', 'Off everywhere', 'On everywhere']) {
+        await choices.getByRole('radio', { name }).click()
+        await expect(choices.getByRole('radio', { name })).toBeChecked()
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+        await expect(numbers(area)).toHaveCount(2)
+        await openSettings(page)
+    }
+    await page.reload()
+    await expect(numbers(area)).toHaveCount(2)
+    await openSettings(page)
+    await expect(
+        choices.getByRole('radio', { name: 'On everywhere' }),
+    ).toBeChecked()
 })
 
 test.describe('with a mouse and keyboard', () => {
@@ -227,6 +263,58 @@ test.describe('with a mouse and keyboard', () => {
         await expect(landing).toBeVisible()
         await expect(landing).not.toHaveAttribute('data-replaces')
     })
+
+    for (const [choice, { draw, stamp, paste, move }] of [
+        ['Default', { draw: 1, stamp: 2, paste: 2, move: 2 }],
+        ['On everywhere', { draw: 1, stamp: 1, paste: 1, move: 1 }],
+        ['Off everywhere', { draw: 2, stamp: 2, paste: 2, move: 2 }],
+    ] as const) {
+        test(`Merge touching objects, ${choice}`, async ({ page }) => {
+            const area = await openMap(page, mapWith(['2,2', '3,2', '8,8']))
+            await page.getByRole('button', { name: 'Settings' }).click()
+            await page
+                .getByRole('radiogroup', { name: 'Merge touching objects' })
+                .getByRole('radio', { name: choice })
+                .click()
+            await page.keyboard.press('Escape')
+            await expect(page.getByRole('dialog')).toHaveCount(0)
+            // Counts the objects in the corner, then takes the last change back
+            async function expectCount(count: number): Promise<void> {
+                await expect(numbers(area)).toHaveCount(count)
+                await page.keyboard.press('Control+z')
+                await expect(numbers(area)).toHaveCount(2)
+            }
+
+            await tool(page, 'Draw').click()
+            await page.mouse.move(...(await spot(area, 2, 3)))
+            await page.mouse.down()
+            await page.mouse.move(...(await spot(area, 3, 3)), { steps: 4 })
+            await page.mouse.up()
+            await expectSays(page, 'Drew 2 tiles')
+            await expectCount(1 + draw)
+
+            await tool(page, 'Stamp').click()
+            await tap(area, 4, 2)
+            await expectSays(page, 'Placed Crates')
+            await expectCount(1 + stamp)
+
+            await tool(page, 'Select').click()
+            await tap(area, 8, 8)
+            await page.keyboard.press('ControlOrMeta+c')
+            await tap(area, 2, 1)
+            await expectSays(page, 'Placed Crates')
+            await expectCount(1 + paste)
+
+            await page.keyboard.press('Escape')
+            await tap(area, 8, 8)
+            await page.mouse.move(...(await spot(area, 8, 8)))
+            await page.mouse.down()
+            await page.mouse.move(...(await spot(area, 1, 2)), { steps: 5 })
+            await page.mouse.up()
+            await expectSays(page, 'Moved Crates')
+            await expectCount(move)
+        })
+    }
 
     test('hexes work the same way', async ({ page }) => {
         const area = await openMap(page, mapWith([], 'hex'))

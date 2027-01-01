@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { cn } from 'cn'
 import { choiceItemClass, lockedClass } from '@/components/field-styles'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -16,6 +17,8 @@ type ChoiceProps<T extends string> = {
     lockedReason?: string
     // A tooltip for some options, by value, shown while the choice is unlocked
     hints?: Partial<Record<T, string>>
+    // A small line under the buttons
+    note?: string
 }
 
 /** A labeled row of buttons where one is selected, or none until the first pick */
@@ -26,7 +29,9 @@ export function Choice<T extends string>({
     onChange,
     lockedReason,
     hints,
+    note,
 }: ChoiceProps<T>) {
+    const noteId = useId()
     const locked = lockedReason !== undefined
 
     return (
@@ -35,6 +40,7 @@ export function Choice<T extends string>({
             <ToggleGroup
                 type="single"
                 aria-label={label}
+                aria-describedby={note && noteId}
                 value={value ?? ''}
                 onValueChange={(next) => {
                     // Radix sends a plain string, so find the option it belongs to. Clicking the
@@ -65,6 +71,11 @@ export function Choice<T extends string>({
                     </Hint>
                 ))}
             </ToggleGroup>
+            {note && (
+                <p id={noteId} className="text-sm text-muted-foreground">
+                    {note}
+                </p>
+            )}
         </div>
     )
 }

@@ -313,6 +313,7 @@ export function MapView({
                             {moving && (
                                 <MovePreview
                                     move={moving}
+                                    merges={editor.merges.place}
                                     grid={grid}
                                     pointer={pointer}
                                     showNames={showNames}
@@ -339,6 +340,7 @@ export function MapView({
                                     map={doc}
                                     grid={grid}
                                     copy={editor.pasting}
+                                    merges={editor.merges.place}
                                     pointer={pointer}
                                     keyboardSpot={keyboardSpot}
                                     showNames={showNames}
@@ -355,6 +357,12 @@ export function MapView({
                                         tool={tool}
                                         brush={brush}
                                         eraserSize={editor.eraserSize}
+                                        merges={
+                                            tool === 'draw'
+                                                ? editor.merges.draw
+                                                : editor.merges.place
+                                        }
+                                        painted={editor.painted}
                                         pointer={pointer}
                                         keyboardSpot={keyboardSpot}
                                         showNames={showNames}

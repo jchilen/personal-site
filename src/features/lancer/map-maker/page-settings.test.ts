@@ -31,17 +31,31 @@ describe('restoreNewMapChoices', () => {
 })
 
 describe('restoreMapSettings', () => {
-    test('the first time: rulers follow the screen, and the rest is off', () => {
+    test('the first time: rulers follow the screen, only Draw merges, and the rest is off', () => {
         expect(restoreMapSettings('nonsense')).toEqual({
             rulers: null,
             objectNames: false,
             swapZoom: false,
+            merging: 'default',
         })
     })
 
-    test('brings back what was saved, including rulers turned off', () => {
-        const saved = { rulers: false, objectNames: true, swapZoom: true }
-        expect(restoreMapSettings(saved)).toEqual(saved)
+    test.each(['default', 'on', 'off'])(
+        'brings back what was saved, including rulers turned off and merging: %s',
+        (merging) => {
+            const saved = {
+                rulers: false,
+                objectNames: true,
+                swapZoom: true,
+                merging,
+            }
+            expect(restoreMapSettings(saved)).toEqual(saved)
+        },
+    )
+
+    test('a merging choice it doesn’t know becomes the default', () => {
+        for (const merging of ['ON', true, null, ['on']])
+            expect(restoreMapSettings({ merging }).merging).toBe('default')
     })
 })
 

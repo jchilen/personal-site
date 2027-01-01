@@ -96,11 +96,12 @@ export function MapMakerPage() {
     const isDesktop = useMediaQuery(DESKTOP_QUERY)
     const isShort = useMediaQuery(SIDEWAYS_QUERY)
     const isSideways = !isDesktop && isShort
+    const [settings, setSettings] = useState(loadMapSettings)
     const editor = useMapEditor(state, dispatch, {
         hasAddToggle: !isDesktop,
+        merging: settings.merging,
     })
     const isPickingColor = useEyedropper(editor.eyedropper)
-    const [settings, setSettings] = useState(loadMapSettings)
     const showRulers = settings.rulers ?? isDesktop
     const [viewport] = useState(() => new Viewport())
     // Counts the maps opened, so each one starts fitted, with no ruler numbers highlighted
@@ -607,7 +608,9 @@ export function MapMakerPage() {
                 onChangeObjectNames={(objectNames) =>
                     changeSettings({ objectNames })
                 }
+                merging={settings.merging}
                 onChangeSwapZoom={(swapZoom) => changeSettings({ swapZoom })}
+                onChangeMerging={(merging) => changeSettings({ merging })}
             />
         </main>
     )

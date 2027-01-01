@@ -29,6 +29,8 @@ type PastePreviewProps = {
     copy: MapCopy
     /** How far from the middle of its anchor the pointer holds it */
     grip?: LatticePoint
+    /** It joins the objects it touches that look the same */
+    merges: boolean
     pointer: MapPointer
     /** The middle of the keyboard's tile, or null to follow the pointer */
     keyboardSpot: LatticePoint | null
@@ -42,6 +44,7 @@ export function PastePreview({
     grid,
     copy,
     grip = MIDDLE,
+    merges,
     pointer,
     keyboardSpot,
     showNames,
@@ -56,8 +59,8 @@ export function PastePreview({
         return cell ? cellId(cell) : null
     })
     const landing = useMemo(
-        () => over && landCopy(map, copy, parseCellId(over)),
-        [map, copy, over],
+        () => over && landCopy(map, copy, parseCellId(over), merges),
+        [map, copy, over, merges],
     )
 
     const noRoom = zonesWithoutRoom(map, copy.zones.keys()).join('\n')
@@ -124,11 +127,11 @@ const MOVED_OPACITY = 0.25
 
 type MovePreviewProps = Pick<
     PastePreviewProps,
-    'grid' | 'pointer' | 'showNames' | 'viewport'
+    'grid' | 'merges' | 'pointer' | 'showNames' | 'viewport'
 > & { move: Move }
 
 /** What's being moved: faded where it started, floating with the pointer, and where it will land */
-export function MovePreview({ move, ...props }: MovePreviewProps) {
+export function MovePreview({ move, merges, ...props }: MovePreviewProps) {
     const { copy, grip, rest } = move
     const started = useMemo(
         () => ({ grid: rest.grid, tiles: copy.tiles, zones: copy.zones }),
@@ -147,6 +150,7 @@ export function MovePreview({ move, ...props }: MovePreviewProps) {
                 map={rest}
                 copy={copy}
                 grip={grip}
+                merges={merges}
                 keyboardSpot={null}
                 {...props}
             />

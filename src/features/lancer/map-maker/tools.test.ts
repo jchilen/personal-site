@@ -212,10 +212,12 @@ describe('what a tool affects', () => {
                 ),
                 cells,
                 CRATES,
-                merges,
+                { merges },
             )
         for (const merges of [true, false]) {
-            expect(wouldReplace(new Map(), cells, CRATES, merges)).toBe(false)
+            expect(wouldReplace(new Map(), cells, CRATES, { merges })).toBe(
+                false,
+            )
             expect(on(merges, '#137ece', 2, '1,1')).toBe(true)
             expect(on(merges, '#e66e6a', 1, '1,1')).toBe(true)
             // All of one that looks the same, like right after placing it
@@ -223,6 +225,17 @@ describe('what a tool affects', () => {
         }
         expect(on(true, '#137ece', 1, '1,1', '1,2')).toBe(false)
         expect(on(false, '#137ece', 1, '1,1', '1,2')).toBe(true)
+        // Going back over its own stroke
+        const own = { color: '#137ece', height: 1, lastNumber: 1, object: 1 }
+        const stroke: CellId[] = ['1,1', '1,2']
+        expect(
+            wouldReplace(
+                new Map(stroke.map((id) => [id, own])),
+                cells,
+                CRATES,
+                { merges: false, painted: new Set(stroke) },
+            ),
+        ).toBe(false)
     })
 
     test('the eraser clears anything, or only the brush’s zone', () => {

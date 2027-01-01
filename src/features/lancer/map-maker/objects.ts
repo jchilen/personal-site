@@ -133,7 +133,7 @@ export function keepNumbers(before: Tiles, after: Tiles): Tiles {
     return next
 }
 
-type PlaceOptions = {
+export type PlaceOptions = {
     /** Joins every object it touches that looks the same */
     merges: boolean
     /** What the same stroke already painted, which the rest of it joins either way */
