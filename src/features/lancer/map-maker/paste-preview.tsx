@@ -23,6 +23,7 @@ import type { MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { measureLabel } from './measure-label'
 import { tileUnder, type Move } from './move'
+import type { Merges } from './objects'
 import { REPLACE_COLOR } from './palette'
 import { DashedOutline, Floating } from './placement-preview'
 import type { Viewport } from './viewport-store'
@@ -36,8 +37,7 @@ type PastePreviewProps = {
     copy: MapCopy
     /** How far from the middle of its anchor the pointer holds it */
     grip?: LatticePoint
-    /** It joins the objects it touches that look the same */
-    merges: boolean
+    merges: Merges
     pointer: MapPointer
     /** The middle of the keyboard's tile, or null to follow the pointer */
     keyboardSpot: LatticePoint | null

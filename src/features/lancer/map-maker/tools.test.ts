@@ -4,7 +4,13 @@ import { connectedGroups } from '@/lib/grid/groups'
 import { hexRowsEvenGrid } from '@/lib/grid/hex-rows-even'
 import { squareGrid } from '@/lib/grid/square'
 import { FOOTPRINT_SIZES, type CellId } from '@/lib/grid/types'
-import { newMapDoc, type LegendType, type MapDoc } from './map-state'
+import {
+    newMapDoc,
+    type LegendType,
+    type MapDoc,
+    type PlacedTile,
+} from './map-state'
+import type { Merges } from './objects'
 import {
     erasable,
     sweptCells,
@@ -198,7 +204,7 @@ describe('what a tool affects', () => {
 
     test('taking tiles from an object it doesn’t join is replacing', () => {
         const on = (
-            merges: boolean,
+            merges: Merges,
             color: string,
             height: 1 | 2,
             ...ids: CellId[]
@@ -214,7 +220,7 @@ describe('what a tool affects', () => {
                 CRATES,
                 { merges },
             )
-        for (const merges of [true, false]) {
+        for (const merges of ['all', 'drawn', 'none'] as const) {
             expect(wouldReplace(new Map(), cells, CRATES, { merges })).toBe(
                 false,
             )
@@ -223,8 +229,22 @@ describe('what a tool affects', () => {
             // All of one that looks the same, like right after placing it
             expect(on(merges, '#137ece', 1, '1,1')).toBe(false)
         }
-        expect(on(true, '#137ece', 1, '1,1', '1,2')).toBe(false)
-        expect(on(false, '#137ece', 1, '1,1', '1,2')).toBe(true)
+        expect(on('drawn', '#137ece', 1, '1,1', '1,2')).toBe(false)
+        expect(on('none', '#137ece', 1, '1,1', '1,2')).toBe(true)
+        // Draw stays out of a stamped one
+        const stamped = new Map<CellId, PlacedTile>(
+            (['1,1', '1,2'] as const).map((id) => [
+                id,
+                { ...CRATES, object: 1, stamped: true },
+            ]),
+        )
+        for (const [merges, replaces] of [
+            ['drawn', true],
+            ['all', false],
+        ] as const)
+            expect(wouldReplace(stamped, cells, CRATES, { merges })).toBe(
+                replaces,
+            )
         // Going back over its own stroke
         const own = { color: '#137ece', height: 1, lastNumber: 1, object: 1 }
         const stroke: CellId[] = ['1,1', '1,2']
@@ -233,7 +253,7 @@ describe('what a tool affects', () => {
                 new Map(stroke.map((id) => [id, own])),
                 cells,
                 CRATES,
-                { merges: false, painted: new Set(stroke) },
+                { merges: 'none', painted: new Set(stroke) },
             ),
         ).toBe(false)
     })

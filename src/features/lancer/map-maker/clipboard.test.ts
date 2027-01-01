@@ -18,7 +18,7 @@ import {
     type MapDoc,
     type TileFill,
 } from './map-state'
-import { numberByLook } from './objects'
+import { numberByLook, type Merges } from './objects'
 import { pick, thingsAt, type Selected } from './selection'
 import { customZoneKey, type ZoneKey } from './zones'
 
@@ -201,7 +201,7 @@ describe('landing', () => {
             ['6,5', WALL],
         ])
         expect(landCopy(longer, wall, at(5, 5)).replaces).toBe(true)
-        expect(landCopy(longer, wall, at(5, 5), true).replaces).toBe(false)
+        expect(landCopy(longer, wall, at(5, 5), 'all').replaces).toBe(false)
     })
 
     test('leaves out the zones the map has no room for, and places the rest', () => {
@@ -258,7 +258,7 @@ describe('placing', () => {
         map: MapDoc,
         copy: MapCopy,
         to: Cell,
-        merges = false,
+        merges: Merges = 'none',
     ): MapState {
         const { tiles, zones } = landCopy(map, copy, to)
         return mapReducer(
@@ -294,7 +294,7 @@ describe('placing', () => {
                     ?.cells ?? [],
             )
         expect(placedAt(after.doc)).toEqual(['5,5'])
-        expect(placedAt(placed(map, copy, at(5, 5), true).doc)).toEqual([
+        expect(placedAt(placed(map, copy, at(5, 5), 'all').doc)).toEqual([
             '4,5',
             '5,5',
         ])
@@ -323,9 +323,12 @@ describe('placing', () => {
         expect(sizes).toEqual([1, 2, 1, 2])
     })
 
-    test('right on top of itself changes nothing, and adds no undo step', () => {
+    test('right on top of itself only makes it stamped, so a second time adds no undo step', () => {
         const map = mapWith(HAB_TILES.map((id) => [id, HAB]))
         const copy = copyOf(map, '2,2')
-        expect(placed(map, copy, copy.anchor).history.past).toEqual([])
+        const once = placed(map, copy, copy.anchor)
+        expect(once.history.past).toHaveLength(1)
+        if (!once.doc) throw new Error('No map')
+        expect(placed(once.doc, copy, copy.anchor).history.past).toEqual([])
     })
 })

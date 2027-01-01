@@ -39,6 +39,7 @@ import {
     titleInText,
 } from './map-text'
 import { landMove, startMove, tileUnder, type Move } from './move'
+import type { Merges } from './objects'
 import type { MergeChoice } from './page-settings'
 import { recolor, type ColorChange } from './palette'
 import {
@@ -124,10 +125,9 @@ export type MapEditor = BrushControls & {
     objects: readonly MapObject[]
     areas: readonly ZoneArea[]
     /**
-     * If drawn and placed objects join the ones they touch that look the same. Placing is Stamp, pasting
-     * and moving
+     * Which objects that look the same are joined by drawing, and by placing: Stamp, pasting, and moving
      */
-    merges: { draw: boolean; place: boolean }
+    merges: { draw: Merges; place: Merges }
     /** The tiles that the stroke in progress has painted */
     painted: ReadonlySet<CellId> | undefined
 
@@ -212,6 +212,12 @@ export type MapEditor = BrushControls & {
     announce: (text: string) => void
 }
 
+const MERGES: Record<MergeChoice, MapEditor['merges']> = {
+    default: { draw: 'drawn', place: 'none' },
+    on: { draw: 'all', place: 'all' },
+    off: { draw: 'none', place: 'none' },
+}
+
 const NOTHING_SELECTED = 'Nothing selected'
 
 const NO_THINGS: { objects: MapObject[]; areas: ZoneArea[] } = {
@@ -282,10 +288,7 @@ export function useMapEditor(
     // The zone being edited, as it was when its last undo step began
     const zoneEdit = useRef<{ group: string; zone: ZoneKey } | null>(null)
 
-    const merges = {
-        draw: merging !== 'off',
-        place: merging === 'on',
-    }
+    const merges = MERGES[merging]
     const things = useThings(doc)
     const brushControls = useBrush(doc, dispatch, announce)
     const { brush } = brushControls
@@ -336,6 +339,7 @@ export function useMapEditor(
                 // Only a stamp has the type's footprint, so only it can be "Size 2"
                 footprint: isStamp ? footprint : undefined,
             },
+            stamped: isStamp,
             merges: isStamp ? merges.place : merges.draw,
         })
     }

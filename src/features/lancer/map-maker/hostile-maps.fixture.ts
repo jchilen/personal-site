@@ -18,7 +18,7 @@ export const VALID_SAVE = {
         ['0,0', { ...TILE, name: 'Crate', footprint: 1, object: 1 }],
         ['1,0', { ...TILE, object: 1 }],
         // It touches the other one and looks the same
-        ['0,1', { ...TILE, object: 2, border: BORDER }],
+        ['0,1', { ...TILE, object: 2, border: BORDER, stamped: true }],
         [
             '-1,1',
             {
@@ -185,6 +185,22 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
         }),
     ],
 
+    [
+        'an object that’s half stamped',
+        saveWith({
+            tiles: [
+                ['0,0', { ...TILE, object: 1, stamped: true }],
+                ['1,0', { ...TILE, object: 1 }],
+            ],
+        }),
+    ],
+    ...[false, null, 0, 1, 'true', {}].map(
+        (stamped) =>
+            [
+                `stamped as ${JSON.stringify(stamped)}`,
+                withTile({ stamped }),
+            ] as const,
+    ),
     [
         'an object with two borders',
         saveWith({

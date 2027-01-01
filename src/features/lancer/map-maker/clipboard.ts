@@ -8,7 +8,7 @@ import {
     type MapContent,
     type PlacedTile,
 } from './map-state'
-import { takesTiles } from './objects'
+import { takesTiles, type Merges } from './objects'
 import { selectionInText } from './map-text'
 import type { Selected } from './selection'
 import type { ZoneKey } from './zones'
@@ -95,7 +95,7 @@ export function landCopy(
     map: MapContent,
     copy: MapCopy,
     to: Cell,
-    merges = false,
+    merges: Merges = 'none',
 ): Landing {
     const grid = gridFor(map.grid)
     const moved = (id: CellId): CellId | null => {

@@ -67,6 +67,8 @@ export type TileFill = {
 export type PlacedTile = TileFill & {
     /** The number of the object it's part of (see objects.ts) */
     object: number
+    /** Its object was stamped, pasted, or moved, so Draw stays out of it. Left out for a drawn one */
+    stamped?: true
 }
 
 /**
@@ -223,7 +225,9 @@ export function sameFill(a?: TileFill, b?: TileFill): boolean {
 
 /** True if both hold the same part of the same object (or both are empty) */
 export function sameTile(a?: PlacedTile, b?: PlacedTile): boolean {
-    return a?.object === b?.object && sameFill(a, b)
+    return (
+        a?.object === b?.object && a?.stamped === b?.stamped && sameFill(a, b)
+    )
 }
 
 function sameLegendType(a: LegendType, b: LegendType): boolean {

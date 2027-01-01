@@ -43,6 +43,7 @@ const FULL: MapDoc = {
                 lastNumber: 7,
                 footprint: 3,
                 object: 2,
+                stamped: true,
                 border: { style: 'dashed', thickness: 'L', color: '#ffffff80' },
             },
         ],
@@ -74,6 +75,17 @@ const FULL: MapDoc = {
         { id: 'f', name: 'Fire', color: '#ff8800', stampSize: 3 },
     ],
     zoneStampSizes: { EZ: 4 },
+}
+
+/** The same map, from before objects said they were stamped */
+const OLD_FULL: MapDoc = {
+    ...FULL,
+    tiles: new Map(
+        [...FULL.tiles].map(([id, tile]) => [
+            id,
+            { ...tile, stamped: undefined },
+        ]),
+    ),
 }
 
 /** A map saved and loaded again, the way a file or browser storage holds it */
@@ -378,7 +390,7 @@ describe('parseMap', () => {
             )
             const faintKey = customZoneKey({ name: 'Fire', color: '#ff88001a' })
             expect(doc).toEqual({
-                ...FULL,
+                ...OLD_FULL,
                 name,
                 colors: DEFAULT_MAP_COLORS,
                 zones: new Map(
@@ -401,7 +413,7 @@ describe('parseMap', () => {
         expect(colors).not.toEqual(DEFAULT_MAP_COLORS)
         for (const old of [rest, { ...rest, colors }]) {
             const { doc } = parseMap(JSON.stringify({ ...old, version: 5 }))
-            expect(doc).toEqual({ ...FULL, colors: DEFAULT_MAP_COLORS })
+            expect(doc).toEqual({ ...OLD_FULL, colors: DEFAULT_MAP_COLORS })
         }
         // One that says it has them has to
         expect(parseMap(JSON.stringify(rest)).problem).toBe('notAMap')
@@ -418,7 +430,7 @@ describe('parseMap', () => {
             const text = JSON.stringify({ ...saved, version, legend })
             const { doc } = parseMap(text)
             if (!doc) throw new Error('Expected a map')
-            expect(doc).toEqual({ ...FULL, colors: DEFAULT_MAP_COLORS })
+            expect(doc).toEqual({ ...OLD_FULL, colors: DEFAULT_MAP_COLORS })
             expect(JSON.stringify(toSaved(doc))).not.toContain('flipped')
         },
     )
@@ -450,7 +462,11 @@ describe('parseMap', () => {
                     id === '4,0' ? { ...LOOK, height: 3, lastNumber: 3 } : LOOK
                 const { doc } = square({
                     version,
-                    tiles: ids.map((id) => [id, look(id)]),
+                    // Stamped is only from version 8 on
+                    tiles: ids.map((id) => [
+                        id,
+                        { ...look(id), stamped: true },
+                    ]),
                 })
                 if (!doc) throw new Error('Expected a map')
                 expect(mapObjects(doc).map(({ cells }) => [...cells])).toEqual([
@@ -460,6 +476,9 @@ describe('parseMap', () => {
                     ['4,4'],
                 ])
                 expect(reload(doc)).toEqual(doc)
+                // They all count as drawn
+                for (const tile of doc.tiles.values())
+                    expect(tile).not.toHaveProperty('stamped')
             },
         )
 

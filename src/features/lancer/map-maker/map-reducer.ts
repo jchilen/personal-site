@@ -10,7 +10,12 @@ import {
     type StepKind,
 } from './history'
 import type { Heights } from './legend'
-import { keepNumbers, placeObjects, separatePieces } from './objects'
+import {
+    keepNumbers,
+    placeObjects,
+    separatePieces,
+    type Merges,
+} from './objects'
 import {
     canPlaceZone,
     DEFAULT_LEGEND,
@@ -44,23 +49,26 @@ type Cells = Iterable<CellId>
 
 /** Changes to what's on the map. Each is one undo step, or part of one inside a longer step. */
 export type ContentAction =
-    // Stamping and drawing. Whatever was on these tiles is replaced, and with `merges`, it joins the
-    // objects it touches that look the same
-    | { type: 'paintTiles'; cells: Cells; fill: TileFill; merges?: boolean }
+    // Stamping and drawing. Whatever was on these tiles is replaced. `merges` is which objects it joins,
+    // and is none when left out
+    | {
+          type: 'paintTiles'
+          cells: Cells
+          fill: TileFill
+          stamped?: boolean
+          merges?: Merges
+      }
     // Everything on these tiles, zones included
     | { type: 'eraseTiles'; cells: Cells }
-    // Placing a copy, like stamping all of it at once. Zones past the most a map can have are left out
-    | ({ type: 'paste'; merges?: boolean } & Pick<
-          MapContent,
-          'tiles' | 'zones'
-      >)
+    // Placing a copy, which makes it stamped, like stamping all of it at once. Zones past the most a map can have are left out
+    | ({ type: 'paste'; merges?: Merges } & Pick<MapContent, 'tiles' | 'zones'>)
     // Dragging a selection somewhere else, which places it by the same rules
     | ({
           type: 'move'
           parts: Selection
           /** What's selected afterwards */
           landed: Selection
-          merges?: boolean
+          merges?: Merges
       } & Pick<MapContent, 'tiles' | 'zones'>)
     // Changes the painted tiles among these. An empty name removes it. If the last undo step has the
     // same `group`, this replaces it, so clicking + three times is one step
@@ -263,16 +271,20 @@ const NO_CELLS: ReadonlySet<CellId> = new Set()
 
 function withCopy(
     map: MapContent,
-    copy: Pick<MapContent, 'tiles' | 'zones'> & { merges?: boolean },
+    copy: Pick<MapContent, 'tiles' | 'zones'> & { merges?: Merges },
 ): MapContent {
     const grid = gridFor(map.grid)
     const placed = new Map<CellId, PlacedTile>()
     for (const [id, tile] of copy.tiles) {
         if (!grid.has(parseCellId(id))) continue
-        placed.set(id, { ...cleanFill(tile), object: tile.object })
+        placed.set(id, {
+            ...cleanFill(tile),
+            object: tile.object,
+            stamped: true,
+        })
     }
     const tiles = placeObjects(map, placed, {
-        merges: copy.merges ?? false,
+        merges: copy.merges ?? 'none',
     })
     return [...copy.zones].reduce<MapContent>(
         (next, [zone, cells]) =>
@@ -340,12 +352,16 @@ function changeContent(
     switch (action.type) {
         case 'paintTiles': {
             const grid = gridFor(map.grid)
-            const tile = { ...cleanFill(action.fill), object: 0 }
+            const { merges = 'none', stamped = false } = action
+            const tile: PlacedTile = {
+                ...cleanFill(action.fill),
+                object: 0,
+                ...(stamped && { stamped }),
+            }
             const placed = new Map<CellId, PlacedTile>()
             for (const id of action.cells) {
                 if (grid.has(parseCellId(id))) placed.set(id, tile)
             }
-            const { merges = false } = action
             return {
                 ...map,
                 tiles: placeObjects(map, placed, { merges, painted }),
@@ -374,6 +390,7 @@ function changeContent(
                 tiles.set(id, {
                     ...cleanFill({ ...fill, ...rest, color: picked }),
                     object: fill.object,
+                    ...(fill.stamped && { stamped: true }),
                 })
             }
             return { ...map, tiles }

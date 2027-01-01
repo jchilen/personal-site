@@ -19,6 +19,7 @@ import type { MapPointer } from './map-pointer'
 import type { MapDoc } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
 import { measureLabel } from './measure-label'
+import type { Merges } from './objects'
 import { REMOVAL_COLOR, REPLACE_COLOR } from './palette'
 import { RemovalHatch } from './removal-hatch'
 import {
@@ -42,8 +43,7 @@ type PlacementPreviewProps = {
     tool: Exclude<Tool, 'select'>
     brush: Brush
     eraserSize: EraserSize
-    /** It joins the objects it touches that look the same */
-    merges: boolean
+    merges: Merges
     /** The tiles that the stroke in progress has painted, which the rest of it joins either way */
     painted?: ReadonlySet<CellId>
     pointer: MapPointer

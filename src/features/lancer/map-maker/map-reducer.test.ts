@@ -65,24 +65,25 @@ function content(state: MapState) {
     return { grid, colors, tiles, zones }
 }
 
-/** As Draw does, which joins what it touches */
+/** As Draw does, which joins the drawn objects it touches */
 const paint = (fill: TileFill, ...cells: CellId[]): MapAction => ({
     type: 'paintTiles',
     fill,
     cells,
-    merges: true,
+    merges: 'drawn',
 })
 const stamp = (fill: TileFill, ...cells: CellId[]): MapAction => ({
     type: 'paintTiles',
     fill,
     cells,
+    stamped: true,
 })
 /** What's on each tile, without which object it's part of */
 const looks = ({ tiles }: Pick<MapDoc, 'tiles'>): Map<CellId, TileFill> =>
     new Map(
         [...tiles].map(([id, { object, ...fill }]) => {
             expect(object).toBeGreaterThan(0)
-            return [id, fill]
+            return [id, { ...fill, stamped: undefined }]
         }),
     )
 const zone = (
@@ -282,13 +283,13 @@ describe('objects', () => {
         expect(objectsIn(state)).toEqual([['0,0'], ['1,0']])
     })
 
-    test('drawing joins everything it touches that looks the same', () => {
+    test('drawing joins every drawn object it touches that looks the same', () => {
         const state = after(
             start(),
-            stamp(RED, '0,0'),
-            stamp(RED, '2,0'),
-            stamp(BLUE, '1,1'),
-            stamp(RED, '1,3'),
+            paint(RED, '0,0'),
+            paint(RED, '2,0'),
+            paint(BLUE, '1,1'),
+            paint(RED, '1,3'),
             paint(RED, '1,0'),
         )
         expect(objectsIn(state)).toEqual([
@@ -296,6 +297,99 @@ describe('objects', () => {
             ['1,1'],
             ['1,3'],
         ])
+    })
+
+    describe('stamped ones', () => {
+        const stampedIn = (state: MapState): CellId[] =>
+            [...docOf(state).tiles]
+                .filter(([, { stamped }]) => stamped)
+                .map(([id]) => id)
+                .sort()
+        const stroke = (...cells: CellId[]): MapAction[] => [
+            begin,
+            ...cells.map((id) => paint(RED, id)),
+            end,
+        ]
+
+        test('a stroke between two of them leaves three', () => {
+            const state = after(
+                start(),
+                stamp(RED, '0,0'),
+                stamp(RED, '3,0'),
+                ...stroke('1,0', '2,0'),
+            )
+            expect(objectsIn(state).sort()).toEqual([
+                ['0,0'],
+                ['1,0', '2,0'],
+                ['3,0'],
+            ])
+            expect(stampedIn(state)).toEqual(['0,0', '3,0'])
+        })
+
+        test('a stroke touching both kinds joins only the drawn one', () => {
+            const state = after(
+                start(),
+                paint(RED, '0,0'),
+                stamp(RED, '2,0'),
+                ...stroke('1,0'),
+            )
+            expect(objectsIn(state)).toEqual([['0,0', '1,0'], ['2,0']])
+            // What they became is still a drawn one
+            const more = after(state, paint(RED, '0,1'))
+            expect(objectsIn(more)).toEqual([['0,0', '0,1', '1,0'], ['2,0']])
+        })
+
+        test('pasting or moving a drawn one makes it stamped, until that’s undone', () => {
+            const drawn = after(start(), paint(RED, '0,0'))
+            const { tiles } = docOf(drawn)
+            const landed = new Map([...tiles].map(([, tile]) => ['3,0', tile]))
+            const there = { tiles: landed as MapDoc['tiles'], zones: new Map() }
+            const pasted = after(drawn, { type: 'paste', ...there })
+            expect(stampedIn(pasted)).toEqual(['3,0'])
+            const part = (id: CellId) =>
+                [{ layer: 'object', cells: new Set([id]) }] as const
+            const moved = after(drawn, {
+                type: 'move',
+                parts: part('0,0'),
+                landed: part('3,0'),
+                ...there,
+            })
+            expect(stampedIn(moved)).toEqual(['3,0'])
+            for (const state of [pasted, moved]) {
+                const beside = after(state, paint(RED, '2,0'))
+                expect(objectsIn(beside)).toContainEqual(['2,0'])
+                expect(stampedIn(after(state, { type: 'undo' }))).toEqual([])
+            }
+        })
+
+        test('editing one, or cutting it up, leaves it stamped', () => {
+            const state = after(
+                start(),
+                stamp(RED, '0,0', '1,0', '2,0'),
+                {
+                    type: 'editTiles',
+                    cells: ['0,0', '1,0', '2,0'],
+                    changes: { color: BLUE.color },
+                },
+                { type: 'eraseTiles', cells: ['1,0'] },
+            )
+            expect(stampedIn(state)).toEqual(['0,0', '2,0'])
+        })
+
+        test('everything joins when told to, and is stamped if any of it was', () => {
+            const all = (action: MapAction): MapAction =>
+                action.type === 'paintTiles'
+                    ? { ...action, merges: 'all' }
+                    : action
+            const both = after(start(), paint(RED, '0,0'), stamp(RED, '2,0'))
+            for (const action of [paint(RED, '1,0'), stamp(RED, '1,0')]) {
+                const joined = after(both, all(action))
+                expect(objectSizes(joined)).toEqual([3])
+                expect(stampedIn(joined)).toHaveLength(3)
+            }
+            const drawn = after(start(), paint(RED, '0,0'))
+            expect(stampedIn(after(drawn, all(paint(RED, '1,0'))))).toEqual([])
+        })
     })
 
     test('a stroke is one object, even when it doesn’t join others', () => {
@@ -339,7 +433,7 @@ describe('objects', () => {
         ['deleting', { type: 'deleteTiles', cells: ['1,0'] }],
         ['stamping over', stamp(BLUE, '1,0')],
     ])('%s the middle of one leaves two', (_, action) => {
-        const whole = after(start(), stamp(RED, '0,0', '1,0', '2,0'))
+        const whole = after(start(), paint(RED, '0,0', '1,0', '2,0'))
         const cut = after(whole, action)
         const red = objectsIn(cut).filter(([id]) => id !== '1,0')
         expect(red).toEqual([['0,0'], ['2,0']])
@@ -370,7 +464,7 @@ describe('objects', () => {
     })
 
     test('undoing a merge brings both back', () => {
-        const two = after(start(), stamp(RED, '0,0'), stamp(RED, '2,0'))
+        const two = after(start(), paint(RED, '0,0'), paint(RED, '2,0'))
         const merged = after(two, paint(RED, '1,0'))
         expect(objectSizes(merged)).toEqual([3])
         expect(content(after(merged, { type: 'undo' }))).toEqual(content(two))
@@ -421,8 +515,8 @@ describe('objects', () => {
         const solid: Border = { style: 'solid', thickness: 'L' }
         const state = after(
             start(),
-            stamp({ ...RED, border: dashed }, '0,0', '1,0'),
-            stamp(RED, '3,0'),
+            paint({ ...RED, border: dashed }, '0,0', '1,0'),
+            paint(RED, '3,0'),
             paint({ ...RED, border: solid }, '2,0'),
         )
         const objects = mapObjects(docOf(state))

@@ -290,6 +290,59 @@ test.describe('with a mouse and keyboard', () => {
         await expect(landing).not.toHaveAttribute('data-replaces')
     })
 
+    test('Draw joins drawn objects, and stays out of stamped and moved ones', async ({
+        page,
+    }) => {
+        const area = await openMap(page, mapWith())
+        async function draw(
+            from: [number, number],
+            to: [number, number],
+        ): Promise<void> {
+            await tool(page, 'Draw').click()
+            await page.mouse.move(...(await spot(area, ...from)))
+            await page.mouse.down()
+            await page.mouse.move(...(await spot(area, ...to)), { steps: 4 })
+            await page.mouse.up()
+        }
+        // Between two stamps
+        await tap(area, 2, 2)
+        await tap(area, 5, 2)
+        await draw([3, 2], [4, 2])
+        const row = [['2,2'], ['3,2', '4,2'], ['5,2']]
+        await expectObjects(page, row)
+        await expect(numbers(area)).toHaveCount(3)
+        await expect(area.getByTestId('touching-lines')).toHaveAttribute(
+            'd',
+            /M.*M/,
+        )
+        // Under all three, it joins the one that was drawn. That's the same after loading it
+        await page.reload()
+        await draw([2, 3], [5, 3])
+        await expectObjects(page, [
+            ['2,2'],
+            ['3,2', '4,2', '2,3', '3,3', '4,3', '5,3'],
+            ['5,2'],
+        ])
+        await page.keyboard.press('Control+z')
+        await expectObjects(page, row)
+
+        // Once the drawn one is moved, it's left alone too
+        await tool(page, 'Select').click()
+        await tap(area, 3, 2)
+        await page.mouse.move(...(await spot(area, 3, 2)))
+        await page.mouse.down()
+        await page.mouse.move(...(await spot(area, 3, 5)), { steps: 5 })
+        await page.mouse.up()
+        await expectSays(page, 'Moved Crates')
+        await draw([3, 6], [4, 6])
+        await expectObjects(page, [
+            ['2,2'],
+            ['5,2'],
+            ['3,5', '4,5'],
+            ['3,6', '4,6'],
+        ])
+    })
+
     for (const [choice, { draw, stamp, paste, move }] of [
         ['Default', { draw: 1, stamp: 2, paste: 2, move: 2 }],
         ['On everywhere', { draw: 1, stamp: 1, paste: 1, move: 1 }],

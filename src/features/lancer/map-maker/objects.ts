@@ -6,12 +6,13 @@ import {
     sameBorder,
     type GridSize,
     type MapContent,
+    type PlacedTile,
     type TileFill,
 } from './map-state'
 
 // Which tiles are one object. Each tile has its object's number, and the map always keeps to this: the
-// tiles with one number are joined edge to edge, and have the same color, height, and border. So two
-// objects can touch and look the same, and still be two
+// tiles with one number are joined edge to edge, have the same color, height, and border, and are all
+// drawn or all stamped. So two objects can touch and look the same, and still be two
 
 type Tiles = MapContent['tiles']
 
@@ -28,6 +29,7 @@ export function objectGroups(size: GridSize, tiles: Tiles): Set<CellId>[] {
             one !== undefined &&
             other !== undefined &&
             one.object === other.object &&
+            one.stamped === other.stamped &&
             sameLook(one, other) &&
             sameBorder(one.border, other.border)
         )
@@ -134,14 +136,20 @@ export function keepNumbers(before: Tiles, after: Tiles): Tiles {
     return next
 }
 
+/** Which of the objects that look the same it joins where they touch */
+export type Merges = 'none' | 'drawn' | 'all'
+
 export type PlaceOptions = {
-    /** Joins every object it touches that looks the same */
-    merges: boolean
+    merges: Merges
     /** What the same stroke already painted, which the rest of it joins either way */
     painted?: ReadonlySet<CellId>
 }
 
 const NO_CELLS: ReadonlySet<CellId> = new Set()
+
+function canJoin({ stamped }: PlacedTile, merges: Merges): boolean {
+    return merges === 'all' || (merges === 'drawn' && !stamped)
+}
 
 /** True if placing these would take tiles from an object they don't become part of */
 export function takesTiles(
@@ -154,7 +162,7 @@ export function takesTiles(
         const current = tiles.get(id)
         if (!current || painted.has(id)) continue
         if (!sameLook(current, fill)) return true
-        if (!merges) covered.add(current.object)
+        if (!canJoin(current, merges)) covered.add(current.object)
     }
     // One that looks the same and is covered whole looks no different afterwards
     return [...tiles].some(
@@ -164,7 +172,7 @@ export function takesTiles(
 
 /**
  * Places objects over whatever is on their tiles. Their numbers only say which tiles go together. They
- * get new ones, or that of the object they join
+ * get new ones, or that of the object they join. Joining a stamped object, or with one, makes it all stamped
  */
 export function placeObjects(
     { grid: size, tiles }: Pick<MapContent, 'grid' | 'tiles'>,
@@ -192,7 +200,7 @@ export function placeObjects(
             for (const cell of grid.neighbors(parseCellId(id))) {
                 const beside = next.get(cellId(cell))
                 if (!fill || !beside || !sameLook(fill, beside)) continue
-                if (merges || painted.has(cellId(cell)))
+                if (canJoin(beside, merges) || painted.has(cellId(cell)))
                     joined.add(beside.object)
             }
         }
@@ -208,12 +216,20 @@ export function placeObjects(
         const cells = joined.flatMap((object) => objects.get(object) ?? [])
         const into = cells.length > 0 ? next.get(cells[0]) : undefined
         const object = into?.object ?? (highest += 1)
-        for (const id of [...cells, ...piece]) {
-            const fill = piece.has(id) ? placed.get(id) : next.get(id)
-            if (!fill) continue
-            const { border: own, ...rest } = fill
-            const border = into ? into.border : own
-            next.set(id, { ...rest, ...(border && { border }), object })
+        const fills = new Map(
+            [...cells, ...piece].flatMap((id) => {
+                const fill = piece.has(id) ? placed.get(id) : next.get(id)
+                return fill ? [[id, fill] as const] : []
+            }),
+        )
+        const isStamped = [...fills.values()].some(({ stamped }) => stamped)
+        for (const [id, fill] of fills) {
+            next.set(id, {
+                ...fill,
+                object,
+                border: into ? into.border : fill.border,
+                stamped: isStamped || undefined,
+            })
         }
         for (const other of joined) objects.delete(other)
         objects.set(object, [...cells, ...piece])

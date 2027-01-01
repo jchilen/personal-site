@@ -48,7 +48,7 @@ import {
  * - 6: the map has its own background and grid colors
  * - 7: object types have no `flipped`, which a page from before would call a broken file
  * - 8: objects have numbers, so two that look the same can touch. Before, those were one object. They
- *   can also have a border
+ *   can also have a border, and a stamped one says so
  */
 export const SAVE_VERSION = 8
 
@@ -472,6 +472,12 @@ function readObjectNumber(tile: Fields, known: KnownCells): number {
     return Number(object)
 }
 
+function readStamped(tile: Fields): boolean {
+    const stamped = field(tile, 'stamped')
+    check(stamped === undefined || stamped === true)
+    return stamped === true
+}
+
 function readTiles(
     value: unknown,
     known: KnownCells,
@@ -484,11 +490,15 @@ function readTiles(
         const id = readCell(savedId, known)
         check(!tiles.has(id))
         const tile = readFields(savedFill)
-        const object = hasObjects ? readObjectNumber(tile, known) : 0
-        tiles.set(id, { ...readFill(tile), object })
+        // Before, every object merged like a drawn one
+        tiles.set(id, {
+            ...readFill(tile),
+            object: hasObjects ? readObjectNumber(tile, known) : 0,
+            ...(hasObjects && readStamped(tile) && { stamped: true }),
+        })
     }
     if (!hasObjects) return numberByLook(grid, tiles)
-    // Each number is one object: in one piece, and with one color, height, and border
+    // Each number is one object: in one piece, all drawn or all stamped, and with one color, height, and border
     const numbers = new Set([...tiles.values()].map(({ object }) => object))
     check(objectGroups(grid, tiles).length === numbers.size)
     return tiles

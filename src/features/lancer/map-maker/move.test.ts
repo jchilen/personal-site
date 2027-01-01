@@ -12,7 +12,7 @@ import {
     type TileFill,
 } from './map-state'
 import { landMove, startMove, tileUnder, type Move } from './move'
-import { numberByLook } from './objects'
+import { numberByLook, type Merges } from './objects'
 import {
     findSelected,
     followStep,
@@ -67,7 +67,7 @@ function dropped(
     map: MapDoc,
     move: Move | null,
     [col, row]: [number, number],
-    merges = false,
+    merges: Merges = 'none',
 ): { state: MapState; doc: MapDoc; landed: Selection } {
     if (!move) throw new Error('Nothing to move')
     const { tiles, zones, landed } = landMove(move, { col, row })
@@ -150,7 +150,7 @@ describe('landing', () => {
                     [],
             )
         expect(at55(dropped(map, move, [5, 5]).doc)).toEqual(['5,5', '6,5'])
-        const { doc, landed } = dropped(map, move, [5, 5], true)
+        const { doc, landed } = dropped(map, move, [5, 5], 'all')
         expect(doc.tiles.get('5,5')).toMatchObject(HAB)
         expect(doc.tiles.get('5,6')).toMatchObject(WALL)
         expect(at55(doc)).toEqual(['5,5', '6,5', '7,5'])
@@ -239,12 +239,11 @@ describe('undo', () => {
     ])
     const move = pressed(map, select(map, '1,1'), [1, 1])
 
-    test('a move is one step, and one that goes nowhere is none', () => {
+    test('a move is one step', () => {
         const { state } = dropped(map, move, [5, 5])
         expect(state.history.past.map(({ kind }) => kind)).toEqual(['move'])
         const undone = mapReducer(state, { type: 'undo' })
         expect(undone.doc?.tiles).toEqual(map.tiles)
-        expect(dropped(map, move, [1, 1]).state.history.past).toEqual([])
     })
 
     test('the selection goes back with it, and forward again', () => {

@@ -24,7 +24,7 @@ import {
 } from './map-state'
 import { mapSvg } from './map-svg'
 import { cleanName } from './names'
-import { renumbered } from './objects'
+import { renumbered, type Merges } from './objects'
 import { MAX_FILE_BYTES, parseFile, parseMap, toSaved } from './saved-map'
 import { BUILT_IN_ZONE_IDS, customZoneKey } from './zones'
 
@@ -254,6 +254,8 @@ function goodObjects(
     }
     return [...objects].every(([object, [first, ...others]]) => {
         if (!whole(object, 1, tileCount)) return false
+        if (![undefined, true].some((it) => it === first.fill.stamped))
+            return false
         const reached = [first]
         for (const tile of reached) {
             for (const other of others) {
@@ -271,7 +273,9 @@ function goodObjects(
             const line = isObject(border)
                 ? [border.style, border.thickness, border.color]
                 : []
-            return [fill.color, fill.height, ...line].join().toLowerCase()
+            return [fill.color, fill.height, fill.stamped, ...line]
+                .join()
+                .toLowerCase()
         }
         return (
             reached.length === others.length + 1 &&
@@ -652,12 +656,13 @@ describe('what the page makes itself', () => {
                         type: 'paintTiles',
                         cells,
                         fill,
-                        merges: random() < 0.5,
+                        merges: pick<Merges>(['none', 'drawn', 'all']),
                     }),
                     () => ({
                         type: 'paintTiles',
                         cells,
                         fill: { ...fill, footprint: pick([1, 5]) },
+                        stamped: true,
                     }),
                     () => ({ type: 'eraseTiles', cells }),
                     () => ({
