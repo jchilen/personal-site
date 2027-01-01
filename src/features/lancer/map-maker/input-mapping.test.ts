@@ -274,6 +274,20 @@ describe('keys for the tools', () => {
         expect(pageKeyAction({ ...NONE, key: 'c' })).toBeNull()
     })
 
+    test('R turns to the right, and with Shift to the left', () => {
+        expect(pageKeyAction({ ...NONE, key: 'r' })).toBe('turnRight')
+        // With Caps Lock
+        expect(pageKeyAction({ ...NONE, key: 'R' })).toBe('turnRight')
+        expect(pageKeyAction({ ...NONE, shiftKey: true, key: 'R' })).toBe(
+            'turnLeft',
+        )
+        // Reloading the page is the browser's
+        for (const held of ['ctrlKey', 'metaKey', 'altKey'])
+            expect(
+                pageKeyAction({ ...NONE, [held]: true, key: 'r' }),
+            ).toBeNull()
+    })
+
     test('brackets change the eraser size, with AltGr too', () => {
         const altGr = { ...NONE, ctrlKey: true, altKey: true }
         for (const held of [NONE, altGr]) {

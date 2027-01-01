@@ -89,6 +89,8 @@ export type LegendType = Omit<TileFill, 'footprint'> & {
     footprint: FootprintSize | 'custom'
     /** Kept while another footprint is picked, so it can be picked again */
     shape?: CustomShape
+    /** How far its footprint is turned to the right, in degrees. Left out for 0 */
+    rotation?: number
 }
 
 /** A template for placing custom zones, which keep their own copy of its name and color */
@@ -249,7 +251,7 @@ export function sameTile(a?: PlacedTile, b?: PlacedTile): boolean {
     )
 }
 
-function sameShape(a?: CustomShape, b?: CustomShape): boolean {
+export function sameShape(a?: CustomShape, b?: CustomShape): boolean {
     return a?.kind === b?.kind && a?.cells.join(' ') === b?.cells.join(' ')
 }
 
@@ -258,6 +260,7 @@ function sameTemplate(a: LegendType, b: LegendType): boolean {
     return (
         sameLook(a, b) &&
         a.footprint === b.footprint &&
+        (a.rotation ?? 0) === (b.rotation ?? 0) &&
         sameShape(a.shape, b.shape)
     )
 }

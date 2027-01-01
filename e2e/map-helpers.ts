@@ -97,7 +97,7 @@ type Saved = {
         },
     ][]
     zones: [string, string[]][]
-    legend: { color: string; border?: object }[]
+    legend: { color: string; border?: object; rotation?: number }[]
     customZoneTypes: { color: string }[]
 }
 

@@ -161,6 +161,7 @@ describe('adding loaded types', () => {
         const shorter = { kind: 'hex', cells: ['0,0', '1,0'] } as const
         for (const change of [
             { footprint: 1 },
+            { rotation: 60 },
             { shape: square },
             { shape: shorter },
         ] satisfies Partial<LegendType>[])

@@ -40,7 +40,7 @@ export const VALID_SAVE = {
     ],
     legend: [
         { ...LEGEND_TYPE, name: 'Hab' },
-        { id: 'b', ...CUSTOM_TYPE },
+        { id: 'b', ...CUSTOM_TYPE, rotation: 120 },
         // Kept while another footprint is picked
         { id: 'c', ...OBJECT_TYPE, shape: { ...SHAPE, kind: 'square' } },
     ],
@@ -68,6 +68,13 @@ const BAD_SHAPES: readonly (readonly [string, Changes])[] = [
     ),
     // Even while another footprint is picked
     ['a broken shape that’s not in use', { footprint: 2, shape: {} }],
+    ...[0, 45, 360, -60, 60.5, '60', null, [60]].map(
+        (rotation) =>
+            [
+                `a rotation of ${JSON.stringify(rotation)}`,
+                { rotation },
+            ] as const,
+    ),
     ['a shape for an unknown grid', shapeWith({ kind: 'triangle' })],
     ['a shape with no tiles', shapeWith({ cells: [] })],
     ['a shape whose tiles are text', shapeWith({ cells: '0,0' })],

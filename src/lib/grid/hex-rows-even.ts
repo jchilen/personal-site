@@ -125,14 +125,17 @@ function hexesWithin(center: Cell, radius: number): Cell[] {
     return hexes
 }
 
-/** Three hexes around the nearest corner: one above two */
-function triangleAt({ x, y }: LatticePoint): Cell[] {
+/** Three hexes around the nearest corner: one above two, or flipped, one below two */
+function triangleAt({ x, y }: LatticePoint, isFlipped: boolean): Cell[] {
     // The corner is the bottom point of the single hex, so the nearest corner belongs to the hex
-    // nearest to a spot 2 units up. The nudge makes the middle of a tile always pick that tile as
-    // the single hex.
-    const single = hexAt({ x, y: y - 2 + NUDGE })
+    // nearest to a spot 2 units up, or 2 down when flipped. The nudge makes the middle of a tile always
+    // pick that tile as the single hex.
+    const up = 2 - NUDGE
+    const single = hexAt({ x, y: isFlipped ? y + up : y - up })
     const { q, r } = toAxial(single)
-    const pair = [NEIGHBORS[2], NEIGHBORS[1]] // bottom left, bottom right
+    const pair = isFlipped
+        ? [NEIGHBORS[4], NEIGHBORS[5]] // top left, top right
+        : [NEIGHBORS[2], NEIGHBORS[1]] // bottom left, bottom right
     return [
         single,
         ...pair.map((step) => fromAxial({ q: q + step.q, r: r + step.r })),
@@ -259,11 +262,12 @@ export function hexRowsEvenGrid(cols: number, rows: number): Grid {
     function footprint(
         footprintSize: FootprintSize,
         point: LatticePoint,
+        isFlipped = false,
     ): Cell[] {
         const cell = cellAt(point)
         if (!cell) return []
         if (footprintSize === 1) return [cell]
-        if (footprintSize === 2) return triangleAt(point).filter(has)
+        if (footprintSize === 2) return triangleAt(point, isFlipped).filter(has)
         return hexesWithin(cell, footprintSize - 2).filter(has)
     }
 

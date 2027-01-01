@@ -392,3 +392,114 @@ test('an object that’s a type already can’t be dropped as another', async ({
     await expect(page.getByTestId('drop-area')).toHaveCount(0)
     expect((await savedMap(page)).legend).toHaveLength(1)
 })
+
+const HOOK = { kind: 'hex', cells: ['0,0', '1,0', '2,0', '0,1'] }
+const withHook = (type: object = {}, kind = 'hex'): object =>
+    mapWith({ footprint: 'custom', shape: HOOK, ...type }, kind)
+const rotation = async (page: Page): Promise<number | undefined> =>
+    (await savedMap(page)).legend[0].rotation
+
+test('Rotate turns the footprint, one undo step at a time', async ({
+    page,
+    isMobile,
+}) => {
+    const area = await openMap(page, withHook())
+    await openSelected(page, isMobile)
+    await expect(page.getByText('0°', { exact: true })).toBeVisible()
+    await button(page, 'Rotate right').click()
+    await button(page, 'Rotate right').click()
+    await expect(page.getByText('120°', { exact: true })).toBeVisible()
+    await expectSays(page, 'Rotated to 120°')
+    await button(page, 'Rotate left').click()
+    await expect(page.getByText('60°', { exact: true })).toBeVisible()
+    await expectNoAxeViolations(page)
+    await closeDrawer(page, isMobile)
+    await page.mouse.click(...(await hexSpot(area, 5, 4)))
+    await expectObjects(page, [['5,4', '5,5', '6,6', '4,5']])
+
+    // It's still turned after a reload
+    await page.reload()
+    await expect.poll(() => rotation(page)).toBe(60)
+    await openSelected(page, isMobile)
+    await expect(page.getByText('60°', { exact: true })).toBeVisible()
+    await button(page, 'Rotate left').click()
+    await button(page, 'Rotate left').click()
+    await expect(page.getByText('300°', { exact: true })).toBeVisible()
+    await closeDrawer(page, isMobile)
+    for (const angle of [undefined, 60]) {
+        await button(page, 'Undo').click()
+        await expect.poll(() => rotation(page)).toBe(angle)
+    }
+})
+
+test('R and Shift + R turn it while stamping or drawing', async ({
+    page,
+    isMobile,
+}) => {
+    test.skip(isMobile, 'Phones have no keys')
+    const area = await openMap(page, withHook())
+    await page.mouse.move(...(await hexSpot(area, 5, 4)))
+    const ghost = page.getByTestId('ghost').locator('path').first()
+    const before = (await ghost.getAttribute('d')) ?? ''
+    await page.keyboard.press('r')
+    await expect(ghost).not.toHaveAttribute('d', before)
+    await page.keyboard.press('Shift+R')
+    await expect(ghost).toHaveAttribute('d', before)
+    await page.keyboard.press('Shift+R')
+    await expectSays(page, 'Rotated to 300°')
+    await tool(page, 'Draw').click()
+    await page.keyboard.press('r')
+    await page.keyboard.press('r')
+    await expectSays(page, 'Rotated to 60°')
+    await page.mouse.click(...(await hexSpot(area, 5, 4)))
+    await expectObjects(page, [['5,4', '5,5', '6,6', '4,5']])
+
+    // Other tools leave it alone, and so does typing an R
+    await tool(page, 'Erase').click()
+    await page.keyboard.press('r')
+    await tool(page, 'Stamp').click()
+    await page.getByRole('textbox', { name: 'Name' }).press('r')
+    await expect(page.getByText('60°', { exact: true })).toBeVisible()
+})
+
+test('the tooltips show the keys, or why a shape can’t turn', async ({
+    page,
+    isMobile,
+}) => {
+    test.skip(isMobile, 'Phones have no tooltips')
+    await openMap(page, mapWith({ footprint: 3 }))
+    const tooltip = page.getByRole('tooltip')
+    const left = button(page, 'Rotate left')
+    const right = button(page, 'Rotate right')
+    for (const name of ['1 hex', '7 hexes', '19 hexes', '37 hexes']) {
+        await footprint(page, name).click()
+        await expect(right).toHaveAttribute('aria-disabled', 'true')
+        await expect(left).toHaveAttribute('aria-disabled', 'true')
+    }
+    await right.hover()
+    await expect(tooltip).toHaveText('This shape looks the same at every angle')
+    await right.click({ force: true })
+    await page.keyboard.press('r')
+    expect(await rotation(page)).toBeUndefined()
+    await footprint(page, '3 hexes').click()
+    await expect(right).toHaveAttribute('aria-disabled', 'false')
+    await right.hover()
+    await expect(
+        page.getByRole('tooltip', { name: 'Rotate right R' }),
+    ).toBeVisible()
+    await left.hover()
+    await expect(
+        page.getByRole('tooltip', { name: 'Rotate left Shift + R' }),
+    ).toBeVisible()
+})
+
+test('square maps turn by 90°', async ({ page, isMobile }) => {
+    const shape = { ...HOOK, kind: 'square' }
+    const area = await openMap(page, withHook({ shape }, 'square'))
+    await openSelected(page, isMobile)
+    await button(page, 'Rotate right').click()
+    await expect(page.getByText('90°', { exact: true })).toBeVisible()
+    await closeDrawer(page, isMobile)
+    await page.mouse.click(...(await spot(area, 5, 4)))
+    await expectObjects(page, [['5,4', '5,5', '5,6', '4,4']])
+})

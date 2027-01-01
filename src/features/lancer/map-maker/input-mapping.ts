@@ -163,7 +163,16 @@ export function mapKeyAction(input: KeyInput): MapKeyAction | null {
 }
 
 export type PageKeyAction =
-    'undo' | 'redo' | 'copy' | 'cut' | 'paste' | 'smaller' | 'bigger' | 'cancel'
+    | 'undo'
+    | 'redo'
+    | 'copy'
+    | 'cut'
+    | 'paste'
+    | 'smaller'
+    | 'bigger'
+    | 'turnLeft'
+    | 'turnRight'
+    | 'cancel'
 
 /** What a key does anywhere on the page, outside text fields and dialogs */
 export function pageKeyAction(input: KeyInput): PageKeyAction | null {
@@ -180,5 +189,6 @@ export function pageKeyAction(input: KeyInput): PageKeyAction | null {
     if (metaKey || ctrlKey !== altKey) return null
     if (key === '[') return 'smaller'
     if (key === ']') return 'bigger'
+    if (key === 'r' && !ctrlKey) return shiftKey ? 'turnLeft' : 'turnRight'
     return key === 'escape' ? 'cancel' : null
 }

@@ -19,10 +19,12 @@ import {
     footprintAt,
     stampAnchor,
     typeFootprint,
+    typeTurns,
     footprintShape,
     brushFootprint,
     strokeCells,
     wouldReplace,
+    canTurnType,
 } from './tools'
 import { customZoneKey } from './zones'
 
@@ -333,5 +335,70 @@ describe('custom footprints', () => {
         expect(editableShape('hex', { ...CRATES }).cells).toHaveLength(7)
         expect(editableShape('hex', { ...WALL, footprint: 1 })).toEqual(shape)
         expect(editableShape('square', WALL).cells).toEqual(['0,0'])
+    })
+})
+
+describe('turning a footprint', () => {
+    const WALL = {
+        ...CRATES,
+        id: 'wall',
+        footprint: 'custom',
+        shape: { kind: 'hex', cells: ['0,0', '1,0', '0,1'] },
+    } as const
+
+    test('lands on the turned shape, and a full turn is back to normal', () => {
+        const grid = hexRowsEvenGrid(10, 10)
+        const at = (rotation: number): CellId[] =>
+            footprintAt(
+                grid,
+                grid.center({ col: 4, row: 4 }),
+                typeFootprint('hex', { ...WALL, rotation }),
+            ).sort()
+        expect(at(0)).toEqual(['4,4', '4,5', '5,4'])
+        expect(at(60)).toEqual(['3,5', '4,4', '4,5'])
+        expect(at(180)).toEqual(['3,3', '3,4', '4,4'])
+        expect(at(300)).toEqual(['4,3', '4,4', '5,4'])
+    })
+
+    test('only the three hexes of size 2 turn, out of the usual ones', () => {
+        const turning = (kind: 'hex' | 'square'): number[] =>
+            FOOTPRINT_SIZES.filter((footprint) =>
+                canTurnType(kind, { footprint }),
+            )
+        expect(turning('hex')).toEqual([2])
+        expect(turning('square')).toEqual([])
+        expect(canTurnType('hex', WALL)).toBe(true)
+        // It's one square there
+        expect(canTurnType('square', WALL)).toBe(false)
+
+        const grid = hexRowsEvenGrid(10, 10)
+        const at = (rotation: number): CellId[] =>
+            footprintAt(
+                grid,
+                grid.center({ col: 4, row: 4 }),
+                typeFootprint('hex', { footprint: 2, rotation }),
+            ).sort()
+        // One over two, and two over one
+        expect(at(0)).toEqual(at(120))
+        expect(at(60)).toEqual(at(300))
+        const rows = (cells: CellId[]): number[] =>
+            cells.map((id) => parseCellId(id).row).sort()
+        expect(rows(at(0))).toEqual([4, 5, 5])
+        expect(rows(at(60))).toEqual([3, 3, 4])
+    })
+
+    test('a rotation from the other kind of map is 0° here', () => {
+        expect(typeTurns('hex', { rotation: 90 })).toBe(0)
+        expect(typeTurns('square', { rotation: 90 })).toBe(1)
+        expect(typeTurns('square', { rotation: 180 })).toBe(2)
+        expect(typeTurns('hex', { rotation: 180 })).toBe(3)
+    })
+
+    test('the editor opens it the way it’s turned', () => {
+        expect(editableShape('hex', { ...WALL, rotation: 180 }).cells).toEqual([
+            '-1,-1',
+            '-1,0',
+            '0,0',
+        ])
     })
 })

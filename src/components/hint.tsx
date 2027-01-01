@@ -4,6 +4,7 @@ import {
     type ComponentProps,
     type PointerEvent,
     type ReactElement,
+    type ReactNode,
 } from 'react'
 import { Slot } from 'radix-ui'
 import { cn } from 'cn'
@@ -55,6 +56,8 @@ type HintProps = {
     // Why the control is locked right now, shown in parentheses on its own line below the label,
     // so a long tooltip breaks between the two rather than partway through the label
     reason?: string
+    // Shown after the label, such as the keys that do the same
+    after?: ReactNode
     side?: 'top' | 'right' | 'bottom' | 'left'
     // One focusable control that passes its props through and forwards its ref, like Button
     children: ReactElement
@@ -65,7 +68,13 @@ type HintProps = {
  * the page: touch screens never show them, so anything a person needs must be available another way.
  * The mouse goes right through them, to whatever they cover (see index.css)
  */
-export function Hint({ label, reason, side = 'top', children }: HintProps) {
+export function Hint({
+    label,
+    reason,
+    after,
+    side = 'top',
+    children,
+}: HintProps) {
     // Controlled, so a label coming and going never changes the elements rendered. A different
     // tree would remount the control, and a focused control would lose focus
     const [open, setOpen] = useState(false)
@@ -150,6 +159,7 @@ export function Hint({ label, reason, side = 'top', children }: HintProps) {
                         together, but it's dropped where the line breaks */}
                     <span>
                         {label}
+                        {after !== undefined && <> {after}</>}
                         {reason !== undefined && (
                             <>
                                 {' '}

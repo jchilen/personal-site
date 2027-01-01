@@ -28,6 +28,42 @@ function between(
     }
 }
 
+/** Where a tile's middle ends up when it turns by this angle around another's, in real proportions */
+function turnedCenter(
+    grid: Grid,
+    { cell, around, angle }: { cell: Cell; around: Cell; angle: number },
+): LatticePoint {
+    // The distance between rows is a little under a hex's width
+    const tall = grid.turns === 6 ? Math.sqrt(3) / 3 : 1
+    const from = grid.center(cell)
+    const middle = grid.center(around)
+    const x = from.x - middle.x
+    const y = (from.y - middle.y) * tall
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+    return {
+        x: middle.x + x * cos - y * sin,
+        y: middle.y + (x * sin + y * cos) / tall,
+    }
+}
+
+test.each([
+    ['hexes', hexRowsEvenGrid(5, 4)],
+    ['squares', squareGrid(5, 4)],
+])('%s turn to the right around one of them', (_, grid) => {
+    for (const around of [
+        { col: 2, row: 1 },
+        { col: 2, row: 2 },
+    ])
+        for (const cell of grid.cells)
+            for (let turns = -1; turns <= grid.turns; turns++) {
+                const turned = grid.center(grid.turn(cell, around, turns))
+                const angle = (turns * 2 * Math.PI) / grid.turns
+                const expected = turnedCenter(grid, { cell, around, angle })
+                expect(turned.x).toBeCloseTo(expected.x)
+                expect(turned.y).toBeCloseTo(expected.y)
+            }
+})
+
 describe.each(GRIDS)('%s', (_, grid) => {
     test('lists each tile once, and has() agrees', () => {
         expect(new Set(ids([...grid.cells])).size).toBe(grid.cells.length)

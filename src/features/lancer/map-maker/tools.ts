@@ -5,7 +5,16 @@ import type {
     Grid,
     LatticePoint,
 } from '@/lib/grid/types'
-import { ANCHOR, ANCHOR_ID, reachOf, roomFor, shapeFrom } from './custom-shapes'
+import {
+    ANCHOR,
+    ANCHOR_ID,
+    canTurn,
+    reachOf,
+    roomFor,
+    shapeFrom,
+    turnAngle,
+    turnedShape,
+} from './custom-shapes'
 import {
     type CustomShape,
     type GridKind,
@@ -64,7 +73,21 @@ export function findBrush(
 }
 
 /** What a stamp covers: one of the usual sizes, or tiles around the anchor of a custom shape */
-export type Footprint = FootprintSize | Pick<CustomShape, 'cells'>
+export type Footprint =
+    | FootprintSize
+    | { size: FootprintSize; isFlipped: true }
+    | Pick<CustomShape, 'cells'>
+
+type TypeShape = Pick<LegendType, 'footprint' | 'shape' | 'rotation'>
+
+/** How many steps a type's footprint is turned. An angle from the other kind of map may not be one here */
+export function typeTurns(
+    kind: GridKind,
+    { rotation = 0 }: Pick<LegendType, 'rotation'>,
+): number {
+    const turns = rotation / turnAngle(kind)
+    return Number.isInteger(turns) ? turns : 0
+}
 
 /** A type's own shape, if it has one for this kind of map */
 export function customShapeFor(
@@ -75,25 +98,48 @@ export function customShapeFor(
 }
 
 /** A type's footprint. One with a shape for the other kind of map has nothing to go by, so it's one tile */
-export function typeFootprint(
+export function typeFootprint(kind: GridKind, type: TypeShape): Footprint {
+    const turns = typeTurns(kind, type)
+    if (type.footprint === 'custom') {
+        const shape = customShapeFor(kind, type)
+        return shape ? turnedShape(shape, turns) : 1
+    }
+    const size = type.footprint
+    // Any that can turn at all only has two ways to look
+    const isFlipped = turns % 2 === 1 && canTurn(shapeOf(kind, size))
+    return isFlipped ? { size, isFlipped } : size
+}
+
+/** Which of the usual sizes a type's footprint is, or null for a shape of its own */
+export function pickedSize(
     kind: GridKind,
-    type: Pick<LegendType, 'footprint' | 'shape'>,
-): Footprint {
+    type: TypeShape,
+): FootprintSize | null {
     if (type.footprint !== 'custom') return type.footprint
-    return customShapeFor(kind, type) ?? 1
+    return customShapeFor(kind, type) ? null : 1
+}
+
+/** Whether turning a type's footprint changes anything */
+export function canTurnType(kind: GridKind, type: TypeShape): boolean {
+    return canTurn(ownShape(kind, type))
 }
 
 /** What the shape editor starts with: the type's own shape, or else its footprint */
-export function editableShape(kind: GridKind, type: LegendType): CustomShape {
-    return customShapeFor(kind, type) ?? ownShape(kind, type)
+export function editableShape(kind: GridKind, type: TypeShape): CustomShape {
+    const isWaiting = type.footprint !== 'custom'
+    return (isWaiting && customShapeFor(kind, type)) || ownShape(kind, type)
 }
 
 /** What a type's footprint covers, as a shape of its own */
-export function ownShape(kind: GridKind, type: LegendType): CustomShape {
+export function ownShape(kind: GridKind, type: TypeShape): CustomShape {
+    return shapeOf(kind, typeFootprint(kind, type))
+}
+
+function shapeOf(kind: GridKind, footprint: Footprint): CustomShape {
     const { grid, center } = roomFor(kind, USUAL_REACH)
     return shapeFrom(
         kind,
-        footprintAt(grid, grid.center(center), typeFootprint(kind, type)),
+        footprintAt(grid, grid.center(center), footprint),
         center,
     )
 }
@@ -130,12 +176,20 @@ export function footprintAt(
 ): CellId[] {
     if (typeof footprint === 'number')
         return grid.footprint(footprint, point).map(cellId)
+    if ('size' in footprint)
+        return grid.footprint(footprint.size, point, true).map(cellId)
     const at = grid.cellAt(point)
     if (!at) return []
     return footprint.cells
         .map((id) => grid.carry(parseCellId(id), ANCHOR, at))
         .filter(grid.has)
         .map(cellId)
+}
+
+function isCustom(
+    footprint: Footprint,
+): footprint is Pick<CustomShape, 'cells'> {
+    return typeof footprint === 'object' && 'cells' in footprint
 }
 
 /** The tile of a stamp that its number goes on, or undefined to work out the best one */
@@ -145,8 +199,7 @@ export function stampAnchor(
     footprint: Footprint,
 ): CellId | undefined {
     const at = grid.cellAt(point)
-    const hasAnchor =
-        typeof footprint === 'object' && footprint.cells.includes(ANCHOR_ID)
+    const hasAnchor = isCustom(footprint) && footprint.cells.includes(ANCHOR_ID)
     return at && hasAnchor ? cellId(at) : undefined
 }
 
@@ -166,14 +219,13 @@ export function footprintShape(
     kind: GridKind,
     footprint: Footprint,
 ): FootprintShape {
-    const reach =
-        typeof footprint === 'number'
-            ? USUAL_REACH
-            : Math.max(USUAL_REACH, reachOf(kind, footprint.cells))
+    const reach = isCustom(footprint)
+        ? Math.max(USUAL_REACH, reachOf(kind, footprint.cells))
+        : USUAL_REACH
     const { grid, center } = roomFor(kind, reach)
     const tileCenter = grid.center(center)
     const ids = footprintAt(grid, tileCenter, footprint)
-    if (typeof footprint !== 'number') {
+    if (isCustom(footprint)) {
         return {
             grid,
             cells: new Set(ids),

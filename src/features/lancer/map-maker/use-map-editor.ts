@@ -192,6 +192,9 @@ export type MapEditor = BrushControls & {
     /** Changes the height of every selected object, as part of the same undo step each time */
     editSelectedHeights: (edit: HeightEdit) => void
 
+    /** Turns what Stamp or Draw is about to place, one step to the right, or left with -1 */
+    turn: (by: 1 | -1) => void
+
     /** Uses the current tool at a point. Draw and Erase then follow `drag` until `release` */
     press: (point: LatticePoint, options?: PressOptions) => void
     /**
@@ -849,6 +852,13 @@ export function useMapEditor(
         },
         editSelected,
         editSelectedHeights,
+
+        turn: (by) => {
+            const paints = tool === 'stamp' || tool === 'draw'
+            if (!paints || pasting || placing || stroke.current) return
+            if (brush?.layer === 'object')
+                brushControls.turnLegendType(brush.type, by)
+        },
 
         press,
         startDragging: (from, { adds }) => {

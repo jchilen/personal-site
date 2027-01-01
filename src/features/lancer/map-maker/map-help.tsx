@@ -4,6 +4,7 @@ import {
     MethodologyDialog,
     type Chapter,
 } from '@/components/methodology-dialog'
+import { KeyCap } from './key-cap'
 import { LOWEST_HEIGHT } from './legend'
 import { MAX_HEIGHT, MAX_MAP_SIZE } from './map-state'
 import { EXPORT_TILE_SIZE, heightLabel } from './map-text'
@@ -39,6 +40,11 @@ type Shortcut = {
     does: string
 }
 
+const ROTATE_KEYS: readonly Shortcut[] = [
+    { keys: ['R'], does: 'Rotates the footprint right' },
+    { keys: ['Shift', 'R'], does: 'Rotates the footprint left' },
+]
+
 const SELECT_ACTIONS: readonly Shortcut[] = [
     { keys: [], mouse: 'Double-click', does: 'Selects just that tile' },
     {
@@ -68,6 +74,7 @@ const SELECT_ACTIONS: readonly Shortcut[] = [
         mouse: 'Right-click',
         does: 'Lists everything on that tile, whichever tool is on',
     },
+    ...ROTATE_KEYS,
 ]
 
 const SHORTCUTS: readonly Shortcut[] = [
@@ -77,6 +84,7 @@ const SHORTCUTS: readonly Shortcut[] = [
     { keys: ['Ctrl', 'X'], does: "Cuts what's selected" },
     { keys: ['Ctrl', 'V'], does: 'Pastes the last copy' },
     { keys: ['[', ']'], either: true, does: 'Smaller or bigger eraser' },
+    ...ROTATE_KEYS,
     { keys: ['Esc'], does: 'Clears the selection, or stops pasting' },
     { keys: ['Ctrl', 'Wheel'], does: 'Zooms' },
     { keys: ['Alt', 'Wheel'], does: 'Scrolls up and down' },
@@ -110,9 +118,7 @@ function KeyCaps({ keys, either, mouse }: Omit<Shortcut, 'does'>) {
                                     {either ? ' or ' : ' + '}
                                 </span>
                             )}
-                            <kbd className="inline-block border border-b-2 border-muted-foreground/50 bg-muted/50 px-[7px] py-1 font-heading text-[12.5px] leading-none font-semibold text-foreground">
-                                {key}
-                            </kbd>
+                            <KeyCap>{key}</KeyCap>
                         </Fragment>
                     ))}
                 </span>
@@ -257,6 +263,11 @@ const CHAPTERS: Chapter[] = [
                         <Name>Footprint</Name> is the shape that Stamp and Draw
                         paint with. The last button opens an editor for a shape
                         of your own.
+                    </li>
+                    <li>
+                        <Name>Rotate</Name> turns the footprint 60° at a time
+                        (90° on square maps). <Name>R</Name> and{' '}
+                        <Name>Shift+R</Name> do the same while stamping.
                     </li>
                     <li>
                         <Name>Name</Name> is the title at the top of the

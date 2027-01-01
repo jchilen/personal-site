@@ -1,6 +1,8 @@
 import { useState, type Dispatch } from 'react'
 import type { FootprintSize } from '@/lib/grid/types'
 import { neighborAfterRemoval } from '@/lib/focus'
+import { turnAngle } from './custom-shapes'
+import { LOCK_REASONS } from './lock-reasons'
 import {
     editHeight,
     newCustomZoneType,
@@ -11,7 +13,13 @@ import type { ChangeRecord } from './history'
 import type { MapAction } from './map-reducer'
 import type { CustomZoneType, LegendType, MapDoc } from './map-state'
 import { autoName, heightTitle, titleOf } from './map-text'
-import { findBrush, type Brush, type BrushChoice } from './tools'
+import {
+    canTurnType,
+    findBrush,
+    typeTurns,
+    type Brush,
+    type BrushChoice,
+} from './tools'
 import {
     BUILT_IN_ZONE_IDS,
     customZoneKey,
@@ -41,6 +49,8 @@ export type BrushControls = {
         changes: Partial<Omit<LegendType, 'id'>>,
         run?: number,
     ) => void
+    /** Turns its footprint one step to the right, or left with -1. Each is an undo step */
+    turnLegendType: (type: LegendType, by: 1 | -1) => void
     /** Changes in a row to one type are a single undo step */
     editLegendHeight: (type: LegendType, edit: HeightEdit) => void
     removeLegendType: (type: LegendType) => void
@@ -123,6 +133,16 @@ export function useBrush(
         addToLegend,
         editLegendType: (type, changes, run) =>
             editLegendType(type, changes, runGroup(type, run)),
+        turnLegendType: (type, by) => {
+            if (!doc) return
+            const { kind } = doc.grid
+            if (!canTurnType(kind, type))
+                return announce(LOCK_REASONS.sameAtEveryAngle)
+            const step = turnAngle(kind)
+            const angle = (typeTurns(kind, type) * step + by * step + 360) % 360
+            editLegendType(type, { rotation: angle || undefined })
+            announce(`Rotated to ${angle}°`)
+        },
         editLegendHeight: (type, edit) => {
             const heights = editHeight(type, edit)
             editLegendType(type, heights, `height ${type.id}`)

@@ -84,6 +84,16 @@ function lookOf(shape: CustomShape): string {
     return cells.join(' ')
 }
 
+/** False for a shape that looks the same at every angle */
+export function canTurn(shape: CustomShape): boolean {
+    return lookOf(turnedShape(shape, 1)) !== lookOf(shape)
+}
+
+/** The angle of one step, in degrees */
+export function turnAngle(kind: GridKind): number {
+    return 360 / roomFor(kind, 0).grid.turns
+}
+
 /** True if turning one of them can make it look like the other */
 export function sameWhenTurned(a: CustomShape, b: CustomShape): boolean {
     if (a.kind !== b.kind || a.cells.length !== b.cells.length) return false

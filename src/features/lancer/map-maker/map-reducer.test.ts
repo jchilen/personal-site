@@ -1087,6 +1087,7 @@ describe('legend and zone types', () => {
     const typeSteps: [string, MapAction][] = [
         ['a type’s height', edit({ height: 4, lastNumber: 4 })],
         ['a type’s footprint', edit({ footprint: 3 })],
+        ['a type’s angle', edit({ rotation: 60 })],
         ['a type’s color', edit({ color: '#112233' })],
         ['a type’s name', edit({ name: 'Hab' })],
         ['adding a type', { type: 'addLegendType', legendType: TOWER }],

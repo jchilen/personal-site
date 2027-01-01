@@ -96,8 +96,15 @@ export type Grid = {
     snapPoint: (point: LatticePoint) => LatticePoint
     /** The tiles from one tile to another, both included, with no gaps */
     line: (from: Cell, to: Cell) => Cell[]
-    /** The tiles a stamp or eraser covers at this point, leaving out any that are off the map */
-    footprint: (size: FootprintSize, point: LatticePoint) => Cell[]
+    /**
+     * The tiles a stamp or eraser covers at this point, leaving out any that are off the map. Only the
+     * three hexes of size 2 look any different upside down
+     */
+    footprint: (
+        size: FootprintSize,
+        point: LatticePoint,
+        isFlipped?: boolean,
+    ) => Cell[]
 
     /**
      * Where a tile goes when its group moves so that `from` lands on `to`. Every tile keeps its place in

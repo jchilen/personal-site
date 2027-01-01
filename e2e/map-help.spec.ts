@@ -129,6 +129,8 @@ for (const width of [1280, 375, 320]) {
             /^Ctrl \+ X\s*Cuts what's selected$/,
             /^Ctrl \+ V\s*Pastes the last copy$/,
             /^\[ or \]\s*Smaller or bigger eraser$/,
+            /^R\s*Rotates the footprint right$/,
+            /^Shift \+ R\s*Rotates the footprint left$/,
             /^Esc\s*Clears the selection, or stops pasting$/,
             /^Ctrl \+ Wheel\s*Zooms$/,
             /^Alt \+ Wheel\s*Scrolls up and down$/,
@@ -171,6 +173,8 @@ for (const width of [1280, 320]) {
             /^Ctrl or Shift \+ click\s*Adds an object, or takes it out$/,
             /^Ctrl or Shift \+ drag\s*Adds every object and zone the box touches$/,
             /^Right-click\s*Lists everything on that tile, whichever tool is on$/,
+            /^R\s*Rotates the footprint right$/,
+            /^Shift \+ R\s*Rotates the footprint left$/,
         ])
         // Only the keys are key caps
         await expect(table.locator('kbd')).toHaveText([
@@ -178,6 +182,9 @@ for (const width of [1280, 320]) {
             'Shift',
             'Ctrl',
             'Shift',
+            'R',
+            'Shift',
+            'R',
         ])
         const panel = help.getByRole('tabpanel')
         expect(

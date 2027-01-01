@@ -189,7 +189,7 @@ function PadShape({
                 }}
                 style={{ clipPath: `polygon(${corners})` }}
                 className={cn(
-                    'group/pad relative flex size-6.5 items-center justify-center outline-none',
+                    'group/pad relative flex size-6.5 items-center justify-center outline-none short-desktop:size-6',
                     phoneLayout && 'size-9',
                     isLocked
                         ? lockedClass

@@ -54,7 +54,8 @@ import {
  * - 6: the map has its own background and grid colors
  * - 7: object types have no `flipped`, which a page from before would call a broken file
  * - 8: objects have numbers, so two that look the same can touch. Before, those were one object. They
- *   can also have a border, a stamped one says so, and types can have a custom footprint
+ *   can also have a border, a stamped one says so, and types can have a custom
+ *   footprint and be turned
  */
 export const SAVE_VERSION = 8
 
@@ -88,7 +89,7 @@ export function toSaved(doc: MapDoc): SavedMap {
  * - 1: object types had a `flipped`, which is ignored
  * - 2: they don't
  * - 3: they can have a border, which a page from before would leave out
- * - 4: they can have a custom footprint, which a page from before would call a broken file
+ * - 4: they can have a custom footprint, and be turned, which a page from before would call a broken file
  */
 export const TYPES_VERSION = 4
 
@@ -122,6 +123,7 @@ export function toSavedObjectTypes({ legend }: MapTemplates): SavedTypes {
                 lastNumber,
                 footprint,
                 shape,
+                rotation,
                 border,
             }) => ({
                 name,
@@ -130,6 +132,7 @@ export function toSavedObjectTypes({ legend }: MapTemplates): SavedTypes {
                 lastNumber,
                 footprint,
                 shape,
+                rotation,
                 border,
             }),
         ),
@@ -583,9 +586,14 @@ function readZones(value: unknown, known: KnownCells): MapDoc['zones'] {
     return zones
 }
 
+// On hex maps and square maps
+const ROTATIONS = [60, 90, 120, 180, 240, 270, 300] as const
+
 function readObjectType(type: Fields): ObjectType {
     const footprint = field(type, 'footprint')
     const shape = field(type, 'shape')
+    const rotation = field(type, 'rotation')
+    check(rotation === undefined || isOneOf(rotation, ROTATIONS))
     // One with a custom footprint has to have the shape for it
     check(footprint !== 'custom' || shape !== undefined)
     return {
@@ -593,6 +601,7 @@ function readObjectType(type: Fields): ObjectType {
         footprint:
             footprint === 'custom' ? footprint : readFootprint(footprint),
         ...(shape !== undefined && { shape: readShape(shape) }),
+        ...(rotation !== undefined && { rotation }),
     }
 }
 

@@ -48,6 +48,7 @@ export const LOCK_REASONS = {
         hex: `A custom shape can't go more than ${MAX_SHAPE_REACH} hexes from its dot`,
         square: `A custom shape can't go more than ${MAX_SHAPE_REACH} squares from its dot`,
     },
+    sameAtEveryAngle: 'This shape looks the same at every angle',
     objectTooLong: 'This object is too long to be an object type',
     exporting: 'Exporting…',
 } as const

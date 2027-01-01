@@ -15,6 +15,7 @@ import { PanelHeader } from '@/components/panel-header'
 import { Button } from '@/components/ui/button'
 import { BorderField } from './border-field'
 import { zonesWithoutRoom, type MapCopy } from './clipboard'
+import { turnAngle } from './custom-shapes'
 import { HeightField } from './height-field'
 import { shortcutLabel } from './input-mapping'
 import { LOCK_REASONS } from './lock-reasons'
@@ -26,10 +27,18 @@ import {
 } from './map-state'
 import { autoName, titleOf, severalInText, tileCount } from './map-text'
 import { recolor } from './palette'
+import { RotateField } from './rotate-field'
 import type { Selected } from './selection'
 import { SidePanel } from './side-panel'
 import { ObjectSwatch, ThingSwatch, ZoneSwatch } from './swatches'
-import { customShapeFor, typeFootprint, zoneFootprint } from './tools'
+import {
+    canTurnType,
+    customShapeFor,
+    editableShape,
+    pickedSize,
+    typeTurns,
+    zoneFootprint,
+} from './tools'
 import { TitleField } from './title-field'
 import { ColorField, FootprintField } from './type-fields'
 import type { MapEditor } from './use-map-editor'
@@ -137,7 +146,7 @@ function Details({ children }: { children: ReactNode }) {
     return (
         <div
             className={cn(
-                'flex animate-in flex-col gap-2 duration-200 fade-in-0 short-desktop:gap-1.25',
+                'flex animate-in flex-col gap-2 duration-200 fade-in-0 short-desktop:gap-0.75',
                 reducedMotionClass,
             )}
         >
@@ -318,7 +327,7 @@ function LegendTypeDetails({
     onDelete,
 }: TypeDetailsProps & { type: LegendType }) {
     const { kind } = doc.grid
-    const footprint = typeFootprint(kind, type)
+    const canTurn = canTurnType(kind, type)
     const edit = (changes: Partial<LegendType>, run?: number): void =>
         editor.editLegendType(type, changes, run)
     return (
@@ -341,12 +350,21 @@ function LegendTypeDetails({
             />
             <FootprintField
                 kind={kind}
-                size={typeof footprint === 'number' ? footprint : null}
-                onChange={(footprint) => edit({ footprint })}
+                size={pickedSize(kind, type)}
+                onChange={(footprint) =>
+                    edit({ footprint, rotation: undefined })
+                }
                 custom={{
-                    shape: customShapeFor(kind, type) ?? null,
+                    shape: customShapeFor(kind, type)
+                        ? editableShape(kind, type)
+                        : null,
                     onEdit: () => onEditShape(type),
                 }}
+            />
+            <RotateField
+                angle={canTurn ? typeTurns(kind, type) * turnAngle(kind) : 0}
+                canTurn={canTurn}
+                onTurn={(by) => editor.turnLegendType(type, by)}
             />
             <ColorField
                 layer="object"

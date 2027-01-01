@@ -259,6 +259,10 @@ function goodShape(value: unknown): boolean {
 const goodType = (type: unknown): boolean =>
     goodFill(type) &&
     (type.shape === undefined || goodShape(type.shape)) &&
+    (type.rotation === undefined ||
+        (whole(type.rotation, 1, 359) &&
+            (Number(type.rotation) % 60 === 0 ||
+                Number(type.rotation) % 90 === 0))) &&
     (type.footprint === 'custom'
         ? type.shape !== undefined
         : whole(type.footprint, 1, 5))
@@ -449,6 +453,9 @@ const VALUES: readonly Json[] = [
     5,
     6,
     50,
+    60,
+    90,
+    360,
     51,
     99,
     100,
@@ -496,6 +503,7 @@ const VALUES: readonly Json[] = [
 const KEYS = [
     'border',
     'name',
+    'rotation',
     'id',
     'color',
     'extra',

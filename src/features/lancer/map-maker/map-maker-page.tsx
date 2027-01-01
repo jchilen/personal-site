@@ -42,6 +42,7 @@ import {
 import { LegendZonesPanel } from './map-panels'
 import {
     hasContent,
+    sameShape,
     type CustomZoneType,
     type GridSize,
     type LegendType,
@@ -404,6 +405,8 @@ export function MapMakerPage() {
         paste: editor.paste,
         smaller: () => editor.stepEraserSize(-1),
         bigger: () => editor.stepEraserSize(1),
+        turnLeft: () => editor.turn(-1),
+        turnRight: () => editor.turn(1),
         cancel: editor.cancel,
     })
 
@@ -609,10 +612,19 @@ export function MapMakerPage() {
                     start={editableShape(doc.grid.kind, shapeType)}
                     color={shapeType.color}
                     onUse={(shape) => {
-                        editor.editLegendType(shapeType, {
-                            footprint: 'custom',
-                            shape,
-                        })
+                        const isSame =
+                            shapeType.footprint === 'custom' &&
+                            sameShape(
+                                shape,
+                                editableShape(doc.grid.kind, shapeType),
+                            )
+                        // It was drawn at the angle it's at now, so that's its new 0°
+                        if (!isSame)
+                            editor.editLegendType(shapeType, {
+                                footprint: 'custom',
+                                shape,
+                                rotation: undefined,
+                            })
                         setDialog(null)
                     }}
                 />
