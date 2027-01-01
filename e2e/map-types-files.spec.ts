@@ -107,6 +107,9 @@ const load = (page: Page, kind: Kind, content: object | string) =>
 async function expectRefused(page: Page, message: string): Promise<void> {
     const error = page.getByRole('alertdialog')
     await expect(error).toHaveAccessibleName(message)
+    // On a phone it opens over the drawer, which still takes Escape until the message can be clicked.
+    // A trial click waits for that without clicking
+    await error.getByRole('button', { name: 'Close' }).click({ trial: true })
     await page.keyboard.press('Escape')
     await expect(error).toHaveCount(0)
 }
