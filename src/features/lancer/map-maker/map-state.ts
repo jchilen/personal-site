@@ -2,7 +2,12 @@ import { hexRowsEvenGrid } from '@/lib/grid/hex-rows-even'
 import { squareGrid } from '@/lib/grid/square'
 import type { CellId, FootprintSize, Grid } from '@/lib/grid/types'
 import { GRID_LINE_COLOR, MAP_BACKGROUND, OBJECT_PALETTE } from './palette'
-import type { BuiltInZoneId, CustomZone, ZoneKey } from './zones'
+import {
+    BUILT_IN_ZONE_IDS,
+    type BuiltInZoneId,
+    type CustomZone,
+    type ZoneKey,
+} from './zones'
 
 export const GRID_KINDS = ['hex', 'square'] as const
 export type GridKind = (typeof GRID_KINDS)[number]
@@ -86,13 +91,12 @@ export type MapContent = {
 export type MapTemplates = {
     legend: readonly LegendType[]
     customZoneTypes: readonly CustomZoneType[]
-    /** Built-in zones' footprints, for Stamp and Draw. A zone that isn't listed uses size 1. Undo doesn't cover these */
+    /** Built-in zones' footprints, for Stamp and Draw. A zone that isn't listed uses size 1 */
     zoneStampSizes: Partial<Record<BuiltInZoneId, FootprintSize>>
 }
 
 /** What undo covers */
-export type UndoableMap = MapContent &
-    Pick<MapTemplates, 'legend' | 'customZoneTypes'>
+export type UndoableMap = MapContent & MapTemplates
 
 // The most of each that a map can have. Far more than anyone needs, and few enough that a map always
 // loads quickly and fits in a file the page will open
@@ -232,6 +236,13 @@ export function sameCustomZoneTypes(
     b: readonly CustomZoneType[],
 ): boolean {
     return sameList(a, b, sameCustomZoneType)
+}
+
+export function sameZoneStampSizes(
+    a: MapTemplates['zoneStampSizes'],
+    b: MapTemplates['zoneStampSizes'],
+): boolean {
+    return BUILT_IN_ZONE_IDS.every((id) => (a[id] ?? 1) === (b[id] ?? 1))
 }
 
 /** True when there's nothing for "Reset legend" to reset */

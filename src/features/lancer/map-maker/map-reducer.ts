@@ -90,8 +90,8 @@ export type ContentAction =
       }
 
 /**
- * Changes to the legend and zone types, which never touch the map. Each is one undo step, except for
- * built-in zones' footprints. `group` works like it does for tiles
+ * Changes to the legend and zone types, which never touch the map. Each is one undo step. `group`
+ * works like it does for tiles
  */
 export type TemplateAction =
     | { type: 'addLegendType'; legendType: LegendType }
@@ -114,6 +114,8 @@ export type TemplateAction =
           group?: string
       }
     | { type: 'removeCustomZoneType'; id: string }
+    // A built-in zone's footprint for Stamp and Draw
+    | { type: 'setZoneStampSize'; zone: BuiltInZoneId; size: FootprintSize }
     // Back to the default legend, with no custom zone types
     | { type: 'resetLegend' }
 
@@ -122,8 +124,6 @@ type UndoableAction = ContentAction | TemplateAction
 export type MapAction =
     | ContentAction
     | TemplateAction
-    // A built-in zone's footprint for Stamp and Draw. Undo doesn't cover it
-    | { type: 'setZoneStampSize'; zone: BuiltInZoneId; size: FootprintSize }
     // Starts empty, but keeps the current legend and zone types
     | { type: 'newMap'; grid: GridSize }
     | { type: 'loadMap'; doc: MapDoc }
@@ -171,6 +171,7 @@ const STEP_KINDS: Record<UndoableAction['type'], StepKind> = {
     addCustomZoneTypes: 'custom zone change',
     editCustomZoneType: 'custom zone change',
     removeCustomZoneType: 'custom zone change',
+    setZoneStampSize: 'zone change',
     resetLegend: 'reset',
 }
 
@@ -431,6 +432,14 @@ function changeDoc(doc: MapDoc, action: UndoableAction): MapDoc {
                     (type) => type.id !== action.id,
                 ),
             }
+        case 'setZoneStampSize':
+            return {
+                ...doc,
+                zoneStampSizes: {
+                    ...doc.zoneStampSizes,
+                    [action.zone]: action.size,
+                },
+            }
         case 'resetLegend':
             return { ...doc, legend: DEFAULT_LEGEND, customZoneTypes: [] }
         default:
@@ -499,11 +508,6 @@ export function mapReducer(state: MapState, action: MapAction): MapState {
             return result.map === doc
                 ? state
                 : { ...state, doc: result.map, history: result.history }
-        }
-        case 'setZoneStampSize': {
-            const { zone, size } = action
-            const zoneStampSizes = { ...doc.zoneStampSizes, [zone]: size }
-            return { ...state, doc: { ...doc, zoneStampSizes } }
         }
         default: {
             const kind = STEP_KINDS[action.type]

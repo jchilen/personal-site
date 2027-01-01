@@ -1,5 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react'
-import { IconChevronDown } from '@tabler/icons-react'
+import { useId, useMemo, useState } from 'react'
 import { cn } from 'cn'
 import { Input as NumberInput, NumberField } from 'react-aria-components'
 import { lockedButtonClass, numberInputClass } from '@/components/field-styles'
@@ -15,7 +14,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog'
-import { scrollBehavior } from '@/lib/motion'
 import type { ResizeChange } from '@/lib/grid/types'
 import type { MapObject, ZoneArea } from './derive'
 import { LOCK_REASONS, mapFullReason, mapSmallestReason } from './lock-reasons'
@@ -105,13 +103,6 @@ function ResizeForm({ doc, objects, areas, onResize }: ResizeFormProps) {
         return needsShift && !change.shift ? LOCK_REASONS.noShift : null
     }
     const lockedReason = lockReason()
-    const shiftRef = useRef<HTMLDivElement>(null)
-
-    function goToShift(): void {
-        const slot = shiftRef.current
-        slot?.querySelector('button')?.focus({ preventScroll: true })
-        slot?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
-    }
 
     function changeSide(side: ResizeSide, value: number): void {
         setChange((last) => ({ ...last, [side]: value }))
@@ -153,7 +144,6 @@ function ResizeForm({ doc, objects, areas, onResize }: ResizeFormProps) {
                 </p>
                 {canShift && (
                     <Collapsible
-                        ref={shiftRef}
                         open={needsShift}
                         // Its space is always there. The margin is what the pinned area can grow by
                         className="mb-11 min-h-46 sm:mb-1 lg:mt-5 lg:mb-0"
@@ -181,20 +171,6 @@ function ResizeForm({ doc, objects, areas, onResize }: ResizeFormProps) {
                             role="status"
                             className="mt-1 mb-2 flex min-h-5 flex-col gap-1 lg:my-5 lg:min-h-21"
                         >
-                            {/* The shift choice can be out of view here, and touch screens don't show
-                                the lock reason. In the wide layout it's always in view */}
-                            {lockedReason === LOCK_REASONS.noShift && (
-                                <Button
-                                    type="button"
-                                    variant="link"
-                                    onClick={goToShift}
-                                    // 24px to tap, in the 20px line
-                                    className="-my-0.5 h-6 justify-start gap-0.5 self-start p-0 font-sans text-sm font-normal tracking-normal text-primary normal-case lg:hidden"
-                                >
-                                    {LOCK_REASONS.noShift}
-                                    <IconChevronDown aria-hidden="true" />
-                                </Button>
-                            )}
                             {losingCount > 0 && (
                                 <p className="text-destructive">
                                     {losingTiles(

@@ -137,7 +137,7 @@ const TOOLS = [
         tool: 'erase',
         label: 'Erase',
         icon: IconEraser,
-        does: 'Remove tiles while you drag',
+        does: 'Remove objects and zones while you drag',
     },
 ] as const
 

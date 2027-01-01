@@ -4,10 +4,12 @@ import {
     sameFill,
     sameLegend,
     sameMapColors,
+    sameZoneStampSizes,
     type CustomZoneType,
     type GridSize,
     type LegendType,
     type MapColors,
+    type MapTemplates,
     type TileFill,
     type UndoableMap,
 } from './map-state'
@@ -30,6 +32,7 @@ export type StepKind =
     | 'map colors'
     | 'object type change'
     | 'custom zone change'
+    | 'zone change'
     | 'reset'
 
 type BeforeAfter<T> = { before: T; after: T }
@@ -47,6 +50,7 @@ export type ChangeRecord = {
     /** Whole lists, which share every type that didn't change */
     legend?: BeforeAfter<readonly LegendType[]>
     customZoneTypes?: BeforeAfter<readonly CustomZoneType[]>
+    zoneStampSizes?: BeforeAfter<MapTemplates['zoneStampSizes']>
     tiles: ReadonlyMap<CellId, BeforeAfter<TileFill | undefined>>
     /** For each zone type, the tiles it gained (true) or lost (false) */
     zones: ReadonlyMap<ZoneKey, ReadonlyMap<CellId, boolean>>
@@ -121,11 +125,16 @@ export function recordChanges(
         before.customZoneTypes,
         after.customZoneTypes,
     )
+    const newStampSizes = !sameZoneStampSizes(
+        before.zoneStampSizes,
+        after.zoneStampSizes,
+    )
     if (
         sameSize &&
         !recolored &&
         !newLegend &&
         !newZoneTypes &&
+        !newStampSizes &&
         tiles.size === 0 &&
         zones.size === 0
     )
@@ -143,6 +152,12 @@ export function recordChanges(
             customZoneTypes: {
                 before: before.customZoneTypes,
                 after: after.customZoneTypes,
+            },
+        }),
+        ...(newStampSizes && {
+            zoneStampSizes: {
+                before: before.zoneStampSizes,
+                after: after.zoneStampSizes,
             },
         }),
         tiles,
@@ -179,6 +194,7 @@ function applyRecord<T extends UndoableMap>(
         colors: record.colors?.[side] ?? map.colors,
         legend: record.legend?.[side] ?? map.legend,
         customZoneTypes: record.customZoneTypes?.[side] ?? map.customZoneTypes,
+        zoneStampSizes: record.zoneStampSizes?.[side] ?? map.zoneStampSizes,
         tiles,
         zones,
     }

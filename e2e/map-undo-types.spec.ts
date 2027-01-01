@@ -136,6 +136,22 @@ test.describe('in the desktop layout', () => {
         await expect(brush(page, 'Smoke')).toBeChecked()
     })
 
+    test('a built-in zone’s footprint is a step, and the zone stays picked', async ({
+        page,
+    }) => {
+        await openMap(page, MAP)
+        await brush(page, 'EZ, Extraction Zone').click()
+        await footprint(page, '9 squares').click()
+        await footprint(page, '4 squares').click()
+        await undo(page, 'zone change')
+        await expect(footprint(page, '9 squares')).toBeChecked()
+        await undo(page, 'zone change')
+        await expect(footprint(page, '1 square')).toBeChecked()
+        await expect(brush(page, 'EZ, Extraction Zone')).toBeChecked()
+        await redo(page, 'zone change')
+        await expect(footprint(page, '9 squares')).toBeChecked()
+    })
+
     test('undo brings back deleted types, and the ones a reset removed', async ({
         page,
     }) => {

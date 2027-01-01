@@ -40,7 +40,7 @@ test.describe('with a mouse', () => {
             ['Stamp', 'Place one footprint per click'],
             ['Draw', 'Paint while you drag'],
             ['Select', 'Select, edit, and move things on the map'],
-            ['Erase', 'Remove tiles while you drag'],
+            ['Erase', 'Remove objects and zones while you drag'],
             ['Guide', 'Place a crosshair that snaps in place'],
         ]) {
             await tool(page, name).hover()

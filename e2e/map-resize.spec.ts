@@ -691,42 +691,23 @@ test('on a phone, the size and the warnings stay in view with Resize', async ({
     }
 })
 
-test('on a phone, the pinned area leads to the shift choice', async ({
+test('on a phone, only the locked button asks for a shift direction', async ({
     page,
 }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     // Nothing on the half hexes, so the shift cuts nothing
     await openMap(page, mapOf('hex', TRIANGLE))
     await openResize(page)
-    const link = dialog(page).getByRole('button', {
-        name: 'Pick a shift direction before resizing',
-    })
     const newSize = dialog(page).getByText('New size')
-    const left = direction(page, 'Left')
-    await expect(link).toHaveCount(0)
     const before = await centerOf(newSize)
     await dialog(page).getByRole('button', { name: 'Increase top' }).click()
-    await expect(link).toBeVisible()
+    await expect(apply(page)).toHaveText('Pick left or right first')
+    await expect(dialog(page).getByText('Pick')).toHaveCount(1)
+    await expect(dialog(page).getByRole('status')).toBeEmpty()
     expect((await centerOf(newSize))[1]).toBeCloseTo(before[1], 0)
-    // Behind the pinned area
-    const pinnedTop = (await newSize.boundingBox())?.y ?? 0
-    expect((await centerOf(left))[1]).toBeGreaterThan(pinnedTop)
-
-    // At its spot on screen, since a locator's click can scroll the dialog itself
-    await page.mouse.click(...(await centerOf(link)))
-    await expect(left).toBeFocused()
-    await expect
-        .poll(async () => {
-            const note = await dialog(page)
-                .getByText('An odd number')
-                .boundingBox()
-            return (note?.y ?? 0) + (note?.height ?? 0)
-        })
-        .toBeLessThan(pinnedTop)
-    await expect(left).toBeInViewport({ ratio: 1 })
 
     await direction(page, 'Right').click()
-    await expect(link).toHaveCount(0)
+    await expect(apply(page)).toHaveText('Resize')
     await expect(dialog(page).getByRole('status')).toBeEmpty()
     await expect(apply(page)).toHaveAttribute('aria-disabled', 'false')
 })

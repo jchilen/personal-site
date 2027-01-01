@@ -790,8 +790,8 @@ describe('legend and zone types', () => {
     }
     const FIRE_TYPE: CustomZoneType = { id: 'f', ...FIRE, stampSize: 1 }
     const types = (state: MapState) => {
-        const { legend, customZoneTypes } = docOf(state)
-        return { legend, customZoneTypes }
+        const { legend, customZoneTypes, zoneStampSizes } = docOf(state)
+        return { legend, customZoneTypes, zoneStampSizes }
     }
     const edit = (changes: Partial<LegendType>, group?: string): MapAction => ({
         type: 'editLegendType',
@@ -825,6 +825,10 @@ describe('legend and zone types', () => {
             },
         ],
         ['deleting a zone', { type: 'removeCustomZoneType', id: 'f' }],
+        [
+            'a built-in zone’s footprint',
+            { type: 'setZoneStampSize', zone: 'EZ', size: 3 },
+        ],
         ['loading zones', { type: 'addCustomZoneTypes', types: [SMOKE] }],
         ['resetting', { type: 'resetLegend' }],
     ]
@@ -885,15 +889,16 @@ describe('legend and zone types', () => {
         expect(after(fresh, { type: 'addLegendTypes', types: [] })).toBe(fresh)
     })
 
-    test('a built-in zone’s footprint isn’t a step, and undo leaves it alone', () => {
-        const state = after(withTypes, edit({ name: 'Hab' }), {
+    test('a built-in zone’s footprint set to what it already is adds no step', () => {
+        const set = (size: 1 | 3): MapAction => ({
             type: 'setZoneStampSize',
             zone: 'EZ',
-            size: 3,
+            size,
         })
-        const undone = after(state, { type: 'undo' })
-        expect(types(undone)).toEqual(types(withTypes))
-        expect(docOf(undone).zoneStampSizes).toEqual({ EZ: 3 })
+        // One tile until it's changed
+        expect(after(withTypes, set(1))).toBe(withTypes)
+        const wide = after(withTypes, set(3))
+        expect(after(wide, set(3))).toBe(wide)
     })
 
     test('editing or deleting a type leaves placed pieces alone', () => {
