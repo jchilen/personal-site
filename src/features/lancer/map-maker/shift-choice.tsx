@@ -13,20 +13,30 @@ type ShiftChoiceProps = {
     /** Null until one is picked */
     value: ShiftDirection | null
     onChange: (direction: ShiftDirection) => void
+    /** Goes up to highlight it again. 0 is no highlight */
+    highlight: number
 }
 
 /** Which way a hex map moves when its top row changes. Its border is gold until one is picked */
-export function ShiftChoice({ value, onChange }: ShiftChoiceProps) {
+export function ShiftChoice({ value, onChange, highlight }: ShiftChoiceProps) {
     const titleId = useId()
     const noteId = useId()
     return (
         <div
             data-testid="shift-choice"
             className={cn(
-                'flex flex-col gap-2 border p-3',
+                'relative flex flex-col gap-2 border p-3',
                 value === null && 'border-primary',
             )}
         >
+            {highlight > 0 && (
+                <span
+                    key={highlight}
+                    data-testid="shift-highlight"
+                    // The wide layout always has the choice in view
+                    className="pointer-events-none absolute inset-0 animate-highlight motion-reduce:animate-none lg:hidden"
+                />
+            )}
             <p
                 id={titleId}
                 className="font-heading leading-tight font-semibold"

@@ -706,6 +706,31 @@ test('on a phone, only the locked button asks for a shift direction', async ({
     await expect(dialog(page).getByRole('status')).toBeEmpty()
     expect((await centerOf(newSize))[1]).toBeCloseTo(before[1], 0)
 
+    // The choice is out of view, and only a tap on the button goes to it
+    const note = dialog(page).getByText('An odd number')
+    const isClear = async (): Promise<boolean> => {
+        const [end, pinned] = await Promise.all([
+            note.boundingBox(),
+            newSize.boundingBox(),
+        ])
+        return (end?.y ?? 0) + (end?.height ?? 0) < (pinned?.y ?? 0)
+    }
+    expect(await isClear()).toBe(false)
+    const highlight = page.getByTestId('shift-highlight')
+    await expect(highlight).toHaveCount(0)
+    // At its spot on screen, since a locator's click can scroll the dialog itself
+    await page.mouse.click(...(await centerOf(apply(page))))
+    await expect(highlight).toHaveCSS('animation-name', 'highlight')
+    await expect.poll(isClear).toBe(true)
+    await expect(shiftChoice(page)).toBeInViewport({ ratio: 1 })
+    await expect(apply(page)).toHaveText('Pick left or right first')
+
+    // The highlight doesn't come back with the choice
+    await change(page, { Top: '2' })
+    await change(page, { Top: '3' })
+    await expect(shiftChoice(page)).toBeVisible()
+    await expect(highlight).toHaveCount(0)
+
     await direction(page, 'Right').click()
     await expect(apply(page)).toHaveText('Resize')
     await expect(dialog(page).getByRole('status')).toBeEmpty()

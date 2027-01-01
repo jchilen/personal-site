@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { cn } from 'cn'
 import { Input as NumberInput, NumberField } from 'react-aria-components'
 import { lockedButtonClass, numberInputClass } from '@/components/field-styles'
@@ -15,6 +15,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog'
 import type { ResizeChange } from '@/lib/grid/types'
+import { scrollBehavior } from '@/lib/motion'
 import type { MapObject, ZoneArea } from './derive'
 import { LOCK_REASONS, mapFullReason, mapSmallestReason } from './lock-reasons'
 import { gridFor, type MapContent } from './map-state'
@@ -103,9 +104,22 @@ function ResizeForm({ doc, objects, areas, onResize }: ResizeFormProps) {
         return needsShift && !change.shift ? LOCK_REASONS.noShift : null
     }
     const lockedReason = lockReason()
+    const shiftRef = useRef<HTMLDivElement>(null)
+    const [shiftHighlight, setShiftHighlight] = useState(0)
+
+    /** The shift choice can be out of view on phones, so the locked button leads to it */
+    function showShiftChoice(): void {
+        shiftRef.current?.scrollIntoView({
+            block: 'nearest',
+            behavior: scrollBehavior(),
+        })
+        setShiftHighlight((count) => count + 1)
+    }
 
     function changeSide(side: ResizeSide, value: number): void {
         setChange((last) => ({ ...last, [side]: value }))
+        // Otherwise it would show again when the choice comes back
+        setShiftHighlight(0)
     }
 
     const { width, height } = grid.pixelSize(EXPORT_TILE_SIZE)
@@ -144,6 +158,7 @@ function ResizeForm({ doc, objects, areas, onResize }: ResizeFormProps) {
                 </p>
                 {canShift && (
                     <Collapsible
+                        ref={shiftRef}
                         open={needsShift}
                         // Its space is always there. The margin is what the pinned area can grow by
                         className="mb-11 min-h-46 sm:mb-1 lg:mt-5 lg:mb-0"
@@ -151,6 +166,7 @@ function ResizeForm({ doc, objects, areas, onResize }: ResizeFormProps) {
                         <CollapsibleContent className={fadeClass}>
                             <ShiftChoice
                                 value={change.shift ?? null}
+                                highlight={shiftHighlight}
                                 onChange={(shift) =>
                                     setChange((last) => ({ ...last, shift }))
                                 }
@@ -194,6 +210,10 @@ function ResizeForm({ doc, objects, areas, onResize }: ResizeFormProps) {
                                 aria-disabled={lockedReason !== null}
                                 onClick={() => {
                                     if (!lockedReason) onResize(change)
+                                    else if (
+                                        lockedReason === LOCK_REASONS.noShift
+                                    )
+                                        showShiftChoice()
                                 }}
                                 className={cn(
                                     'w-full lg:mt-auto',

@@ -189,6 +189,18 @@
     }
     --animate-flash: flash 1s ease-out both;
 
+    /* A gold tint that holds while the page scrolls to it, then fades */
+    @keyframes highlight {
+        0%,
+        50% {
+            background-color: --alpha(var(--primary) / 30%);
+        }
+        100% {
+            background-color: transparent;
+        }
+    }
+    --animate-highlight: highlight 1.5s ease-out both;
+
     /* Slides a selection's dashes along by one dash and one gap */
     @keyframes marching-ants {
         to {
