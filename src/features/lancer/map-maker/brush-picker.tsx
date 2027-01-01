@@ -37,10 +37,17 @@ import {
     type CustomZoneType,
     type LegendType,
     type MapDoc,
+    type Height,
 } from './map-state'
-import { footprintLabel, titleOf, zoneTitle, type TypesKind } from './map-text'
+import {
+    footprintLabel,
+    titleOf,
+    zoneTitle,
+    type TypesKind,
+    heightLabel,
+} from './map-text'
 import { solidColor } from './palette'
-import { FootprintIcon, ObjectSwatch } from './swatches'
+import { FootprintIcon, TypeSwatch } from './swatches'
 import { IconButton } from './toolbar-parts'
 import { typeFootprint, type Brush, type BrushChoice } from './tools'
 import { TrashButton } from './trash-button'
@@ -296,6 +303,7 @@ export function BrushPicker({
                                         onDelete={() => deleteType(type)}
                                         showsTrash={showsTrash(value)}
                                         className={appearClass}
+                                        buttonClassName="right-13"
                                     >
                                         <ToggleGroup.Item
                                             ref={rowRef(value)}
@@ -304,12 +312,12 @@ export function BrushPicker({
                                             className={cn(
                                                 choiceItemClass,
                                                 focusClass,
-                                                'flex h-auto w-full items-center gap-3 border-transparent py-2 pr-10 pl-3 text-left',
+                                                'flex h-auto w-full items-center gap-3 border-transparent px-3 py-2 text-left',
                                             )}
                                         >
-                                            <ObjectSwatch
+                                            <TypeSwatch
                                                 kind={grid.kind}
-                                                {...type}
+                                                type={type}
                                             />
                                             <span className="flex min-w-0 flex-col">
                                                 <span className="text-sm font-semibold wrap-break-word text-foreground">
@@ -325,6 +333,7 @@ export function BrushPicker({
                                                     )}
                                                 </span>
                                             </span>
+                                            <HeightBox height={type.height} />
                                         </ToggleGroup.Item>
                                     </DeletableRow>
                                 )
@@ -484,6 +493,22 @@ export function BrushPicker({
                 </div>
             )}
         </div>
+    )
+}
+
+/** Leaves room before it for the row's trash can */
+function HeightBox({ height }: { height: Height }) {
+    return (
+        <span className="ml-auto flex shrink-0 flex-col items-center gap-0.5 pl-6">
+            <span className="pl-[0.15em] font-heading text-[8px] leading-none tracking-[0.15em] text-muted-foreground uppercase">
+                Height
+            </span>{' '}
+            <Hint label="Height">
+                <span className="min-w-9 border px-1 text-center font-heading text-sm leading-5 font-semibold text-foreground">
+                    {heightLabel(height)}
+                </span>
+            </Hint>
+        </span>
     )
 }
 

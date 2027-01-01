@@ -34,7 +34,10 @@ function mapOf(kind: 'hex' | 'square') {
 const CORNERS = { hex: 6, square: 4 }
 type Kind = keyof typeof CORNERS
 
-/** Checks the shape of every badge inside, which is only a picture, so it has no role or name */
+/**
+ * Checks the shape of the tiles in every badge inside, which is only a picture, so it has no role or name.
+ * Objects show their footprint, where each tile is a line from corner to corner
+ */
 async function expectBadges(
     inside: Locator,
     kind: Kind,
@@ -43,12 +46,19 @@ async function expectBadges(
     await expect
         .poll(() =>
             inside
-                .locator('svg[viewBox$="30"], svg[viewBox$="33"]')
+                .locator(
+                    'svg[viewBox$="30"], svg[viewBox$="33"], [data-testid="shape-icon"]',
+                )
                 .evaluateAll((badges) =>
                     badges.map(
                         (badge) =>
                             badge.querySelector('polygon')?.points
-                                .numberOfItems,
+                                .numberOfItems ??
+                            badge
+                                .querySelector('path')
+                                ?.getAttribute('d')
+                                ?.split('Z')[0]
+                                .split('L').length,
                     ),
                 ),
         )

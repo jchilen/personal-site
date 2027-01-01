@@ -503,3 +503,66 @@ test('square maps turn by 90°', async ({ page, isMobile }) => {
     await page.mouse.click(...(await spot(area, 5, 4)))
     await expectObjects(page, [['5,4', '5,5', '5,6', '4,4']])
 })
+
+test('each object in the list shows its footprint and its height', async ({
+    page,
+    isMobile,
+}) => {
+    const look = { ...WALL, name: undefined }
+    const heights = [
+        ['Height 12', 12, '12'],
+        ['Height −6', -6, '−6'],
+        ['Height −99', -99, '−99'],
+        ['Height −½', 'negativeHalf', '−½'],
+        ['Height ∞', 'infinite', '∞'],
+    ] as const
+    await openMap(page, {
+        ...mapWith(),
+        legend: [
+            { ...WALL, id: 'hook', footprint: 'custom', shape: HOOK },
+            ...heights.map(([, height], i) => ({
+                ...look,
+                id: `${i}`,
+                height,
+                lastNumber: height === 'infinite' ? 1 : height,
+                footprint: 3,
+            })),
+        ],
+    })
+    if (isMobile) await button(page, 'Wall Objects').click()
+    const objects = page.getByRole('radiogroup', { name: 'Objects' })
+    for (const [name, , shown] of heights) {
+        const row = objects.getByRole('radio', { name: `${name} 7 hexes` })
+        const box = row.getByText(shown, { exact: true })
+        await expect(box).toBeVisible()
+        // It fits, without being cut off or running into the edge of its box
+        expect(
+            await box.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true)
+        await expect(row.getByText('Height', { exact: true })).toBeVisible()
+    }
+
+    const hook = objects.getByRole('radio', { name: 'Wall' })
+    const icon = hook.getByTestId('shape-icon')
+    const tiles = (): Promise<number> =>
+        icon
+            .locator('path')
+            .evaluate(
+                (el) => (el.getAttribute('d')?.split('Z').length ?? 0) - 1,
+            )
+    await expect.poll(tiles).toBe(4)
+    // And no number in it
+    await expect(icon.locator('text')).toHaveCount(0)
+    await expectNoAxeViolations(page)
+    if (isMobile) return
+
+    // It turns along with the footprint, here and in the panel's title
+    const before = (await icon.locator('path').getAttribute('d')) ?? ''
+    await button(page, 'Rotate right').click()
+    await expect(icon.locator('path')).not.toHaveAttribute('d', before)
+    await expect.poll(tiles).toBe(4)
+    await expect(page.getByTestId('shape-icon')).toHaveCount(7)
+
+    await hook.getByText('33', { exact: true }).hover()
+    await expect(page.getByRole('tooltip')).toHaveText('Height')
+})

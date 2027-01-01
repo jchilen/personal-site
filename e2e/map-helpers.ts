@@ -71,10 +71,11 @@ export function tool(page: Page, name: string): Locator {
         .getByRole('button', { name, exact: true })
 }
 
+/** Something to paint with, by how its name starts. After that, objects say their size and height */
 export function brush(page: Page, name: string): Locator {
     return page
         .getByRole('group', { name: 'Brush' })
-        .getByRole('radio', { name })
+        .getByRole('radio', { name: new RegExp(`^${name}`) })
 }
 
 export async function expectSays(

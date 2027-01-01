@@ -42,7 +42,7 @@ import { recolor, REMOVAL_COLOR } from './palette'
 import { RotateField } from './rotate-field'
 import type { Selected } from './selection'
 import { SidePanel } from './side-panel'
-import { ObjectSwatch, ThingSwatch, ZoneSwatch } from './swatches'
+import { SelectedSwatch, TypeSwatch, ZoneSwatch } from './swatches'
 import {
     canTurnType,
     customShapeFor,
@@ -402,7 +402,9 @@ function LegendTypeDetails({
     return (
         <Details>
             <Heading
-                swatch={<ObjectSwatch kind={kind} {...type} />}
+                swatch={
+                    <TypeSwatch kind={kind} type={type} className="size-7" />
+                }
                 title={
                     <TitleField
                         inputRef={nameRef}
@@ -596,11 +598,12 @@ function SeveralDetails(props: SelectionDetailsProps) {
 
 function TilesDetails(props: SelectionDetailsProps) {
     const { doc, selected, onDeleteSelected } = props
-    const [{ thing, cells }] = selected
+    const [only] = selected
+    const { thing, cells } = only
     return (
         <Details>
             <Heading
-                swatch={<ThingSwatch kind={doc.grid.kind} thing={thing} />}
+                swatch={<SelectedSwatch size={doc.grid} selected={only} />}
                 title={`${tileCount(cells.size)} selected`}
                 note={
                     thing.layer === 'object'
@@ -621,7 +624,8 @@ function TilesDetails(props: SelectionDetailsProps) {
 function WholeDetails(props: SelectionDetailsProps) {
     const { doc, editor, selected, phoneLayout } = props
     const { onDeleteSelected, onApplyRotation } = props
-    const [{ thing }] = selected
+    const [only] = selected
+    const { thing } = only
     const { rotating } = editor
     const rotateRef = useRef<HTMLDivElement>(null)
     // Half of a phone's drawer only has room for this and what comes under it. Only when it starts, so
@@ -630,7 +634,7 @@ function WholeDetails(props: SelectionDetailsProps) {
     useEffect(() => {
         if (needsRoom) rotateRef.current?.scrollIntoView({ block: 'start' })
     }, [needsRoom])
-    const swatch = <ThingSwatch kind={doc.grid.kind} thing={thing} />
+    const swatch = <SelectedSwatch size={doc.grid} selected={only} />
 
     if (thing.layer === 'object') {
         const { object } = thing

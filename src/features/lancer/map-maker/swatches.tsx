@@ -1,13 +1,21 @@
 import { useId } from 'react'
 import { cn } from 'cn'
 import { cellId, parseCellId } from '@/lib/grid/cells'
+import { insetTilesPath } from '@/lib/grid/outline'
+import type { CellId, Grid } from '@/lib/grid/types'
 import { CheckerPattern } from './checker-pattern'
 import { CHECKER_SIZE } from './checkered'
-import type { GridKind, TileFill } from './map-state'
+import {
+    gridFor,
+    type GridKind,
+    type GridSize,
+    type LegendType,
+    type TileFill,
+} from './map-state'
 import { heightLabel } from './map-text'
 import { numberColor, opacityOf, solidColor } from './palette'
-import type { Thing } from './selection'
-import { footprintShape, type Footprint } from './tools'
+import type { Selected, Thing } from './selection'
+import { footprintShape, typeFootprint, type Footprint } from './tools'
 import { zoneLook, type ZoneKey } from './zones'
 
 // The shape of the map's tiles. Both are as wide, so a number has the same room
@@ -63,6 +71,69 @@ export function ObjectSwatch({
     )
 }
 
+const SHAPE_SIZE = 32
+// So that a single tile is a good size, without looking as large as a big shape
+const SHAPE_TILES_ACROSS = 1.7
+// With more tiles than this across, the gaps between them are too thin to draw
+const MOST_TILES_WITH_GAPS = 12
+
+/** Some tiles in an object's color */
+function ShapeSwatch({
+    grid,
+    cells,
+    color,
+    className,
+}: {
+    grid: Grid
+    cells: ReadonlySet<CellId>
+    color: string
+    className?: string
+}) {
+    const checker = useId()
+    const opacity = opacityOf(color)
+    const { left, top, width, height } = boundsOf(grid, [...cells])
+    const across = Math.max(SHAPE_TILES_ACROSS, width, height)
+    const tileSize = SHAPE_SIZE / across
+    const d = insetTilesPath(
+        grid,
+        cells,
+        tileSize,
+        across > MOST_TILES_WITH_GAPS ? 1 : ICON_TILE_FILL,
+    )
+    const x = (left + width / 2) * tileSize - SHAPE_SIZE / 2
+    const y = (top + height / 2) * tileSize - SHAPE_SIZE / 2
+    return (
+        <svg
+            viewBox={`${x} ${y} ${SHAPE_SIZE} ${SHAPE_SIZE}`}
+            aria-hidden="true"
+            data-testid="shape-icon"
+            className={cn('size-8 shrink-0', className)}
+        >
+            {opacity < 1 && (
+                <>
+                    <CheckerPattern id={checker} size={CHECKER_SIZE} />
+                    <path d={d} fill={`url(#${checker})`} />
+                </>
+            )}
+            <path d={d} fill={solidColor(color)} fillOpacity={opacity} />
+        </svg>
+    )
+}
+
+/** What a type would stamp, at the angle it's at */
+export function TypeSwatch({
+    kind,
+    type,
+    className,
+}: {
+    kind: GridKind
+    type: LegendType
+    className?: string
+}) {
+    const shape = footprintShape(kind, typeFootprint(kind, type))
+    return <ShapeSwatch {...shape} color={type.color} className={className} />
+}
+
 /** A zone's color, outlined like it is on the map */
 export function ZoneSwatch({ kind, zone }: { kind: GridKind; zone: ZoneKey }) {
     const { color } = zoneLook(zone)
@@ -83,7 +154,27 @@ export function ZoneSwatch({ kind, zone }: { kind: GridKind; zone: ZoneKey }) {
     )
 }
 
-/** For something on the map */
+/** Something on the map: an object's shape, or only the selected tiles of it, or a zone's color */
+export function SelectedSwatch({
+    size,
+    selected: { thing, cells },
+}: {
+    size: GridSize
+    selected: Selected
+}) {
+    return thing.layer === 'object' ? (
+        <ShapeSwatch
+            grid={gridFor(size)}
+            cells={cells}
+            color={thing.object.color}
+            className="size-7"
+        />
+    ) : (
+        <ZoneSwatch kind={size.kind} zone={thing.zone} />
+    )
+}
+
+/** For something on the map, where there's only room for its height */
 export function ThingSwatch({ kind, thing }: { kind: GridKind; thing: Thing }) {
     return thing.layer === 'object' ? (
         <ObjectSwatch kind={kind} {...thing.object} />
@@ -99,6 +190,25 @@ const ICON_TILES_ACROSS = 3
 // How much of each tile is filled in, which leaves gaps that show it's made of tiles
 const ICON_TILE_FILL = 0.86
 
+/** The box around some tiles, in tile widths */
+function boundsOf(
+    grid: Grid,
+    cells: readonly CellId[],
+): { left: number; top: number; width: number; height: number } {
+    const corners = cells
+        .map(parseCellId)
+        .flatMap(grid.corners)
+        .map((corner) => grid.toPixels(corner, 1))
+    const left = corners.reduce((least, { x }) => Math.min(least, x), Infinity)
+    const top = corners.reduce((least, { y }) => Math.min(least, y), Infinity)
+    return {
+        left,
+        top,
+        width: corners.reduce((most, { x }) => Math.max(most, x), 0) - left,
+        height: corners.reduce((most, { y }) => Math.max(most, y), 0) - top,
+    }
+}
+
 /** A footprint's shape, made of its tiles */
 export function FootprintIcon({
     kind,
@@ -109,18 +219,11 @@ export function FootprintIcon({
 }) {
     const { grid, cells } = footprintShape(kind, footprint)
     const tiles = [...cells].map(parseCellId)
-    const corners = tiles
-        .flatMap(grid.corners)
-        .map((corner) => grid.toPixels(corner, 1))
-    const xs = corners.map(({ x }) => x)
-    const ys = corners.map(({ y }) => y)
-    const [left, right] = [Math.min(...xs), Math.max(...xs)]
-    const [top, bottom] = [Math.min(...ys), Math.max(...ys)]
-    const tileSize =
-        ICON_SIZE / Math.max(ICON_TILES_ACROSS, right - left, bottom - top)
+    const { left, top, width, height } = boundsOf(grid, [...cells])
+    const tileSize = ICON_SIZE / Math.max(ICON_TILES_ACROSS, width, height)
     const center = {
-        x: ((left + right) / 2) * tileSize,
-        y: ((top + bottom) / 2) * tileSize,
+        x: (left + width / 2) * tileSize,
+        y: (top + height / 2) * tileSize,
     }
     return (
         <svg
