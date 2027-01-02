@@ -2,6 +2,8 @@ import type { MapDoc } from './map-state'
 import { parseMap, toSaved } from './saved-map'
 
 const STORAGE_KEY = 'map-maker-map'
+/** The open map's ID among the saved maps, which a map file has no place for */
+const OPEN_KEY = 'map-maker-open-map'
 /** Where an autosave that didn't load is kept, until another one replaces it */
 const BACKUP_KEY = 'map-maker-map-backup'
 
@@ -67,17 +69,47 @@ export function dismissBackup(): void {
     }
 }
 
-function store(doc: MapDoc): void {
+/** The ID the open map had on the last visit. Without one, it gets a new one */
+export function loadOpenId(): string {
+    try {
+        return localStorage.getItem(OPEN_KEY) ?? crypto.randomUUID()
+    } catch {
+        return crypto.randomUUID()
+    }
+}
+
+function store(doc: MapDoc, id: string): void {
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(toSaved(doc)))
     } catch {
-        // Storage is unavailable or full. The page still works, it just won't remember the map
+        // Storage is unavailable or full. The page still works, it just won't remember the map. The ID
+        // stays too, since it goes with the map that's still there
+        return
+    }
+    storeOpenId(id)
+}
+
+function forgetOpenId(): void {
+    try {
+        localStorage.removeItem(OPEN_KEY)
+    } catch {
+        // Storage is blocked, so there's nothing there either
+    }
+}
+
+/** Only for when the map it belongs to is the one in storage */
+export function storeOpenId(id: string): void {
+    try {
+        localStorage.setItem(OPEN_KEY, id)
+    } catch {
+        // With another map's ID, this one would be saved over that one
+        forgetOpenId()
     }
 }
 
 export type Autosave = {
     /** Saves this map once it's been left alone for a moment */
-    schedule: (doc: MapDoc) => void
+    schedule: (doc: MapDoc, id: string) => void
     /** Saves now if a save is waiting. For when the page is about to close. */
     flush: () => void
 }
@@ -85,20 +117,20 @@ export type Autosave = {
 /** `loaded` is what's already in storage, so opening the page doesn't save it again */
 export function createAutosave(loaded: MapDoc | null): Autosave {
     let latest = loaded
-    let waiting: MapDoc | null = null
+    let waiting: { doc: MapDoc; id: string } | null = null
     let timer: ReturnType<typeof setTimeout> | undefined
 
     function flush(): void {
         clearTimeout(timer)
-        if (waiting) store(waiting)
+        if (waiting) store(waiting.doc, waiting.id)
         waiting = null
     }
 
     return {
-        schedule: (doc) => {
+        schedule: (doc, id) => {
             if (doc === latest) return
             latest = doc
-            waiting = doc
+            waiting = { doc, id }
             clearTimeout(timer)
             timer = setTimeout(flush, AUTOSAVE_DELAY_MS)
         },

@@ -11,6 +11,7 @@ import { useFieldDraft } from './use-field-draft'
 type TitleFieldProps = {
     /** For screen readers */
     label?: string
+    describedBy?: string
     maxLength?: number
     /** Empty while it goes by its automatic name */
     name: string
@@ -30,6 +31,7 @@ type TitleFieldProps = {
  */
 export function TitleField({
     label = 'Name',
+    describedBy,
     maxLength = MAX_NAME_LENGTH,
     name,
     autoName,
@@ -64,6 +66,7 @@ export function TitleField({
             <textarea
                 ref={ref}
                 aria-label={label}
+                aria-describedby={describedBy}
                 value={draft ?? name}
                 placeholder={shown}
                 maxLength={maxLength}

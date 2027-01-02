@@ -147,12 +147,15 @@ export type TemplateAction =
 
 type UndoableAction = ContentAction | TemplateAction
 
-export type MapAction =
+/** Opens another map */
+export type OpenAction =
+    // Starts empty, but keeps the current legend and zone types
+    { type: 'newMap'; grid: GridSize } | { type: 'loadMap'; doc: MapDoc }
+
+/** Changes the open map */
+export type EditAction =
     | ContentAction
     | TemplateAction
-    // Starts empty, but keeps the current legend and zone types
-    | { type: 'newMap'; grid: GridSize }
-    | { type: 'loadMap'; doc: MapDoc }
     | { type: 'renameMap'; name: string }
     // Everything between these is one undo step, like a brush stroke
     | { type: 'beginStep'; kind: StepKind }
@@ -160,6 +163,8 @@ export type MapAction =
     // Both do nothing in the middle of a step
     | { type: 'undo' }
     | { type: 'redo' }
+
+export type MapAction = OpenAction | EditAction
 
 export type MapState = {
     /** Null until the first map is made */

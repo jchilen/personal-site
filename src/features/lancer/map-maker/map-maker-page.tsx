@@ -33,7 +33,7 @@ import {
     SettingsDialog,
 } from './map-dialogs'
 import { MapHelp } from './map-help'
-import { MapName } from './map-name'
+import { MapName, type MapNameProps } from './map-name'
 import {
     downloadCustomZones,
     downloadMap,
@@ -59,6 +59,8 @@ import { RejectedMapNotice } from './rejected-map-notice'
 import type { FileKind, ObjectType, ZoneType } from './saved-map'
 import { DESKTOP_QUERY, SIDEWAYS_QUERY } from './screen-sizes'
 import { PhoneDrawer } from './phone-drawer'
+import { SaveFailedNotice } from './save-failed-notice'
+import { notSavingWarning } from './saved-text'
 import { SelectedDetails, SelectedPanel } from './selected-panel'
 import { ShapeDialog } from './shape-dialog'
 import { EraserSizes, ToolButtons } from './toolbar-parts'
@@ -67,6 +69,7 @@ import { useEyedropper } from './use-eyedropper'
 import { useMapEditor } from './use-map-editor'
 import { useMapState } from './use-map-state'
 import { usePageKeys } from './use-page-keys'
+import { useSavedMaps } from './use-saved-maps'
 import { ZoomPopover } from './view-controls'
 import { Viewport } from './viewport-store'
 
@@ -95,9 +98,10 @@ type OpenDialog =
     | 'shape'
 
 export function MapMakerPage() {
-    const { state, dispatch, movedAside } = useMapState()
+    const { state, dispatch, openId, replaceMap, movedAside } = useMapState()
     const [noticeIsOpen, setNoticeIsOpen] = useState(movedAside !== null)
     const { doc, history } = state
+    const { saved, status, showsFailure } = useSavedMaps(openId, doc)
     const isDesktop = useMediaQuery(DESKTOP_QUERY)
     const isShort = useMediaQuery(SIDEWAYS_QUERY)
     const isSideways = !isDesktop && isShort
@@ -182,12 +186,12 @@ export function MapMakerPage() {
     }
 
     function createMap(grid: GridSize): void {
-        dispatch({ type: 'newMap', grid })
+        replaceMap({ type: 'newMap', grid })
         finishAtMap()
     }
 
     function loadMap(next: MapDoc): void {
-        dispatch({ type: 'loadMap', doc: next })
+        replaceMap({ type: 'loadMap', doc: next })
         editor.pickBrush(null)
         finishAtMap()
     }
@@ -375,6 +379,12 @@ export function MapMakerPage() {
         onDismissTypesNotice: () => setTypesNotice(null),
     }
 
+    const mapName: MapNameProps = {
+        name: doc?.name ?? '',
+        onRename: renameMap,
+        warning: status && notSavingWarning(status),
+    }
+
     const toolbar = {
         map: doc,
         canUndo: history.past.length > 0,
@@ -450,6 +460,14 @@ export function MapMakerPage() {
                         }}
                     />
                 )}
+                {showsFailure && (
+                    <SaveFailedNotice
+                        onDismiss={() => {
+                            saved.dismissFailure()
+                            focusAfterRender(() => mapRef.current)
+                        }}
+                    />
+                )}
             </div>
 
             <div
@@ -465,7 +483,7 @@ export function MapMakerPage() {
                     <LegendZonesPanel
                         doc={doc}
                         legendRef={legendRef}
-                        onRename={renameMap}
+                        mapName={mapName}
                         {...picker}
                     />
                 )}
@@ -553,13 +571,7 @@ export function MapMakerPage() {
                     tabRef={drawerTabRef}
                     barRef={brushBarRef}
                     onMapEscape={editor.cancel}
-                    mapName={
-                        <MapName
-                            phoneLayout
-                            name={doc.name}
-                            onRename={renameMap}
-                        />
-                    }
+                    mapName={<MapName phoneLayout {...mapName} />}
                 >
                     {{
                         legend: (

@@ -18,7 +18,7 @@ import {
 import { Eyedropper } from './eyedropper'
 import { guideLabel } from './guide'
 import { editHeight, type HeightEdit } from './legend'
-import { resizeContent, type MapAction, type MapState } from './map-reducer'
+import { resizeContent, type EditAction, type MapState } from './map-reducer'
 import { LOCK_REASONS } from './lock-reasons'
 import {
     canPlaceZone,
@@ -312,7 +312,7 @@ function selectedObjectType(
 /** The current tool, brush, guide and selection, and everything the tools do to the map */
 export function useMapEditor(
     { doc, history, step }: MapState,
-    dispatch: Dispatch<MapAction>,
+    dispatch: Dispatch<EditAction>,
     {
         hasAddToggle,
         merging,

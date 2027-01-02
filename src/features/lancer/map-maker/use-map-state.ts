@@ -2,20 +2,28 @@ import { useEffect, useReducer, useState, type Dispatch } from 'react'
 import {
     createAutosave,
     loadAutosave,
+    loadOpenId,
     setAside,
+    storeOpenId,
     undismissedBackup,
 } from './autosave'
 import {
     EMPTY_STATE,
     mapReducer,
-    type MapAction,
+    type EditAction,
+    type OpenAction,
     type MapState,
 } from './map-reducer'
+import { useSaveOnLeave } from './use-save-on-leave'
 
 /** The map, its undo history, and the legend, saved in this browser shortly after each change */
 export function useMapState(): {
     state: MapState
-    dispatch: Dispatch<MapAction>
+    dispatch: Dispatch<EditAction>
+    /** The open map's ID among the saved maps. It has one even while it isn't saved */
+    openId: string
+    /** Opens another map. Without an ID, it isn't one of the saved maps yet */
+    replaceMap: (action: OpenAction, id?: string) => void
     /** A map that didn't load, as it was stored, now or on a visit whose message wasn't dismissed */
     movedAside: string | null
 } {
@@ -25,6 +33,8 @@ export function useMapState(): {
         ...EMPTY_STATE,
         doc: last.doc,
     })
+    const [lastId] = useState(loadOpenId)
+    const [openId, setOpenId] = useState(lastId)
     const { doc } = state
     const [autosave] = useState(() => createAutosave(doc))
 
@@ -33,24 +43,22 @@ export function useMapState(): {
         if (rejected !== null) setAside(rejected)
     }, [rejected])
 
-    useEffect(() => {
-        if (doc) autosave.schedule(doc)
-    }, [doc, autosave])
+    // A map from before they had IDs keeps the one it just got, even if it isn't changed
+    useEffect(() => storeOpenId(lastId), [lastId])
 
-    // Don't lose a change made just before leaving. Phones may never fire pagehide when an app is
-    // closed from the background, so also save whenever the page is hidden
     useEffect(() => {
-        const saveIfHidden = (): void => {
-            if (document.visibilityState === 'hidden') autosave.flush()
-        }
-        window.addEventListener('pagehide', autosave.flush)
-        document.addEventListener('visibilitychange', saveIfHidden)
-        return () => {
-            window.removeEventListener('pagehide', autosave.flush)
-            document.removeEventListener('visibilitychange', saveIfHidden)
-            autosave.flush()
-        }
-    }, [autosave])
+        if (doc) autosave.schedule(doc, openId)
+    }, [doc, openId, autosave])
 
-    return { state, dispatch, movedAside }
+    useSaveOnLeave(autosave.flush)
+
+    function replaceMap(
+        action: OpenAction,
+        id: string = crypto.randomUUID(),
+    ): void {
+        dispatch(action)
+        setOpenId(id)
+    }
+
+    return { state, dispatch, openId, replaceMap, movedAside }
 }

@@ -9,6 +9,7 @@ import {
 } from './map-state'
 import { counted } from './map-text'
 import type { ResizeSide } from './resize-preview'
+import { MAX_SAVED } from './saved-maps'
 import type { MapSide } from './viewport'
 
 /** Why a control can't be used right now, shown as its tooltip while it's locked */
@@ -51,6 +52,7 @@ export const LOCK_REASONS = {
     sameAtEveryAngle: 'This shape looks the same at every angle',
     objectTooLong: 'This object is too long to be an object type',
     exporting: 'Exporting…',
+    savedMapsFull: `You have ${MAX_SAVED} saved maps. Delete one to make room.`,
 } as const
 
 /** Why a side can't add any more rows or columns */

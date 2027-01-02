@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { PanelHeader } from '@/components/panel-header'
 import { BrushPicker, type TypesFiles } from './brush-picker'
-import { MapName } from './map-name'
+import { MapName, type MapNameProps } from './map-name'
 import type { MapDoc } from './map-state'
 import { SidePanel } from './side-panel'
 import type { MapEditor } from './use-map-editor'
@@ -12,7 +12,7 @@ export function LegendZonesPanel({
     legendRef,
     onAddZone,
     onResetLegend,
-    onRename,
+    mapName,
     ...typesFiles
 }: TypesFiles & {
     legendRef: RefObject<HTMLDivElement | null>
@@ -20,7 +20,7 @@ export function LegendZonesPanel({
     editor: MapEditor
     onAddZone: () => void
     onResetLegend: () => void
-    onRename: (name: string) => void
+    mapName: MapNameProps
 }) {
     const { brush } = editor
     return (
@@ -28,8 +28,7 @@ export function LegendZonesPanel({
             {doc && brush ? (
                 <>
                     <MapName
-                        name={doc.name}
-                        onRename={onRename}
+                        {...mapName}
                         className="border-b px-(--card-spacing) pb-(--card-spacing)"
                     />
                     <BrushPicker

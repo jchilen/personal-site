@@ -10,7 +10,7 @@ import {
     type HeightEdit,
 } from './legend'
 import type { ChangeRecord } from './history'
-import type { MapAction } from './map-reducer'
+import type { EditAction } from './map-reducer'
 import type { CustomZoneType, LegendType, MapDoc } from './map-state'
 import { autoName, heightTitle, titleOf } from './map-text'
 import {
@@ -82,7 +82,7 @@ function runGroup({ id }: { id: string }, run?: number): string | undefined {
 /** What the tools paint with, and changes to the types to pick from */
 export function useBrush(
     doc: MapDoc | null,
-    dispatch: Dispatch<MapAction>,
+    dispatch: Dispatch<EditAction>,
     announce: (text: string) => void,
 ): BrushControls {
     const [choice, setChoice] = useState<BrushChoice | null>(null)
