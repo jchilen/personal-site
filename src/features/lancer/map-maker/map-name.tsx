@@ -2,6 +2,8 @@ import { useId, useState } from 'react'
 import { cn } from 'cn'
 import { eyebrowClass } from '@/components/text-styles'
 import { MAX_MAP_NAME_LENGTH } from './map-state'
+import { isUntitled } from './saved-maps'
+import { NAME_HINT } from './saved-text'
 import { TitleField } from './title-field'
 
 export type MapNameProps = {
@@ -22,10 +24,12 @@ export function MapName({
     phoneLayout,
     className,
 }: MapNameProps) {
-    const warningId = useId()
+    const noteId = useId()
     const [typed, setTyped] = useState<string | null>(null)
     // Leaving the field empty keeps the old name
-    const warning = warningFor(typed || name)
+    const shownName = typed || name
+    const warning = warningFor(shownName)
+    const hasHint = warning === null && isUntitled(shownName)
     return (
         <div className={cn('flex flex-col', className)}>
             <div
@@ -37,7 +41,9 @@ export function MapName({
                 <p className={eyebrowClass}>Map</p>
                 <TitleField
                     label="Map name"
-                    describedBy={warning === null ? undefined : warningId}
+                    describedBy={
+                        warning !== null || hasHint ? noteId : undefined
+                    }
                     name={name}
                     maxLength={MAX_MAP_NAME_LENGTH}
                     onRename={onRename}
@@ -46,11 +52,16 @@ export function MapName({
             </div>
             {warning !== null && (
                 <p
-                    id={warningId}
+                    id={noteId}
                     role="alert"
                     className="mt-1 text-xs wrap-anywhere text-destructive"
                 >
                     {warning}
+                </p>
+            )}
+            {hasHint && (
+                <p id={noteId} className="mt-1 text-xs text-muted-foreground">
+                    {NAME_HINT}
                 </p>
             )}
         </div>

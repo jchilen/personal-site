@@ -19,6 +19,7 @@ import { namedMap } from './seed-map'
 const UNTITLED = namedMap('Untitled map')
 const TAKEN =
     'Another saved map is named "Warehouse". This one will not save automatically until it has a unique name.'
+const HINT = 'Give your map a unique name to keep it in your saved maps.'
 const FULL = 'You have 50 saved maps. Delete one to make room.'
 const REFUSED =
     "Your browser couldn't save this map. It's still open, and nothing is lost."
@@ -102,6 +103,7 @@ test('a taken name stops it from saving, and a unique one starts it again', asyn
     await expect(page.getByText(TAKEN)).toHaveCount(0)
     await mapName(page).fill('Warehouse')
     await expect(page.getByText(TAKEN)).toBeVisible()
+    await expect(page.getByText(HINT)).toHaveCount(0)
     await mapName(page).press('Escape')
     await expect(mapName(page)).toHaveValue('Bridge')
     await expect(page.getByText(TAKEN)).toHaveCount(0)
@@ -138,7 +140,10 @@ test('with 50 saved maps, a map that starts saving doesn’t, and says why', asy
     await seedSavedMaps(page, fullList(UNTITLED))
     await showMapName(page, isMobile)
     await expect(page.getByText(FULL)).toHaveCount(0)
+    await expect(page.getByText(HINT)).toBeVisible()
     await mapName(page).fill('Warehouse')
+    await expect(page.getByText(FULL)).toBeVisible()
+    await expect(page.getByText(HINT)).toHaveCount(0)
     await mapName(page).press('Enter')
     await expect(page.getByText(FULL)).toBeVisible()
     await page.reload()

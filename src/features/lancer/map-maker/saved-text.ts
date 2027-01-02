@@ -45,6 +45,10 @@ export function notSavingWarning(status: SavingStatus): string | null {
         : null
 }
 
+/** Under the map's name for as long as it has none */
+export const NAME_HINT =
+    'Give your map a unique name to keep it in your saved maps.'
+
 /** The same for the open map in the list, where a map without a name needs a reason too */
 export function notSavingLine(status: SaveResult): string | null {
     switch (status.kind) {

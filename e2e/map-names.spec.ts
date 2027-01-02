@@ -8,6 +8,8 @@ import {
 } from './map-helpers'
 import { namedMap, PAINTED_MAP } from './seed-map'
 
+const HINT = 'Give your map a unique name to keep it in your saved maps.'
+
 const storedName = (page: Page): Promise<string> =>
     page.evaluate(
         () => JSON.parse(localStorage.getItem('map-maker-map') ?? '{}').name,
@@ -73,6 +75,36 @@ test('a name can’t be empty or longer than 60 characters', async ({
             document.documentElement.clientWidth,
     )
     expect(scrolls).toBe(false)
+})
+
+test('a hint to name the map shows for as long as it’s untitled', async ({
+    page,
+    isMobile,
+}) => {
+    await openMap(page, PAINTED_MAP)
+    await showMapName(page, isMobile)
+    const name = mapName(page)
+    const hint = page.getByText(HINT)
+    await expect(hint).toBeVisible()
+    await expect(name).toHaveAccessibleDescription(HINT)
+
+    // It follows the typing, before anything is saved
+    await name.fill('Warehouse')
+    await expect(name).toBeFocused()
+    await expect(hint).toHaveCount(0)
+    await expect(name).toHaveAccessibleDescription('')
+    // An empty name isn't kept, so the map would still be untitled
+    await name.fill('')
+    await expect(hint).toBeVisible()
+    await name.fill('Warehouse')
+    await name.press('Escape')
+    await expect(name).toHaveValue('Untitled map')
+    await expect(hint).toBeVisible()
+
+    await name.fill('Warehouse')
+    await name.press('Enter')
+    await expect.poll(() => storedName(page)).toBe('Warehouse')
+    await expect(hint).toHaveCount(0)
 })
 
 test('a new map is untitled', async ({ page, isMobile }) => {
