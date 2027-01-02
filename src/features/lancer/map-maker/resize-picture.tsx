@@ -6,24 +6,17 @@ import {
     type CSSProperties,
     type RefObject,
 } from 'react'
-import { gridLinesPath, outlinePath } from '@/lib/grid/outline'
-import type { Grid, Size } from '@/lib/grid/types'
+import { outlinePath } from '@/lib/grid/outline'
+import type { Size } from '@/lib/grid/types'
 import { mapObjects, type MapObject } from './derive'
 import { MapBackground } from './map-background'
-import {
-    ObjectBorders,
-    ObjectFills,
-    TouchingLines,
-    ZoneLines,
-    ZoneTints,
-} from './map-layers'
 import { MAP_LINE, MAP_LINE_EDGE, mapLineStyle } from './map-lines'
+import { MapShapes } from './map-shapes'
 import { gridFor, type MapContent } from './map-state'
 import { EXPORT_TILE_SIZE } from './map-text'
-import { opacityOf, REMOVAL_COLOR, solidColor } from './palette'
+import { REMOVAL_COLOR } from './palette'
 import { RemovalHatch } from './removal-hatch'
 import { previewArea, type ResizePreview } from './resize-preview'
-import { zoneDrawings } from './zone-outlines'
 
 // Sizes on screen, whatever the size of the map
 const MIN_HATCH_GAP = 4
@@ -108,11 +101,11 @@ export function ResizePicture({
                 <path d={removedPath} />
             </clipPath>
             <g clipPath={after ? `url(#${clip})` : undefined}>
-                <Shapes grid={grid} content={map} objects={objects} />
+                <MapShapes grid={grid} content={map} objects={objects} />
             </g>
             {after && (
                 <g transform={`translate(${origin.x} ${origin.y})`}>
-                    <Shapes
+                    <MapShapes
                         grid={newGrid}
                         content={after}
                         objects={mapObjects(after)}
@@ -200,39 +193,4 @@ function useSizeOf(ref: RefObject<Element | null>): Size {
     }, [ref])
 
     return size
-}
-
-/** A map without its text, which would be too small to read */
-function Shapes({
-    grid,
-    content,
-    objects,
-}: {
-    grid: Grid
-    content: MapContent
-    objects: readonly MapObject[]
-}) {
-    const { colors } = content
-    const zones = zoneDrawings(grid, content.zones, EXPORT_TILE_SIZE)
-    return (
-        <>
-            <MapBackground
-                size={grid.pixelSize(EXPORT_TILE_SIZE)}
-                color={colors.background}
-            />
-            <ObjectFills grid={grid} objects={objects} />
-            <path
-                d={gridLinesPath(grid, EXPORT_TILE_SIZE)}
-                fill="none"
-                stroke={solidColor(colors.grid)}
-                strokeOpacity={opacityOf(colors.grid)}
-                strokeWidth={0.5}
-                vectorEffect="non-scaling-stroke"
-            />
-            <ZoneTints zones={zones} />
-            <ObjectBorders grid={grid} objects={objects} />
-            <TouchingLines grid={grid} tiles={content.tiles} />
-            <ZoneLines zones={zones} />
-        </>
-    )
 }

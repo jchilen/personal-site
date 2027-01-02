@@ -101,7 +101,7 @@ test('stamps side by side are separate objects, and come back that way', async (
     await expect(numbers(area)).toHaveCount(3)
 
     const download = page.waitForEvent('download')
-    await pickMapAction(page, 'Save')
+    await pickMapAction(page, 'Download')
     const file = await readFile(await (await download).path())
     expect(JSON.parse(file.toString()).tiles).toHaveLength(3)
     await page.reload()

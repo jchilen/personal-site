@@ -56,11 +56,19 @@ import { NewMapForm } from './new-map-form'
 import type { MapSettings } from './page-settings'
 import { loadMapSettings, storeMapSettings } from './page-settings-storage'
 import { RejectedMapNotice } from './rejected-map-notice'
-import type { FileKind, ObjectType, ZoneType } from './saved-map'
+import {
+    parseFile,
+    type FileKind,
+    type ObjectType,
+    type ZoneType,
+} from './saved-map'
 import { DESKTOP_QUERY, SIDEWAYS_QUERY } from './screen-sizes'
 import { PhoneDrawer } from './phone-drawer'
 import { SaveFailedNotice } from './save-failed-notice'
-import { notSavingWarning } from './saved-text'
+import { notSavingWarning, refusedText } from './saved-text'
+import { SavedMapsDialog } from './saved-maps-dialog'
+import { isUntitled, type SavedMapEntry } from './saved-maps'
+import { readMapText } from './saved-maps-storage'
 import { SelectedDetails, SelectedPanel } from './selected-panel'
 import { ShapeDialog } from './shape-dialog'
 import { EraserSizes, ToolButtons } from './toolbar-parts'
@@ -86,8 +94,12 @@ type LoadedTypes = {
     customZoneTypes?: readonly ZoneType[]
 }
 
+/** A map to open, with its ID if it's one of the saved ones */
+type LoadedMap = { doc: MapDoc; id?: string }
+
 type OpenDialog =
     | 'newMap'
+    | 'saved'
     | 'discard'
     | 'loadError'
     | 'settings'
@@ -101,7 +113,8 @@ export function MapMakerPage() {
     const { state, dispatch, openId, replaceMap, movedAside } = useMapState()
     const [noticeIsOpen, setNoticeIsOpen] = useState(movedAside !== null)
     const { doc, history } = state
-    const { saved, status, showsFailure } = useSavedMaps(openId, doc)
+    const { saved, status, maps, isUnreadable, hasFailed, showsFailure } =
+        useSavedMaps(openId, doc)
     const isDesktop = useMediaQuery(DESKTOP_QUERY)
     const isShort = useMediaQuery(SIDEWAYS_QUERY)
     const isSideways = !isDesktop && isShort
@@ -120,7 +133,7 @@ export function MapMakerPage() {
     // Kept once it's been opened, so it can fade out
     const [resizeWasOpened, setResizeWasOpened] = useState(false)
     // A loaded map waiting for the discard warning. Without one, the warning leads to a new map
-    const [loadedMap, setLoadedMap] = useState<MapDoc | null>(null)
+    const [loadedMap, setLoadedMap] = useState<LoadedMap | null>(null)
 
     // The type whose footprint is being drawn. Kept while the dialog fades out
     const [shapeType, setShapeType] = useState<LegendType | null>(null)
@@ -181,8 +194,25 @@ export function MapMakerPage() {
     function startNewMap(): void {
         // With no map, the form is already on the page
         if (!doc) return formTitleRef.current?.focus()
-        setLoadedMap(null)
-        openDialog(hasContent(doc) ? 'discard' : 'newMap')
+        void leaveMap(null)
+    }
+
+    /** Goes on to a loaded map, or to making a new one, unless the open map would be lost */
+    async function leaveMap(next: LoadedMap | null): Promise<void> {
+        const isBlank = doc && isUntitled(doc.name) && !hasContent(doc)
+        if (doc && !isBlank) {
+            const { kind } = await saved.saveNow(openId, doc)
+            if (kind !== 'saving') {
+                setLoadedMap(next)
+                return openDialog('discard')
+            }
+        }
+        goTo(next)
+    }
+
+    function goTo(next: LoadedMap | null): void {
+        if (next) loadMap(next)
+        else openDialog('newMap')
     }
 
     function createMap(grid: GridSize): void {
@@ -190,19 +220,14 @@ export function MapMakerPage() {
         finishAtMap()
     }
 
-    function loadMap(next: MapDoc): void {
-        replaceMap({ type: 'loadMap', doc: next })
+    function loadMap({ doc: next, id }: LoadedMap): void {
+        replaceMap({ type: 'loadMap', doc: next }, id)
         editor.pickBrush(null)
         finishAtMap()
     }
 
     function renameMap(name: string): void {
         dispatch({ type: 'renameMap', name })
-    }
-
-    function continueAfterDiscard(): void {
-        if (loadedMap) loadMap(loadedMap)
-        else setDialog('newMap')
     }
 
     /** Adds the types from a file that aren't here yet, and says so */
@@ -244,13 +269,22 @@ export function MapMakerPage() {
                 return addTypes(doc, wanted, { customZoneTypes: loaded.types })
         }
         if (wanted !== 'map' || loaded.kind !== 'map') {
-            setLoadError(loadProblem(loaded, wanted, doc !== null))
-            return openDialog('loadError')
+            return showLoadError(loadProblem(loaded, wanted, doc !== null))
         }
-        const next = loaded.doc
-        if (!doc || !hasContent(doc)) return loadMap(next)
-        setLoadedMap(next)
-        openDialog('discard')
+        void leaveMap({ doc: loaded.doc })
+    }
+
+    async function openSaved({ id, name }: SavedMapEntry): Promise<void> {
+        const text = await readMapText(id).catch(() => null)
+        if (text === null) return showLoadError(refusedText('open', name))
+        const file = parseFile(text)
+        if (file.kind === 'map') return leaveMap({ doc: file.doc, id })
+        showLoadError(loadProblem(file, 'map', doc !== null))
+    }
+
+    function showLoadError(message: string): void {
+        setLoadError(message)
+        openDialog('loadError')
     }
 
     function changeSettings(changes: Partial<MapSettings>): void {
@@ -397,8 +431,13 @@ export function MapMakerPage() {
             setResizeWasOpened(true)
             openDialog('resize')
         },
-        onLoad: () => pickFile('map'),
-        onSave: () => doc && downloadMap(doc),
+        onOpenSaved: () => {
+            // So the list has the latest
+            saved.flush()
+            openDialog('saved')
+        },
+        onDownload: () => doc && downloadMap(doc),
+        onUpload: () => pickFile('map'),
         onExport: () => openDialog('export'),
         onOpenHelp: () => openDialog('help'),
         onOpenSettings: () => openDialog('settings'),
@@ -517,7 +556,7 @@ export function MapMakerPage() {
                         <EmptyMap
                             titleRef={formTitleRef}
                             onCreate={createMap}
-                            onLoad={() => pickFile('map')}
+                            onUpload={() => pickFile('map')}
                         />
                     )}
                     {eraserStrip && (
@@ -663,15 +702,34 @@ export function MapMakerPage() {
                     }}
                 />
             )}
+            <SavedMapsDialog
+                {...dialogProps}
+                open={dialog === 'saved'}
+                maps={maps}
+                isUnreadable={isUnreadable}
+                saved={saved}
+                openMap={
+                    doc &&
+                    status && {
+                        id: openId,
+                        doc,
+                        status:
+                            status.kind === 'saving' && hasFailed
+                                ? { kind: 'failed' }
+                                : status,
+                    }
+                }
+                onOpen={(entry) => void openSaved(entry)}
+            />
             <MapHelp {...dialogProps} open={dialog === 'help'} />
             <DiscardDialog
                 {...dialogProps}
                 open={dialog === 'discard'}
                 onSaveFirst={() => {
                     if (doc) downloadMap(doc)
-                    continueAfterDiscard()
+                    goTo(loadedMap)
                 }}
-                onDiscard={continueAfterDiscard}
+                onDiscard={() => goTo(loadedMap)}
             />
             <ResetLegendDialog
                 {...dialogProps}
@@ -736,11 +794,11 @@ function PageHeader({ isDesktop, isSideways }: PageHeaderProps) {
 type EmptyMapProps = {
     titleRef: RefObject<HTMLElement | null>
     onCreate: (size: GridSize) => void
-    onLoad: () => void
+    onUpload: () => void
 }
 
 /** Where the map goes, before there is one */
-function EmptyMap({ titleRef, onCreate, onLoad }: EmptyMapProps) {
+function EmptyMap({ titleRef, onCreate, onUpload }: EmptyMapProps) {
     return (
         <Card
             size="sm"
@@ -762,11 +820,11 @@ function EmptyMap({ titleRef, onCreate, onLoad }: EmptyMapProps) {
                 <Button
                     type="button"
                     variant="outline"
-                    onClick={onLoad}
+                    onClick={onUpload}
                     className={glideClass}
                 >
                     <IconUpload data-icon="inline-start" />
-                    Load a saved map
+                    Upload a map
                 </Button>
             </CardContent>
         </Card>

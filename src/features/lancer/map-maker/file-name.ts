@@ -21,7 +21,10 @@ function sizeInName({ kind, cols, rows }: GridSize): string {
 }
 
 /** "Frontiers Ep. 3-hex-30x30.json" */
-export function mapFileName({ name, grid }: MapDoc): string {
+export function mapFileName({
+    name,
+    grid,
+}: Pick<MapDoc, 'name' | 'grid'>): string {
     return `${safeFileName(name)}-${sizeInName(grid)}.json`
 }
 

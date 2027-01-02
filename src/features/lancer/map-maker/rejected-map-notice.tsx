@@ -17,8 +17,7 @@ export function RejectedMapNotice({
         <div className={pageNoticeClass}>
             <p role="alert" className="min-w-0 flex-1 basis-64">
                 A saved map couldn't be opened, so it was moved aside in this
-                browser. To try it again, download it and open the file with
-                Load.
+                browser. To try it again, download it, then upload the file.
             </p>
             <div className="flex flex-wrap gap-1">
                 <Button

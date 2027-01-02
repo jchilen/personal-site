@@ -446,26 +446,35 @@ const CHAPTERS: Chapter[] = [
         ),
     },
     {
-        title: 'Save and load',
+        title: 'Saving maps',
         content: (
             <>
                 <p>
                     Your map saves itself in this browser as you work, and it's
-                    there when you come back. The browser only keeps one map, so
-                    clearing your browsing data will delete it.
+                    there when you come back. Clearing your browsing data will
+                    delete it.
                 </p>
                 <p>
-                    <Name>Save</Name> downloads the map as a file, along with
-                    its object types and custom zones.
+                    <Name>Map name</Name> is the name above Objects. Once a map
+                    has a name, it saves itself in <Name>Saved maps</Name> as
+                    you work. Untitled maps aren't saved there until you name
+                    them.
                 </p>
                 <p>
-                    <Name>Load</Name> opens one of those files. It will replace
-                    the map, object types, and custom zones you have open.
+                    <Name>Saved maps</Name> lists the maps saved in this
+                    browser. <Name>Save a copy</Name> saves a copy of the open
+                    map. <Name>Download</Name> saves the map to a file, and{' '}
+                    <Name>Upload</Name> opens one.
                 </p>
                 <p>
-                    The save and load buttons next to Objects and Zones handle
-                    just the object types or custom zones. Loading adds them to
-                    what you already have.
+                    Maps are saved along with their object types and custom
+                    zones. Opening one replaces the map, object types, and
+                    custom zones you have open.
+                </p>
+                <p>
+                    The download and upload buttons next to Objects and Zones
+                    handle just the object types or custom zones. Uploading adds
+                    them to what you already have.
                 </p>
             </>
         ),

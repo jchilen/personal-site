@@ -326,12 +326,19 @@ export function ZoomControls({ viewport, hasMap }: ViewControlsProps) {
             />
             {hasMap ? (
                 <ActionMenu
-                    actions={[
-                        { label: 'Fit', onSelect: () => viewport.fit() },
-                        ...PRESETS.map((preset) => ({
-                            label: zoomLabel(preset),
-                            onSelect: () => viewport.zoomTo(preset),
-                        })),
+                    sections={[
+                        {
+                            actions: [
+                                {
+                                    label: 'Fit',
+                                    onSelect: () => viewport.fit(),
+                                },
+                                ...PRESETS.map((preset) => ({
+                                    label: zoomLabel(preset),
+                                    onSelect: () => viewport.zoomTo(preset),
+                                })),
+                            ],
+                        },
                     ]}
                 >
                     <ZoomReadout zoom={zoom} className="h-7.5" />

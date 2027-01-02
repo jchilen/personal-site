@@ -235,7 +235,7 @@ test('an autosave that isn’t a map is reported until that’s dismissed, and c
     }, broken)
     await page.goto('/lancer/map-maker')
     const notice = page.getByText(
-        "A saved map couldn't be opened, so it was moved aside in this browser. To try it again, download it and open the file with Load.",
+        "A saved map couldn't be opened, so it was moved aside in this browser. To try it again, download it, then upload the file.",
     )
     await expect(notice).toBeVisible()
     await expect(page.getByRole('button', { name: 'Create map' })).toBeVisible()

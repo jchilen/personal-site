@@ -91,7 +91,7 @@ test('Back, the chapter count and Next fit the narrowest phone', async ({
     await page.goto(PAGE)
     const help = await openHelp(page, true)
     // The last chapter with both buttons
-    await help.getByRole('tab', { name: 'Save and load' }).click()
+    await help.getByRole('tab', { name: 'Saving maps' }).click()
     const [dialog, back, count, next] = await Promise.all(
         [
             help,
@@ -235,8 +235,9 @@ test('the phone layout has Help in its menu, right above Export', async ({
     await page.goto(PAGE)
     await page.getByRole('button', { name: 'More' }).click()
     await expect(page.getByRole('menuitem')).toHaveText([
-        'Load',
-        'Save',
+        'Saved maps…',
+        'Download',
+        'Upload',
         'Help',
         'Export',
         'Settings',

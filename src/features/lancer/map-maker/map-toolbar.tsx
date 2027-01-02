@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react'
 import {
+    IconBookmark,
     IconChevronDown,
-    IconDeviceFloppy,
     IconDots,
     IconDownload,
+    IconFileDownload,
     IconFilePlus,
+    IconFileUpload,
     IconHelp,
     IconMap,
     IconSettings,
-    IconUpload,
 } from '@tabler/icons-react'
 import { cn } from 'cn'
 import { lockedButtonClass } from '@/components/field-styles'
@@ -16,7 +17,7 @@ import { Hint } from '@/components/hint'
 import { Button } from '@/components/ui/button'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useModeSwitch } from '@/hooks/use-mode-switch'
-import { ActionMenu, type MenuAction } from './action-menu'
+import { ActionMenu, type MenuAction, type MenuSection } from './action-menu'
 import { LOCK_REASONS } from './lock-reasons'
 import type { MapContent } from './map-state'
 import { MapWindow } from './map-window'
@@ -36,15 +37,16 @@ export type MapToolbarProps = HistoryControls & {
     editor: MapEditor
     onNewMap: () => void
     onResize: () => void
-    onLoad: () => void
-    onSave: () => void
+    onOpenSaved: () => void
+    onDownload: () => void
+    onUpload: () => void
     onExport: () => void
     onOpenHelp: () => void
     onOpenSettings: () => void
 }
 
 type MapActions = Record<
-    'newMap' | 'load' | 'save' | 'help' | 'export' | 'settings',
+    'newMap' | 'saved' | 'download' | 'upload' | 'help' | 'export' | 'settings',
     MenuAction
 >
 
@@ -52,8 +54,9 @@ type MapActions = Record<
 function mapActions({
     map,
     onNewMap,
-    onLoad,
-    onSave,
+    onOpenSaved,
+    onDownload,
+    onUpload,
     onExport,
     onOpenHelp,
     onOpenSettings,
@@ -61,13 +64,18 @@ function mapActions({
     const noMap = map ? undefined : LOCK_REASONS.noMap
     return {
         newMap: { label: 'New map', icon: IconFilePlus, onSelect: onNewMap },
-        load: { label: 'Load', icon: IconUpload, onSelect: onLoad },
-        save: {
-            label: 'Save',
-            icon: IconDeviceFloppy,
-            lockedReason: noMap,
-            onSelect: onSave,
+        saved: {
+            label: 'Saved maps…',
+            icon: IconBookmark,
+            onSelect: onOpenSaved,
         },
+        download: {
+            label: 'Download',
+            icon: IconFileDownload,
+            lockedReason: noMap,
+            onSelect: onDownload,
+        },
+        upload: { label: 'Upload', icon: IconFileUpload, onSelect: onUpload },
         help: { label: 'Help', icon: IconHelp, onSelect: onOpenHelp },
         export: {
             label: 'Export',
@@ -81,6 +89,10 @@ function mapActions({
             onSelect: onOpenSettings,
         },
     }
+}
+
+function filesSection({ download, upload }: MapActions): MenuSection {
+    return { caption: 'Files', actions: [download, upload] }
 }
 
 /** Outlined in gold: easy to find, without competing with Export's solid gold */
@@ -111,7 +123,12 @@ export function DesktopToolbar(props: MapToolbarProps) {
 
     return (
         <div className="flex items-center gap-2 px-6 tight-desktop:gap-1.5">
-            <ActionMenu actions={[actions.newMap, actions.load, actions.save]}>
+            <ActionMenu
+                sections={[
+                    { actions: [actions.newMap, actions.saved] },
+                    filesSection(actions),
+                ]}
+            >
                 <Button type="button" variant="framed" size="sm">
                     <IconMap data-icon="inline-start" />
                     Maps
@@ -192,13 +209,17 @@ export function PhoneToolbar({
                 <UndoRedo {...props} hasMap={map !== null} />
                 <ActionMenu
                     align="end"
-                    actions={[
-                        actions.load,
-                        actions.save,
-                        actions.help,
-                        actions.export,
-                        actions.settings,
-                        { label, icon, onSelect: switchMode },
+                    sections={[
+                        { actions: [actions.saved] },
+                        filesSection(actions),
+                        {
+                            actions: [
+                                actions.help,
+                                actions.export,
+                                actions.settings,
+                                { label, icon, onSelect: switchMode },
+                            ],
+                        },
                     ]}
                 >
                     <Button

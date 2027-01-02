@@ -107,7 +107,7 @@ const STATES: State[] = [
         name: 'a file that isn’t a map',
         open: async (page) => {
             const picker = page.waitForEvent('filechooser')
-            await pickMapAction(page, 'Load')
+            await pickMapAction(page, 'Upload')
             await (
                 await picker
             ).setFiles({

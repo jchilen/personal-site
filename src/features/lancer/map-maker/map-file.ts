@@ -31,6 +31,17 @@ export function downloadMap(doc: MapDoc): void {
     downloadJson(toSaved(doc), mapFileName(doc))
 }
 
+/** Downloads a map that's already the text of a file */
+export function downloadMapText(
+    text: string,
+    map: Pick<MapDoc, 'name' | 'grid'>,
+): void {
+    downloadFile(
+        new Blob([text], { type: 'application/json' }),
+        mapFileName(map),
+    )
+}
+
 /** Downloads only the object types, to use with other maps */
 export function downloadObjectTypes(doc: MapDoc): void {
     downloadJson(toSavedObjectTypes(doc), typesFileName(doc, 'object-types'))

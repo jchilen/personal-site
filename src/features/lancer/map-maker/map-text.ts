@@ -72,7 +72,7 @@ export function loadProblem(
     if ((kind === 'objectTypes' || kind === 'customZones') && kind !== wanted) {
         const { one, heading } = TYPES_WORDS[kind]
         // The icons aren't there until there's a map
-        const how = hasMap ? 'Load' : 'Make a map first, then load'
+        const how = hasMap ? 'Upload' : 'Make a map first, then upload'
         return `That file only has ${one}s. ${how} them with the icon next to ${heading}.`
     }
     const isMap = wanted === 'map'

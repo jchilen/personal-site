@@ -137,7 +137,7 @@ test('Save first downloads the map, which loads back in', async ({ page }) => {
     ).toBeVisible()
 
     const picker = page.waitForEvent('filechooser')
-    await pickMapAction(page, 'Load')
+    await pickMapAction(page, 'Upload')
     await (await picker).setFiles(await file.path())
     // The painted object's height is back too
     await expect(
@@ -148,7 +148,7 @@ test('Save first downloads the map, which loads back in', async ({ page }) => {
 test('loads a saved map from the empty page', async ({ page }) => {
     await page.goto(PAGE)
     const picker = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Load a saved map' }).click()
+    await page.getByRole('button', { name: 'Upload a map' }).click()
     await (await picker).setFiles('e2e/fixtures/square-map.json')
     await expect(
         page.getByRole('application', { name: '8 × 4 square map' }),
@@ -159,7 +159,7 @@ test('warns before loading over a painted map', async ({ page }) => {
     await seedMap(page, PAINTED_MAP)
     await page.goto(PAGE)
     const picker = page.waitForEvent('filechooser')
-    await pickMapAction(page, 'Load')
+    await pickMapAction(page, 'Upload')
     await (await picker).setFiles('e2e/fixtures/square-map.json')
     await page
         .getByRole('alertdialog', { name: 'Discard current map?' })
@@ -176,7 +176,7 @@ test('a broken file changes nothing on the map', async ({ page }) => {
     const map = page.getByRole('application', { name: '6 × 5 hex map' })
     await expect(map.getByText('2')).toBeVisible()
     const picker = page.waitForEvent('filechooser')
-    await pickMapAction(page, 'Load')
+    await pickMapAction(page, 'Upload')
     await (await picker).setFiles('e2e/fixtures/not-a-map.txt')
     const error = page.getByRole('alertdialog', {
         name: "That file isn't a map from this page.",
@@ -193,7 +193,7 @@ test('a broken file changes nothing on the map', async ({ page }) => {
 test("says so when a file isn't a map", async ({ page }) => {
     await page.goto(PAGE)
     const picker = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Load a saved map' }).click()
+    await page.getByRole('button', { name: 'Upload a map' }).click()
     await (await picker).setFiles('e2e/fixtures/not-a-map.txt')
     const error = page.getByRole('alertdialog', {
         name: "That file isn't a map from this page.",
@@ -261,7 +261,7 @@ test('a locked menu item says why, and keeps the menu open', async ({
         includeHidden: true,
     })
     await menuButton.click()
-    const save = page.getByRole('menuitem', { name: 'Save' })
+    const save = page.getByRole('menuitem', { name: 'Download' })
     await expect(save).toHaveAttribute('aria-disabled', 'true')
     await save.focus()
     await expect(page.getByRole('tooltip')).toHaveText('Make a map first')
@@ -269,7 +269,7 @@ test('a locked menu item says why, and keeps the menu open', async ({
     await expect(menuButton).toHaveAttribute('aria-expanded', 'true')
 })
 
-test('the Maps menu has New map, Load, and Save', async ({
+test('the Maps menu has New map, Saved maps, and files below them', async ({
     page,
     isMobile,
 }) => {
@@ -278,8 +278,9 @@ test('the Maps menu has New map, Load, and Save', async ({
     await page.getByRole('button', { name: 'Maps', exact: true }).click()
     await expect(page.getByRole('menuitem')).toHaveText([
         'New map',
-        'Load',
-        'Save',
+        'Saved maps…',
+        'Download',
+        'Upload',
     ])
 })
 

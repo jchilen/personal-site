@@ -47,7 +47,7 @@ async function save(page: Page, isMobile: boolean): Promise<Download> {
     await page
         .getByRole('button', { name: isMobile ? 'More' : 'Maps', exact: true })
         .click()
-    await page.getByRole('menuitem', { name: 'Save' }).click()
+    await page.getByRole('menuitem', { name: 'Download' }).click()
     return file
 }
 
@@ -603,7 +603,7 @@ test('the name goes in every file name, and stays with the map', async ({
     await page
         .getByRole('button', { name: isMobile ? 'More' : 'Maps', exact: true })
         .click()
-    await page.getByRole('menuitem', { name: 'Load' }).click()
+    await page.getByRole('menuitem', { name: 'Upload' }).click()
     await (await picker).setFiles(path)
     await expect(
         page.getByRole('application', { name: '6 × 5 hex map' }),

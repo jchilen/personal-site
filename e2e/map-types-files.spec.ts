@@ -257,13 +257,13 @@ test('a file for something else says what it is and where it goes', async ({
 }) => {
     await openMap(page, mapWith({}))
     const objects =
-        'That file only has object types. Load them with the icon next to Objects.'
+        'That file only has object types. Upload them with the icon next to Objects.'
     const zones =
-        'That file only has custom zones. Load them with the icon next to Zones.'
-    const mainLoad = async (): Promise<void> => pickMapAction(page, 'Load')
-    await pickFileWith(page, mainLoad, VALID_OBJECT_TYPES)
+        'That file only has custom zones. Upload them with the icon next to Zones.'
+    const mainUpload = async (): Promise<void> => pickMapAction(page, 'Upload')
+    await pickFileWith(page, mainUpload, VALID_OBJECT_TYPES)
     await expectRefused(page, objects)
-    await pickFileWith(page, mainLoad, VALID_ZONE_TYPES)
+    await pickFileWith(page, mainUpload, VALID_ZONE_TYPES)
     await expectRefused(page, zones)
 
     await openList(page, 'object types', isMobile)
@@ -277,7 +277,7 @@ test('a file for something else says what it is and where it goes', async ({
 
     // The main Load still takes a whole map afterwards
     if (isMobile) await page.getByRole('button', { name: 'Close' }).click()
-    await pickFileWith(page, mainLoad, VALID_SAVE)
+    await pickFileWith(page, mainUpload, VALID_SAVE)
     await expect
         .poll(async () => (await savedMap(page)).tiles.length)
         .toBe(VALID_SAVE.tiles.length)
@@ -292,7 +292,7 @@ test('with no map yet, it says to make one first', async ({ page }) => {
     )
     await expectRefused(
         page,
-        'That file only has object types. Make a map first, then load them with the icon next to Objects.',
+        'That file only has object types. Make a map first, then upload them with the icon next to Objects.',
     )
 })
 

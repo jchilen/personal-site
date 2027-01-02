@@ -12,8 +12,10 @@ import { deleteMap, listMaps, saveCopy, saveMap } from './saved-maps-storage'
 type OpenMap = { id: string; doc: MapDoc }
 
 export type SavedMapsState = {
-    /** Null until they're loaded, and if the browser won't say */
+    /** Null until they're loaded, and if they can't be */
     maps: readonly SavedMapEntry[] | null
+    /** The browser won't say what's in the list */
+    isUnreadable: boolean
     /** The browser refused to save the open map, and hasn't saved it since */
     hasFailed: boolean
     /** Whether to say so. Once dismissed, it stays away until another save has worked */
@@ -32,6 +34,7 @@ const CHANNEL = 'map-maker-saved-maps'
 export class SavedMaps {
     #state: SavedMapsState = {
         maps: null,
+        isUnreadable: false,
         hasFailed: false,
         showsFailure: false,
     }
@@ -131,7 +134,7 @@ export class SavedMaps {
         const maps = await listMaps().catch(() => null)
         // A later one can finish first
         if (list !== this.#lists) return
-        this.#update({ maps })
+        this.#update({ maps, isUnreadable: maps === null })
         // What kept the open map from saving may be gone
         if (this.#isWaiting && this.#open && maps) {
             const { id, doc } = this.#open

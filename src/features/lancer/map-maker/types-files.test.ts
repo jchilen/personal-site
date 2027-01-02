@@ -254,7 +254,7 @@ describe('what loading types says', () => {
         const objects: LoadedFile = { kind: 'objectTypes', types: [] }
         const custom: LoadedFile = { kind: 'customZones', types: [] }
         const only =
-            'That file only has object types. Load them with the icon next to Objects.'
+            'That file only has object types. Upload them with the icon next to Objects.'
         expect(loadProblem(objects, 'map', true)).toBe(only)
         expect(loadProblem(objects, 'customZones', true)).toBe(only)
         expect(
@@ -265,7 +265,7 @@ describe('what loading types says', () => {
             ),
         ).toBe(only)
         expect(loadProblem(custom, 'map', false)).toBe(
-            'That file only has custom zones. Make a map first, then load them with the icon next to Zones.',
+            'That file only has custom zones. Make a map first, then upload them with the icon next to Zones.',
         )
     })
 })

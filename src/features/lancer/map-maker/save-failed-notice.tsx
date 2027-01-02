@@ -1,13 +1,13 @@
 import { Button } from '@/components/ui/button'
 import { pageNoticeClass } from './panel-styles'
+import { STORAGE_REFUSED } from './saved-text'
 
 /** Says the browser refused to store the open map */
 export function SaveFailedNotice({ onDismiss }: { onDismiss: () => void }) {
     return (
         <div className={pageNoticeClass}>
             <p role="alert" className="min-w-0 flex-1 basis-64">
-                Your browser couldn't save this map. It's still open, and
-                nothing is lost.
+                {STORAGE_REFUSED}
             </p>
             <Button
                 type="button"

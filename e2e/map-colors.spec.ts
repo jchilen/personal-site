@@ -231,7 +231,7 @@ test('colors come back from a file, and an older file gets the usual ones', asyn
 }) => {
     const area = await openMap(page, mapWith(PAPER))
     const download = page.waitForEvent('download')
-    await pickMapAction(page, 'Save')
+    await pickMapAction(page, 'Download')
     const bytes = await readFile(await (await download).path())
     expect(JSON.parse(bytes.toString())).toMatchObject({
         version: 8,
@@ -240,7 +240,7 @@ test('colors come back from a file, and an older file gets the usual ones', asyn
 
     async function load(text: string): Promise<void> {
         const chooser = page.waitForEvent('filechooser')
-        await pickMapAction(page, 'Load')
+        await pickMapAction(page, 'Upload')
         await (
             await chooser
         ).setFiles({

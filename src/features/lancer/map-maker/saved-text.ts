@@ -1,7 +1,18 @@
 import { LOCK_REASONS } from './lock-reasons'
-import type { SavingStatus } from './saved-maps'
+import { MAX_SAVED, type SavingStatus } from './saved-maps'
+import type { SaveResult } from './saved-maps-store'
 
 // What the page says about the maps and sets saved in this browser
+
+export const STORAGE_REFUSED =
+    "Your browser couldn't save this map. It's still open, and nothing is lost."
+
+export const cannotListText = "Your browser couldn't open your saved maps."
+
+/** `Your browser couldn't delete "Warehouse".` */
+export function refusedText(action: 'open' | 'delete', name: string): string {
+    return `Your browser couldn't ${action} "${name}".`
+}
 
 /** Why a named map isn't saving itself, or null if it is or has no name yet */
 export function notSavingWarning(status: SavingStatus): string | null {
@@ -9,4 +20,52 @@ export function notSavingWarning(status: SavingStatus): string | null {
     return status.kind === 'taken'
         ? `Another saved map is named "${status.name}". This one will not save automatically until it has a unique name.`
         : null
+}
+
+/** The same for the open map in the list, where a map without a name needs a reason too */
+export function notSavingLine(status: SaveResult): string | null {
+    switch (status.kind) {
+        case 'saving':
+            return null
+        case 'untitled':
+            return 'Not saved until it has a name'
+        case 'taken':
+            return `Not saving: another saved map is named "${status.name}"`
+        case 'full':
+            return `Not saving: you have ${MAX_SAVED} saved maps`
+        case 'failed':
+            return "Not saving: your browser couldn't store it"
+    }
+}
+
+/** "saved today at 6:12 PM", "saved yesterday", or "saved Dec 3", with the year if it's another one */
+export function savedWhen(
+    savedAt: number,
+    now: Date,
+    { hasTime = false }: { hasTime?: boolean } = {},
+): string {
+    const date = new Date(savedAt)
+    const daysAgo = (days: number): string =>
+        new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate() - days,
+        ).toDateString()
+    const isThisYear = date.getFullYear() === now.getFullYear()
+    const day =
+        date.toDateString() === daysAgo(0)
+            ? 'today'
+            : date.toDateString() === daysAgo(1)
+              ? 'yesterday'
+              : date.toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    ...(!isThisYear && { year: 'numeric' }),
+                })
+    if (!hasTime) return `saved ${day}`
+    const time = date.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+    })
+    return `saved ${day} at ${time}`
 }

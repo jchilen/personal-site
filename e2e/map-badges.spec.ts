@@ -120,7 +120,7 @@ test.describe('in the desktop layout', () => {
         await expectBadges(title(page), 'square')
 
         const picker = page.waitForEvent('filechooser')
-        await pickMapAction(page, 'Load')
+        await pickMapAction(page, 'Upload')
         await (
             await picker
         ).setFiles({
