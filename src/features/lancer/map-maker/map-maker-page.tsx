@@ -73,7 +73,7 @@ import { PhoneDrawer } from './phone-drawer'
 import { SaveFailedNotice } from './save-failed-notice'
 import { notSavingWarning, refusedText } from './saved-text'
 import { SavedMapsDialog } from './saved-maps-dialog'
-import { isUntitled, type SavedMapEntry } from './saved-maps'
+import { isUntitled, savingStatus, type SavedMapEntry } from './saved-maps'
 import { readMapText } from './saved-maps-storage'
 import type { SaveResult } from './saved-maps-store'
 import { SavedSetsDialog } from './saved-sets-dialog'
@@ -464,7 +464,8 @@ export function MapMakerPage() {
     const mapName: MapNameProps = {
         name: doc?.name ?? '',
         onRename: renameMap,
-        warning: status && notSavingWarning(status),
+        warningFor: (name) =>
+            notSavingWarning(savingStatus({ id: openId, name }, maps ?? [])),
     }
 
     const toolbar = {

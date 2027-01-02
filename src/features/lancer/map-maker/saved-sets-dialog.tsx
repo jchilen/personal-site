@@ -26,7 +26,7 @@ import { cleanName } from './names'
 import { notALogin } from './not-a-login'
 import { solidColor } from './palette'
 import type { ObjectType, ZoneType } from './saved-map'
-import { MAX_SAVED, newestFirst } from './saved-maps'
+import { findNamed, MAX_SAVED, newestFirst } from './saved-maps'
 import {
     deleteSet,
     listSets,
@@ -60,7 +60,7 @@ export function SavedSetsDialog({
                 onCloseAutoFocus={onCloseAutoFocus}
                 className={cn(
                     reducedMotionClass,
-                    'max-h-[calc(100dvh-2rem)] grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-5 max-sm:p-4 sm:max-w-xl',
+                    'flex max-h-[calc(100dvh-2rem)] flex-col gap-5 max-sm:p-4 sm:max-w-xl',
                 )}
             >
                 <DialogHeader className="min-h-8">
@@ -99,11 +99,13 @@ function SavedSets({ kind, doc, onAdd }: SavedSetsProps) {
     const lockedReason =
         types.length === 0
             ? LOCK_REASONS.nothingToSave[kind]
-            : list.length >= MAX_SAVED
+            : list.length >= MAX_SAVED && !findNamed(list, name)
               ? LOCK_REASONS.savedSetsFull
               : name === ''
                 ? LOCK_REASONS.noName
                 : null
+
+    const message = problem ?? (hasFailed ? text.cannotList : null)
 
     /** Runs something the browser may refuse, and says so if it does */
     async function attempt(
@@ -212,73 +214,86 @@ function SavedSets({ kind, doc, onAdd }: SavedSetsProps) {
                 </div>
             </form>
             <p aria-live="polite">{sets && `${sets.length} of ${MAX_SAVED}`}</p>
-            <div className="flex min-h-24 flex-col gap-3 overflow-y-auto">
-                {(problem !== null || hasFailed) && (
-                    <p role="alert" className="wrap-anywhere text-destructive">
-                        {problem ?? text.cannotList}
-                    </p>
-                )}
-                {list.length > 0 && (
-                    <ul className="flex flex-col gap-2">
-                        {list.map((set) => (
-                            <li
-                                key={set.id}
-                                className="flex items-center gap-3 border p-2 max-sm:flex-wrap"
-                            >
-                                {set.kind === 'objectTypes' && (
-                                    <TypeIcons
-                                        kind={doc.grid.kind}
-                                        types={set.types}
-                                    />
-                                )}
-                                <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5 max-sm:min-w-40">
-                                    <TitleField
-                                        label={`Name of "${set.name}"`}
-                                        name={set.name}
-                                        maxLength={MAX_MAP_NAME_LENGTH}
-                                        onRename={(next) => rename(set, next)}
-                                    />
-                                    {set.kind === 'customZones' && (
-                                        <ZoneChips types={set.types} />
+            {(message !== null || list.length > 0) && (
+                <div className="flex flex-col gap-3 overflow-y-auto">
+                    {message !== null && (
+                        <p
+                            role="alert"
+                            className="wrap-anywhere text-destructive"
+                        >
+                            {message}
+                        </p>
+                    )}
+                    {list.length > 0 && (
+                        <ul className="flex flex-col gap-2">
+                            {list.map((set) => (
+                                <li
+                                    key={set.id}
+                                    className="flex items-center gap-3 border p-2 max-sm:flex-wrap"
+                                >
+                                    {set.kind === 'objectTypes' && (
+                                        <TypeIcons
+                                            kind={doc.grid.kind}
+                                            types={set.types}
+                                        />
                                     )}
-                                    <p className="text-xs text-muted-foreground">
-                                        {counted(set.types.length, text.one)},{' '}
-                                        {savedWhen(set.savedAt, now)}
-                                    </p>
-                                </div>
-                                <div className="ml-auto flex shrink-0 gap-1.5">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        aria-label={`Add "${set.name}"`}
-                                        onClick={() => onAdd(set)}
-                                    >
-                                        Add
-                                    </Button>
-                                    <IconButton
-                                        label={`Download "${set.name}"`}
-                                        icon={IconDownload}
-                                        onClick={() => downloadTypesText(set)}
-                                    />
-                                    <IconButton
-                                        ref={(node) => {
-                                            const buttons =
-                                                deleteButtons.current
-                                            if (node) buttons.set(set.id, node)
-                                            else buttons.delete(set.id)
-                                        }}
-                                        label={`Delete "${set.name}"`}
-                                        icon={IconTrash}
-                                        className="text-destructive hover:text-destructive"
-                                        onClick={() => askToDelete(set)}
-                                    />
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </div>
+                                    <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5 max-sm:min-w-40">
+                                        <TitleField
+                                            label={`Name of "${set.name}"`}
+                                            name={set.name}
+                                            maxLength={MAX_MAP_NAME_LENGTH}
+                                            onRename={(next) =>
+                                                rename(set, next)
+                                            }
+                                        />
+                                        {set.kind === 'customZones' && (
+                                            <ZoneChips types={set.types} />
+                                        )}
+                                        <p className="text-xs text-muted-foreground">
+                                            {counted(
+                                                set.types.length,
+                                                text.one,
+                                            )}
+                                            , {savedWhen(set.savedAt, now)}
+                                        </p>
+                                    </div>
+                                    <div className="ml-auto flex shrink-0 gap-1.5">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            aria-label={`Add "${set.name}"`}
+                                            onClick={() => onAdd(set)}
+                                        >
+                                            Add
+                                        </Button>
+                                        <IconButton
+                                            label={`Download "${set.name}"`}
+                                            icon={IconDownload}
+                                            onClick={() =>
+                                                downloadTypesText(set)
+                                            }
+                                        />
+                                        <IconButton
+                                            ref={(node) => {
+                                                const buttons =
+                                                    deleteButtons.current
+                                                if (node)
+                                                    buttons.set(set.id, node)
+                                                else buttons.delete(set.id)
+                                            }}
+                                            label={`Delete "${set.name}"`}
+                                            icon={IconTrash}
+                                            className="text-destructive hover:text-destructive"
+                                            onClick={() => askToDelete(set)}
+                                        />
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
             {question && (
                 <ConfirmDialog
                     {...question}

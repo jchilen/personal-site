@@ -71,6 +71,7 @@ test('an untitled map asks before it’s replaced, and Stay keeps it', async ({
         )
         await expect(field(page)).toBeFocused()
         await expect(field(page)).toHaveValue('Untitled map')
+        await expect(question(page).getByRole('alert')).toHaveCount(0)
         expect(
             await field(page).evaluate((input) =>
                 input instanceof HTMLInputElement
@@ -156,9 +157,12 @@ test('a map with a taken name asks for a unique one', async ({
     await upload(page)
     await expect(question(page)).toHaveAccessibleName("This map isn't saving.")
     await expect(question(page)).toHaveAccessibleDescription(
-        'Another saved map is named "Warehouse". Give it a unique name to keep it.',
+        'Give it a unique name to keep it in Saved maps.',
     )
     await expect(field(page)).toHaveValue('Warehouse')
+    await expect(question(page).getByRole('alert')).toHaveText(TAKEN)
+    await expect(field(page)).toHaveAccessibleDescription(TAKEN)
+    await expectNoAxeViolations(page)
     await expectLocked(page, 'Another saved map has this name')
     await field(page).fill('Pier')
     await button(page, 'Save and continue').click()

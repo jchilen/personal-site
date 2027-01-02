@@ -78,8 +78,6 @@ function LeaveForm({
     const fieldId = useId()
     const warningId = useId()
     const [typed, setTyped] = useState(name)
-    // The text above already says what's wrong with the name it opens with
-    const [isTouched, setIsTouched] = useState(false)
     const [hasFailed, setHasFailed] = useState(false)
 
     const nextName = cleanName(typed, MAX_MAP_NAME_LENGTH).trim()
@@ -93,17 +91,12 @@ function LeaveForm({
             ? LOCK_REASONS.nameTaken
             : null
     const { title, text } = leaveText(name, reason, canSave)
-    const warning = hasFailed
-        ? STORAGE_REFUSED
-        : isTouched
-          ? notSavingWarning(status)
-          : null
+    const warning = hasFailed ? STORAGE_REFUSED : notSavingWarning(status)
 
     async function save(): Promise<void> {
         if (lockedReason) return
         setHasFailed(false)
         const result = await onSave(nextName)
-        setIsTouched(true)
         setHasFailed(result.kind === 'failed')
     }
 
@@ -139,7 +132,6 @@ function LeaveForm({
                         }
                         onChange={(event) => {
                             setTyped(event.target.value)
-                            setIsTouched(true)
                             setHasFailed(false)
                         }}
                         className={underlineInputClass}

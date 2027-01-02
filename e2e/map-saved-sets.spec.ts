@@ -126,6 +126,26 @@ test('saves the object types under a name, and keeps them after a reload', async
     ).toHaveValue('Urban cover')
 })
 
+test('an empty window ends right below the count', async ({
+    page,
+    isMobile,
+}) => {
+    await openMap(page, mapWith({}))
+    await openSets(page, isMobile)
+    const count = savedWindow(page).getByText('0 of 50')
+    await expect(count).toBeVisible()
+    // Only the window's own padding is left
+    const space = await count.evaluate((line: HTMLElement) => {
+        const end = line.closest('[role=dialog]')
+        if (!(end instanceof HTMLElement) || line.offsetParent !== end)
+            return null
+        const padding = parseFloat(getComputedStyle(end).paddingBottom)
+        // Unlike its place on the screen, this stays the same while the window zooms in
+        return end.clientHeight - padding - line.offsetTop - line.offsetHeight
+    })
+    expect(space).toBe(0)
+})
+
 test('Save is locked without a name or types', async ({ page, isMobile }) => {
     await openMap(page, mapWith({ customZoneTypes: [] }))
     await openSets(page, isMobile)
@@ -277,7 +297,7 @@ test('downloads a set under its name, and deleting asks first', async ({
     await expect(savedWindow(page)).toContainText('0 of 50')
 })
 
-test('Save locks at 50 sets, and deleting one unlocks it', async ({
+test('at 50 sets, Save only replaces, and deleting one makes room', async ({
     page,
     isMobile,
 }) => {
@@ -300,7 +320,20 @@ test('Save locks at 50 sets, and deleting one unlocks it', async ({
     )
     await page.keyboard.press('Enter')
     await expect(rows(page)).toHaveCount(50)
+
+    await field(page).fill('set 7')
+    await expect(button(page, 'Save')).toHaveAttribute('aria-disabled', 'false')
+    await field(page).press('Enter')
+    await question(page, 'Replace "Set 7"?')
+        .getByRole('button', { name: 'Replace' })
+        .click()
+    await expect(field(page)).toHaveValue('')
+    await expect(rows(page)).toHaveCount(50)
     // Newest first
+    await expect(rows(page).first()).toContainText('2 types')
+
+    await field(page).fill('One more')
+    await expect(button(page, 'Save')).toHaveAttribute('aria-disabled', 'true')
     await button(page, 'Delete "Set 50"').click()
     await question(page, 'Delete "Set 50"?')
         .getByRole('button', { name: 'Delete' })

@@ -76,7 +76,7 @@ export function leaveText(
         case 'taken':
             return {
                 title,
-                text: `Another saved map is named "${reason.name}". Give it a unique name to keep it.`,
+                text: 'Give it a unique name to keep it in Saved maps.',
             }
         case 'failed':
             return {

@@ -22,6 +22,8 @@ type TitleFieldProps = {
      * is its own undo step
      */
     onRename: (name: string, run: number) => void
+    /** Sent what would be saved after each keystroke, and null once it's no longer being edited */
+    onType?: (name: string | null) => void
     inputRef?: RefObject<HTMLTextAreaElement | null>
 }
 
@@ -36,6 +38,7 @@ export function TitleField({
     name,
     autoName,
     onRename,
+    onType,
     inputRef,
 }: TitleFieldProps) {
     const ownRef = useRef<HTMLTextAreaElement>(null)
@@ -45,16 +48,23 @@ export function TitleField({
     const [run, setRun] = useState(0)
     const shown = name || autoName
 
+    const cleaned = (text: string): string => cleanName(text, maxLength).trim()
+
+    function edit(next: string | null): void {
+        setDraft(next)
+        onType?.(next === null ? null : cleaned(next))
+    }
+
     useFieldDraft(ref, draft !== null, () => {
         // Without a draft, leaving the field saves nothing
-        flushSync(() => setDraft(null))
+        flushSync(() => edit(null))
         ref.current?.blur()
     })
 
     function save(): void {
         if (draft === null) return
-        setDraft(null)
-        const typed = cleanName(draft, maxLength).trim()
+        edit(null)
+        const typed = cleaned(draft)
         const next = typed === autoName ? '' : typed
         if (next === name || (next === '' && autoName === undefined)) return
         onRename(next, run)
@@ -73,12 +83,12 @@ export function TitleField({
                 rows={1}
                 {...notALogin}
                 onFocus={(event) => {
-                    setDraft(name)
+                    edit(name)
                     // Ready to type over
                     event.currentTarget.select()
                 }}
                 onChange={(event) =>
-                    setDraft(event.target.value.replace(/\s*[\r\n]+\s*/g, ' '))
+                    edit(event.target.value.replace(/\s*[\r\n]+\s*/g, ' '))
                 }
                 onBlur={save}
                 onKeyDown={(event) => {

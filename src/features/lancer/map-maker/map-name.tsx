@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { cn } from 'cn'
 import { eyebrowClass } from '@/components/text-styles'
 import { MAX_MAP_NAME_LENGTH } from './map-state'
@@ -7,8 +7,8 @@ import { TitleField } from './title-field'
 export type MapNameProps = {
     name: string
     onRename: (name: string) => void
-    /** Why the map isn't saving itself */
-    warning: string | null
+    /** Why the map wouldn't save itself under a name, or null if it would */
+    warningFor: (name: string) => string | null
     /** In one row, where there's less room */
     phoneLayout?: boolean
     className?: string
@@ -18,11 +18,14 @@ export type MapNameProps = {
 export function MapName({
     name,
     onRename,
-    warning,
+    warningFor,
     phoneLayout,
     className,
 }: MapNameProps) {
     const warningId = useId()
+    const [typed, setTyped] = useState<string | null>(null)
+    // Leaving the field empty keeps the old name
+    const warning = warningFor(typed || name)
     return (
         <div className={cn('flex flex-col', className)}>
             <div
@@ -38,6 +41,7 @@ export function MapName({
                     name={name}
                     maxLength={MAX_MAP_NAME_LENGTH}
                     onRename={onRename}
+                    onType={setTyped}
                 />
             </div>
             {warning !== null && (
