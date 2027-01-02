@@ -5,7 +5,8 @@ import {
     type RefObject,
 } from 'react'
 import {
-    IconDeviceFloppy,
+    IconBookmark,
+    IconDownload,
     IconPlus,
     IconRestore,
     IconUpload,
@@ -83,17 +84,26 @@ export type TypesNotice = {
     text: string
 }
 
-/** Saving and loading object types or custom zones without the rest of the map */
+/** Keeping object types or custom zones without the rest of the map, in this browser or in files */
 export type TypesFiles = {
-    onSaveTypes: (kind: TypesKind) => void
-    onLoadTypes: (kind: TypesKind) => void
+    onOpenSavedTypes: (kind: TypesKind) => void
+    onDownloadTypes: (kind: TypesKind) => void
+    onUploadTypes: (kind: TypesKind) => void
     typesNotice: TypesNotice | null
     onDismissTypesNotice: () => void
 }
 
-const TYPES_FILE_LABELS = {
-    objectTypes: { save: 'Save object types', load: 'Load object types' },
-    customZones: { save: 'Save custom zones', load: 'Load custom zones' },
+const TYPES_LABELS = {
+    objectTypes: {
+        saved: 'Saved object types',
+        download: 'Download object types',
+        upload: 'Upload object types',
+    },
+    customZones: {
+        saved: 'Saved custom zones',
+        download: 'Download custom zones',
+        upload: 'Upload custom zones',
+    },
 } as const
 
 type BrushPickerProps = TypesFiles & {
@@ -116,8 +126,9 @@ export function BrushPicker({
     editor,
     onAddZone,
     onResetLegend,
-    onSaveTypes,
-    onLoadTypes,
+    onOpenSavedTypes,
+    onDownloadTypes,
+    onUploadTypes,
     typesNotice,
     onDismissTypesNotice,
 }: BrushPickerProps) {
@@ -148,8 +159,8 @@ export function BrushPicker({
 
     const rows = useRef(new Map<string, HTMLElement>())
     const addTypeRef = useRef<HTMLButtonElement>(null)
-    const loadTypesRef = useRef<HTMLButtonElement>(null)
-    const loadZonesRef = useRef<HTMLButtonElement>(null)
+    const uploadTypesRef = useRef<HTMLButtonElement>(null)
+    const uploadZonesRef = useRef<HTMLButtonElement>(null)
     const flip = useFlip<string>()
     const focusAfterRender = useFocusAfterRender()
 
@@ -200,35 +211,46 @@ export function BrushPicker({
         )
     }
 
-    const loadRefs = { objectTypes: loadTypesRef, customZones: loadZonesRef }
+    const uploadRefs = {
+        objectTypes: uploadTypesRef,
+        customZones: uploadZonesRef,
+    }
 
-    function fileButtons(
+    function typesButtons(
         kind: TypesKind,
         variant: 'ghost' | 'outline',
         className?: string,
     ) {
-        const labels = TYPES_FILE_LABELS[kind]
-        const [types, noTypes] =
-            kind === 'objectTypes'
-                ? [legend, LOCK_REASONS.noObjectTypes]
-                : [customZoneTypes, LOCK_REASONS.noCustomZones]
+        const labels = TYPES_LABELS[kind]
+        const types = kind === 'objectTypes' ? legend : customZoneTypes
         return (
             <>
                 <IconButton
-                    label={labels.save}
-                    icon={IconDeviceFloppy}
+                    label={labels.saved}
+                    icon={IconBookmark}
                     variant={variant}
                     className={className}
-                    lockedReason={types.length === 0 ? noTypes : undefined}
-                    onClick={() => onSaveTypes(kind)}
+                    onClick={() => onOpenSavedTypes(kind)}
                 />
                 <IconButton
-                    ref={loadRefs[kind]}
-                    label={labels.load}
+                    label={labels.download}
+                    icon={IconDownload}
+                    variant={variant}
+                    className={className}
+                    lockedReason={
+                        types.length === 0
+                            ? LOCK_REASONS.nothingToDownload[kind]
+                            : undefined
+                    }
+                    onClick={() => onDownloadTypes(kind)}
+                />
+                <IconButton
+                    ref={uploadRefs[kind]}
+                    label={labels.upload}
                     icon={IconUpload}
                     variant={variant}
                     className={className}
-                    onClick={() => onLoadTypes(kind)}
+                    onClick={() => onUploadTypes(kind)}
                 />
             </>
         )
@@ -243,7 +265,7 @@ export function BrushPicker({
                 className={className}
                 onDismiss={() => {
                     onDismissTypesNotice()
-                    focusAfterRender(() => loadRefs[kind].current)
+                    focusAfterRender(() => uploadRefs[kind].current)
                 }}
             />
         )
@@ -281,7 +303,7 @@ export function BrushPicker({
                             <PanelHeader label="Objects" />
                             <div className={headerButtonsClass}>
                                 {resetButton('ghost', 'size-7')}
-                                {fileButtons('objectTypes', 'ghost', 'size-7')}
+                                {typesButtons('objectTypes', 'ghost', 'size-7')}
                             </div>
                         </div>
                     )}
@@ -376,7 +398,7 @@ export function BrushPicker({
                             {part && (
                                 <>
                                     {resetButton('outline')}
-                                    {fileButtons('objectTypes', 'outline')}
+                                    {typesButtons('objectTypes', 'outline')}
                                 </>
                             )}
                         </div>
@@ -392,7 +414,7 @@ export function BrushPicker({
                     <div className="relative">
                         <PanelHeader label="Zones" />
                         <div className={headerButtonsClass}>
-                            {fileButtons('customZones', 'ghost', 'size-7')}
+                            {typesButtons('customZones', 'ghost', 'size-7')}
                         </div>
                     </div>
                 </div>
@@ -487,7 +509,7 @@ export function BrushPicker({
                                 Add custom zone
                             </Button>
                         </Hint>
-                        {part && fileButtons('customZones', 'outline')}
+                        {part && typesButtons('customZones', 'outline')}
                     </div>
                     {part && notice('customZones')}
                 </div>

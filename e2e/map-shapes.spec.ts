@@ -221,7 +221,7 @@ test('a shape goes along in an object types file', async ({
     const shape = { kind: 'hex', cells: ['0,0', '1,0'] }
     await openMap(page, mapWith({ footprint: 'custom', shape }))
     const download = page.waitForEvent('download')
-    await button(page, 'Save object types').click()
+    await button(page, 'Download object types').click()
     const path = await (await download).path()
     const text = (await readFile(path)).toString()
     expect(JSON.parse(text)).toEqual({
@@ -232,7 +232,7 @@ test('a shape goes along in an object types file', async ({
     await page.getByRole('radio', { name: 'Wall' }).press('Delete')
     await expect(page.getByRole('radio', { name: 'Wall' })).toHaveCount(0)
     const chooser = page.waitForEvent('filechooser')
-    await button(page, 'Load object types').click()
+    await button(page, 'Upload object types').click()
     await (await chooser).setFiles(path)
     await expect(
         page.getByRole('radio', { name: 'Wall', exact: false }),

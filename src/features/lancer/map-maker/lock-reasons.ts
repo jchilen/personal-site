@@ -25,8 +25,14 @@ export const LOCK_REASONS = {
     nothingToResize: 'Adjust a value to resize',
     noShift: 'Pick a shift direction before resizing',
     builtInZone: 'Only custom zones can be renamed',
-    noObjectTypes: 'No object types to save',
-    noCustomZones: 'No custom zones to save',
+    nothingToDownload: {
+        objectTypes: 'No object types to download',
+        customZones: 'No custom zones to download',
+    },
+    nothingToSave: {
+        objectTypes: 'No object types to save',
+        customZones: 'No custom zones to save',
+    },
     alreadyInZones: 'Already in zones',
     legendFull: `There can't be more than ${MAX_LEGEND_TYPES} object types`,
     mapZonesFull: `The map can't have more than ${MAX_PLACED_ZONES} different zones`,
@@ -55,6 +61,7 @@ export const LOCK_REASONS = {
     noName: 'Give it a name first',
     nameTaken: 'Another saved map has this name',
     savedMapsFull: `You have ${MAX_SAVED} saved maps. Delete one to make room.`,
+    savedSetsFull: `You have ${MAX_SAVED} saved sets. Delete one to make room.`,
 } as const
 
 /** Why a side can't add any more rows or columns */

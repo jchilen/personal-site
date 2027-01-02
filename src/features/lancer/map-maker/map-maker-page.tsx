@@ -23,7 +23,13 @@ import { BrushBar } from './brush-bar'
 import { BrushPicker, type TypesNotice } from './brush-picker'
 import { PEEK, TALL, type DrawerTab } from './drawer'
 import { ExportDialog } from './export-dialog'
-import { objectTypesToAdd, zoneTypesToAdd } from './legend'
+import {
+    objectTypesToAdd,
+    setObjectTypesToAdd,
+    setZoneTypesToAdd,
+    zoneTypesToAdd,
+    type TypesToAdd,
+} from './legend'
 import { LeaveDialog } from './leave-dialog'
 import { LOCK_REASONS } from './lock-reasons'
 import {
@@ -35,10 +41,10 @@ import {
 import { MapHelp } from './map-help'
 import { MapName, type MapNameProps } from './map-name'
 import {
-    downloadCustomZones,
     downloadMap,
-    downloadObjectTypes,
+    downloadTypesText,
     readSavedFile,
+    typesText,
 } from './map-file'
 import { LegendZonesPanel } from './map-panels'
 import {
@@ -70,6 +76,8 @@ import { SavedMapsDialog } from './saved-maps-dialog'
 import { isUntitled, type SavedMapEntry } from './saved-maps'
 import { readMapText } from './saved-maps-storage'
 import type { SaveResult } from './saved-maps-store'
+import { SavedSetsDialog } from './saved-sets-dialog'
+import type { SavedSet } from './saved-sets-storage'
 import { SelectedDetails, SelectedPanel } from './selected-panel'
 import { ShapeDialog } from './shape-dialog'
 import { EraserSizes, ToolButtons } from './toolbar-parts'
@@ -101,6 +109,7 @@ type LoadedMap = { doc: MapDoc; id?: string }
 type OpenDialog =
     | 'newMap'
     | 'saved'
+    | 'savedTypes'
     | 'leave'
     | 'loadError'
     | 'settings'
@@ -142,6 +151,9 @@ export function MapMakerPage() {
 
     // The type whose footprint is being drawn. Kept while the dialog fades out
     const [shapeType, setShapeType] = useState<LegendType | null>(null)
+
+    // Which saved sets to show. Kept while their window fades out
+    const [savedKind, setSavedKind] = useState<TypesKind>('objectTypes')
 
     // Kept while the message fades out
     const [loadError, setLoadError] = useState('')
@@ -254,19 +266,33 @@ export function MapMakerPage() {
         kind: TypesKind,
         { legend = [], customZoneTypes = [] }: LoadedTypes,
     ): void {
-        let text
-        if (kind === 'objectTypes') {
-            const types = objectTypesToAdd(current.legend, legend)
-            dispatch({ type: 'addLegendTypes', types: types.added })
-            text = addedTypesText(kind, types)
-        } else {
-            const types = zoneTypesToAdd(
-                current.customZoneTypes,
-                customZoneTypes,
+        if (kind === 'objectTypes')
+            addObjectTypes(objectTypesToAdd(current.legend, legend))
+        else
+            addZoneTypes(
+                zoneTypesToAdd(current.customZoneTypes, customZoneTypes),
             )
-            dispatch({ type: 'addCustomZoneTypes', types: types.added })
-            text = addedTypesText(kind, types)
-        }
+    }
+
+    /** Adds the types from a saved set, and closes the window to show them */
+    function addSet(current: MapDoc, set: SavedSet): void {
+        if (set.kind === 'objectTypes')
+            addObjectTypes(setObjectTypesToAdd(current.legend, set.types))
+        else addZoneTypes(setZoneTypesToAdd(current.customZoneTypes, set.types))
+        setDialog(null)
+    }
+
+    function addObjectTypes(types: TypesToAdd<LegendType>): void {
+        dispatch({ type: 'addLegendTypes', types: types.added })
+        showTypesNotice('objectTypes', addedTypesText('objectTypes', types))
+    }
+
+    function addZoneTypes(types: TypesToAdd<CustomZoneType>): void {
+        dispatch({ type: 'addCustomZoneTypes', types: types.added })
+        showTypesNotice('customZones', addedTypesText('customZones', types))
+    }
+
+    function showTypesNotice(kind: TypesKind, text: string): void {
         setTypesNotice((last) => ({ id: (last?.id ?? 0) + 1, kind, text }))
     }
 
@@ -421,12 +447,16 @@ export function MapMakerPage() {
         editor,
         onAddZone: addZone,
         onResetLegend: () => openDialog('resetLegend'),
-        onSaveTypes: (kind: TypesKind) => {
-            if (!doc) return
-            if (kind === 'objectTypes') downloadObjectTypes(doc)
-            else downloadCustomZones(doc)
+        onOpenSavedTypes: (kind: TypesKind) => {
+            setSavedKind(kind)
+            openDialog('savedTypes')
         },
-        onLoadTypes: pickFile,
+        onDownloadTypes: (kind: TypesKind) => {
+            if (!doc) return
+            const { name } = doc
+            downloadTypesText({ kind, name, text: typesText(doc, kind) })
+        },
+        onUploadTypes: pickFile,
         typesNotice,
         onDismissTypesNotice: () => setTypesNotice(null),
     }
@@ -739,6 +769,15 @@ export function MapMakerPage() {
                 }
                 onOpen={(entry) => void openSaved(entry)}
             />
+            {doc && (
+                <SavedSetsDialog
+                    {...dialogProps}
+                    open={dialog === 'savedTypes'}
+                    kind={savedKind}
+                    doc={doc}
+                    onAdd={(set) => addSet(doc, set)}
+                />
+            )}
             <MapHelp {...dialogProps} open={dialog === 'help'} />
             {doc && leaving && (
                 <LeaveDialog

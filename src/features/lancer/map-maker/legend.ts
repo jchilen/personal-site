@@ -11,6 +11,7 @@ import {
 } from './map-state'
 import { nextColor, solidColor, withOpacity } from './palette'
 import type { ObjectType, ZoneType } from './saved-map'
+import { findNamed, withEnding } from './saved-maps'
 import { customZoneKey, DEFAULT_ZONE_OPACITY } from './zones'
 
 // Changes to the legend's types, custom zones, and what's selected, as plain decisions.
@@ -154,6 +155,54 @@ export function objectTypesToAdd(
     loaded: readonly ObjectType[],
 ): TypesToAdd<LegendType> {
     return sortLoaded(current, loaded, objectTypeKey, MAX_LEGEND_TYPES)
+}
+
+type Named = { name?: string }
+
+/**
+ * Types from a saved set, numbered where only the name is taken: a red "Crates" next to a blue one
+ * becomes "Crates 2". One that was numbered before counts as the same, so adding a set twice doesn't
+ * make more of it
+ */
+function numbered<T extends Named>(
+    current: readonly T[],
+    added: readonly T[],
+    keyOf: (type: T) => string,
+): T[] {
+    const keys = new Set(current.map(keyOf))
+    const named = current.flatMap(({ name }) => (name ? [{ name }] : []))
+    return added.map((type) => {
+        const { name } = type
+        if (!name) return type
+        for (let number = 1; ; number++) {
+            const next =
+                number === 1
+                    ? type
+                    : {
+                          ...type,
+                          name: withEnding(name, ` ${number}`, MAX_NAME_LENGTH),
+                      }
+            if (keys.has(keyOf(next))) return next
+            if (findNamed(named, next.name ?? name)) continue
+            keys.add(keyOf(next))
+            named.push({ name: next.name ?? name })
+            return next
+        }
+    })
+}
+
+export function setObjectTypesToAdd(
+    current: readonly ObjectType[],
+    saved: readonly ObjectType[],
+): TypesToAdd<LegendType> {
+    return objectTypesToAdd(current, numbered(current, saved, objectTypeKey))
+}
+
+export function setZoneTypesToAdd(
+    current: readonly ZoneType[],
+    saved: readonly ZoneType[],
+): TypesToAdd<CustomZoneType> {
+    return zoneTypesToAdd(current, numbered(current, saved, customZoneKey))
 }
 
 /** Two with the same name and color are one zone, whatever their footprints */

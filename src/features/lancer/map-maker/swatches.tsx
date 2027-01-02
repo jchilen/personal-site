@@ -137,7 +137,7 @@ export function TypeSwatch({
     className,
 }: {
     kind: GridKind
-    type: LegendType
+    type: Omit<LegendType, 'id'>
     className?: string
 }) {
     const shape = footprintShape(kind, typeFootprint(kind, type))

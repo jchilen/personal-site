@@ -200,7 +200,7 @@ test.describe('in the desktop layout', () => {
     })
 })
 
-test('loading types is one step, and undoing it takes the message away', async ({
+test('uploading types is one step, and undoing it takes the message away', async ({
     page,
     isMobile,
 }) => {
@@ -240,7 +240,7 @@ test('loading types is one step, and undoing it takes the message away', async (
     ] as const) {
         if (isMobile) await page.getByRole('tab', { name: tab }).click()
         const chooser = page.waitForEvent('filechooser')
-        await button(page, `Load ${kind}`).click()
+        await button(page, `Upload ${kind}`).click()
         await (
             await chooser
         ).setFiles({

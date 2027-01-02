@@ -10,9 +10,32 @@ export const STORAGE_REFUSED =
 export const cannotListText = "Your browser couldn't open your saved maps."
 
 /** `Your browser couldn't delete "Warehouse".` */
-export function refusedText(action: 'open' | 'delete', name: string): string {
+export function refusedText(
+    action: 'open' | 'rename' | 'delete',
+    name: string,
+): string {
     return `Your browser couldn't ${action} "${name}".`
 }
+
+/** The window with saved sets of either kind */
+export const SETS_TEXT = {
+    objectTypes: {
+        title: 'Saved object types',
+        field: 'Save current object types as',
+        one: 'type',
+        refused:
+            "Your browser couldn't save these object types. They're still in Objects, and nothing is lost.",
+        cannotList: "Your browser couldn't open your saved object types.",
+    },
+    customZones: {
+        title: 'Saved custom zones',
+        field: 'Save current custom zones as',
+        one: 'zone',
+        refused:
+            "Your browser couldn't save these custom zones. They're still in Zones, and nothing is lost.",
+        cannotList: "Your browser couldn't open your saved custom zones.",
+    },
+} as const
 
 /** Why a named map isn't saving itself, or null if it is or has no name yet */
 export function notSavingWarning(status: SavingStatus): string | null {

@@ -476,6 +476,11 @@ const CHAPTERS: Chapter[] = [
                     handle just the object types or custom zones. Uploading adds
                     them to what you already have.
                 </p>
+                <p>
+                    The bookmark buttons in Objects and Zones save sets of
+                    object types and custom zones in this browser.{' '}
+                    <Name>Add</Name> adds a saved set to the ones you have.
+                </p>
             </>
         ),
     },

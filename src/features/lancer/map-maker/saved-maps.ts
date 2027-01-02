@@ -68,23 +68,13 @@ export function savingStatus(
     return { kind: hasRoom(id, saved) ? 'saving' : 'full' }
 }
 
-/** "Warehouse 2", or a higher number if that's taken too. Cut to fit, so the number always does */
+/** A name with an ending, like "Warehouse 2". A long one is cut, so the ending always fits */
 export function withEnding(
     name: string,
-    endings: Iterable<string>,
+    ending: string,
     maxLength: number,
-    isTaken: (name: string) => boolean,
 ): string {
-    for (const ending of endings) {
-        const start = cleanName(name, maxLength - ending.length).trimEnd()
-        if (!isTaken(start + ending)) return start + ending
-    }
-    throw new Error('Every ending is taken')
-}
-
-function* copyEndings(): Generator<string> {
-    yield ' copy'
-    for (let number = 2; ; number++) yield ` copy ${number}`
+    return cleanName(name, maxLength - ending.length).trimEnd() + ending
 }
 
 /** "Warehouse copy", or "Warehouse copy 2" if there's one already */
@@ -92,12 +82,11 @@ export function copyName(
     name: string,
     saved: readonly { name: string }[],
 ): string {
-    return withEnding(
-        name,
-        copyEndings(),
-        MAX_MAP_NAME_LENGTH,
-        (next) => findNamed(saved, next) !== undefined,
-    )
+    for (let number = 1; ; number++) {
+        const ending = number === 1 ? ' copy' : ` copy ${number}`
+        const copy = withEnding(name, ending, MAX_MAP_NAME_LENGTH)
+        if (!findNamed(saved, copy)) return copy
+    }
 }
 
 /** The most recently saved first */
@@ -107,7 +96,7 @@ export function newestFirst<T extends { savedAt: number }>(
     return saved.toSorted((a, b) => b.savedAt - a.savedAt)
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null
 }
 

@@ -1,5 +1,6 @@
 import { mapFileName, typesFileName } from './file-name'
 import type { MapDoc } from './map-state'
+import type { TypesKind } from './map-text'
 import {
     MAX_FILE_BYTES,
     parseFile,
@@ -19,16 +20,13 @@ export function downloadFile(file: Blob, name: string): void {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-function downloadJson(content: object, name: string): void {
-    const file = new Blob([JSON.stringify(content)], {
-        type: 'application/json',
-    })
-    downloadFile(file, name)
+function downloadText(text: string, name: string): void {
+    downloadFile(new Blob([text], { type: 'application/json' }), name)
 }
 
 /** Downloads the map as a JSON file */
 export function downloadMap(doc: MapDoc): void {
-    downloadJson(toSaved(doc), mapFileName(doc))
+    downloadMapText(JSON.stringify(toSaved(doc)), doc)
 }
 
 /** Downloads a map that's already the text of a file */
@@ -36,20 +34,35 @@ export function downloadMapText(
     text: string,
     map: Pick<MapDoc, 'name' | 'grid'>,
 ): void {
-    downloadFile(
-        new Blob([text], { type: 'application/json' }),
-        mapFileName(map),
+    downloadText(text, mapFileName(map))
+}
+
+/** Only a map's object types or custom zones, as the text of a file */
+export function typesText(doc: MapDoc, kind: TypesKind): string {
+    return JSON.stringify(
+        kind === 'objectTypes'
+            ? toSavedObjectTypes(doc)
+            : toSavedCustomZones(doc),
     )
 }
 
-/** Downloads only the object types, to use with other maps */
-export function downloadObjectTypes(doc: MapDoc): void {
-    downloadJson(toSavedObjectTypes(doc), typesFileName(doc, 'object-types'))
-}
-
-/** Downloads only the custom zones, to use with other maps */
-export function downloadCustomZones(doc: MapDoc): void {
-    downloadJson(toSavedCustomZones(doc), typesFileName(doc, 'zones'))
+/** Downloads object types or custom zones, to use with other maps. `name` is what the file starts with */
+export function downloadTypesText({
+    kind,
+    name,
+    text,
+}: {
+    kind: TypesKind
+    name: string
+    text: string
+}): void {
+    downloadText(
+        text,
+        typesFileName(
+            { name },
+            kind === 'objectTypes' ? 'object-types' : 'zones',
+        ),
+    )
 }
 
 /** What's in a file, or why it can't be loaded. Its name and type prove nothing, so neither is checked */

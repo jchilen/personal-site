@@ -48,10 +48,10 @@ const mapWith = (changes: Record<string, unknown>): object => ({
     ...changes,
 })
 
-const saveButton = (page: Page, kind: Kind): Locator =>
-    page.getByRole('button', { name: `Save ${kind}` })
-const loadButton = (page: Page, kind: Kind): Locator =>
-    page.getByRole('button', { name: `Load ${kind}` })
+const downuploadButton = (page: Page, kind: Kind): Locator =>
+    page.getByRole('button', { name: `Download ${kind}` })
+const uploadButton = (page: Page, kind: Kind): Locator =>
+    page.getByRole('button', { name: `Upload ${kind}` })
 
 /** On a phone, the buttons are in the drawer, in a tab for each kind */
 async function openList(
@@ -93,7 +93,7 @@ async function save(
     kind: Kind,
 ): Promise<{ name: string; text: string }> {
     const download = page.waitForEvent('download')
-    await saveButton(page, kind).click()
+    await downuploadButton(page, kind).click()
     const file = await download
     return {
         name: file.suggestedFilename(),
@@ -102,7 +102,7 @@ async function save(
 }
 
 const load = (page: Page, kind: Kind, content: object | string) =>
-    pickFileWith(page, () => loadButton(page, kind).click(), content)
+    pickFileWith(page, () => uploadButton(page, kind).click(), content)
 
 async function expectRefused(page: Page, message: string): Promise<void> {
     const error = page.getByRole('alertdialog')
@@ -163,7 +163,7 @@ test('object types go from one map to another, and doubles are skipped', async (
     )
     await page.getByRole('button', { name: 'Dismiss' }).press('Enter')
     await expect(notice(page)).toHaveCount(0)
-    await expect(loadButton(page, 'object types')).toBeFocused()
+    await expect(uploadButton(page, 'object types')).toBeFocused()
 })
 
 test('a flipped type from an old file stamps the normal way', async ({
@@ -193,12 +193,12 @@ test('custom zones can be saved once there are some, and come from a map file to
 }) => {
     await openMap(page, mapWith({}))
     await openList(page, 'custom zones', isMobile)
-    const locked = saveButton(page, 'custom zones')
+    const locked = downuploadButton(page, 'custom zones')
     await expect(locked).toHaveAttribute('aria-disabled', 'true')
     if (!isMobile) {
         await locked.hover()
         await expect(page.getByRole('tooltip')).toHaveText(
-            'No custom zones to save',
+            'No custom zones to download',
         )
     }
 
@@ -269,7 +269,7 @@ test('a file for something else says what it is and where it goes', async ({
     await openList(page, 'object types', isMobile)
     await load(page, 'object types', VALID_ZONE_TYPES)
     await expectRefused(page, zones)
-    await expect(loadButton(page, 'object types')).toBeFocused()
+    await expect(uploadButton(page, 'object types')).toBeFocused()
     await openList(page, 'custom zones', isMobile)
     await load(page, 'custom zones', VALID_OBJECT_TYPES)
     await expectRefused(page, objects)
