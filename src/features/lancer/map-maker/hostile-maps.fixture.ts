@@ -453,7 +453,7 @@ export const HOSTILE_MAPS: readonly (readonly [string, string])[] = [
     // Names
     ['a 5,000-character name', withType({ name: 'a'.repeat(5000) })],
     ['a 31-character type name', withType({ name: 'a'.repeat(31) })],
-    ['a 41-character map name', saveWith({ name: 'a'.repeat(41) })],
+    ['a 61-character map name', saveWith({ name: 'a'.repeat(61) })],
     ['a 31-character zone name', withZoneType({ name: 'a'.repeat(31) })],
     ['a zone without a name', withZoneType({ name: ' ' })],
     ['a name that’s a number', withType({ name: 7 })],

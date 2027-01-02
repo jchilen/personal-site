@@ -30,3 +30,19 @@ export async function seedMap(page: Page, map: unknown): Promise<void> {
         localStorage.setItem('map-maker-map', saved)
     }, JSON.stringify(map))
 }
+
+/** A 6 × 5 hex map with one object on it and a name, in the format the page saves now */
+export const namedMap = (name: string): object => ({
+    version: 8,
+    name,
+    grid: { kind: 'hex', cols: 6, rows: 5 },
+    colors: { background: '#000000', grid: '#5b5f66' },
+    tiles: ['0,0', '1,0'].map((id) => [
+        id,
+        { color: '#eab308', height: 2, lastNumber: 2, object: 1 },
+    ]),
+    zones: [],
+    legend: [],
+    customZoneTypes: [],
+    zoneStampSizes: {},
+})

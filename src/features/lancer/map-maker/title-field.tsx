@@ -9,6 +9,9 @@ import { notALogin } from './not-a-login'
 import { useFieldDraft } from './use-field-draft'
 
 type TitleFieldProps = {
+    /** For screen readers */
+    label?: string
+    maxLength?: number
     /** Empty while it goes by its automatic name */
     name: string
     /** What it's called without a name. Left out if it has to have one */
@@ -26,6 +29,8 @@ type TitleFieldProps = {
  * so a long name would be cut off
  */
 export function TitleField({
+    label = 'Name',
+    maxLength = MAX_NAME_LENGTH,
     name,
     autoName,
     onRename,
@@ -47,7 +52,7 @@ export function TitleField({
     function save(): void {
         if (draft === null) return
         setDraft(null)
-        const typed = cleanName(draft, MAX_NAME_LENGTH).trim()
+        const typed = cleanName(draft, maxLength).trim()
         const next = typed === autoName ? '' : typed
         if (next === name || (next === '' && autoName === undefined)) return
         onRename(next, run)
@@ -58,10 +63,10 @@ export function TitleField({
         <div className="flex items-center">
             <textarea
                 ref={ref}
-                aria-label="Name"
+                aria-label={label}
                 value={draft ?? name}
                 placeholder={shown}
-                maxLength={MAX_NAME_LENGTH}
+                maxLength={maxLength}
                 rows={1}
                 {...notALogin}
                 onFocus={(event) => {

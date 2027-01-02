@@ -21,6 +21,8 @@ type PhoneDrawerProps = {
     barRef: RefObject<HTMLButtonElement | null>
     /** Uses up an Esc pressed on the map, if that has something of its own to cancel */
     onMapEscape: () => boolean
+    /** At the top, whichever tab is open */
+    mapName: ReactNode
     children: Record<DrawerTab, ReactNode>
 }
 
@@ -36,6 +38,7 @@ export function PhoneDrawer({
     tabRef,
     barRef,
     onMapEscape,
+    mapName,
     children,
 }: PhoneDrawerProps) {
     const contentRef = useRef<HTMLDivElement>(null)
@@ -114,6 +117,10 @@ export function PhoneDrawer({
                                 variant="ghost"
                                 onClick={onClose}
                             />
+                        </div>
+                        {/* Dragging here selects text instead of moving the drawer */}
+                        <div data-vaul-no-drag className="px-4 pb-1">
+                            {mapName}
                         </div>
                         <TabsList
                             variant="line"

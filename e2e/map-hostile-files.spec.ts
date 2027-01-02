@@ -190,8 +190,10 @@ test('names that look like code load as plain text, and export as text', async (
     const download = page.waitForEvent('download')
     await dialog.getByRole('button', { name: 'Export SVG' }).click()
     const file = await download
-    // What's between the tags and quotes is dropped
-    expect(file.suggestedFilename()).toBe('img-srcx-onerroralert1-hex-6x5.svg')
+    // Without the characters a file name can't have
+    expect(file.suggestedFilename()).toBe(
+        'img src=x onerror=alert(1)-hex-6x5.svg',
+    )
     const svg = await readFile(await file.path(), 'utf8')
     const inside = await page.evaluate((text) => {
         const parsed = new DOMParser().parseFromString(text, 'image/svg+xml')
@@ -347,7 +349,7 @@ test('invisible characters never get into a typed name', async ({
     })
     await page.getByRole('radio', { name: 'Size 1' }).click()
     await page
-        .getByRole('textbox', { name: 'Name' })
+        .getByRole('textbox', { name: 'Name', exact: true })
         .fill('Ha\u202eb\u200b 👩\u200d👧')
     await page.keyboard.press('Enter')
     await expect

@@ -138,7 +138,7 @@ for (const [kind, size, tile] of [
             `Export size: ${size.width} × ${size.height} px`,
         )
         const { name, bytes } = await download(page)
-        expect(name).toBe(`map-${kind}-6x5.png`)
+        expect(name).toBe(`Untitled map-${kind}-6x5.png`)
         expect(pngSize(bytes)).toEqual(size)
         const [x, y] = tile
         expect(
@@ -167,7 +167,7 @@ test('WebP comes out as WebP, at the same size', async ({ page, isMobile }) => {
     await openExport(page, isMobile)
     await format(page, 'WebP').click()
     const { name, bytes } = await download(page)
-    expect(name).toBe('map-square-6x5.webp')
+    expect(name).toBe('Untitled map-square-6x5.webp')
     expect(bytes.subarray(8, 12).toString()).toBe('WEBP')
     // Smaller files, at the cost of colors being a shade off
     const [color] = await pixels(page, bytes, 'image/webp', [[150, 150]])
@@ -203,7 +203,7 @@ test('an SVG has the layers that are on, and its own fonts', async ({
         await format(page, 'SVG').click()
         for (const name of changes) await layer(page, name).click()
         const { name, bytes } = await download(page)
-        expect(name).toBe('map-hex-6x5.svg')
+        expect(name).toBe('Untitled map-hex-6x5.svg')
         return bytes.toString()
     }
     const plain = await exportSvg([])
@@ -561,14 +561,16 @@ test('the name goes in every file name, and stays with the map', async ({
 }) => {
     await openMap(page, mapOf('hex'))
     await openExport(page, isMobile)
-    const name = dialog(page).getByRole('textbox', { name: 'Name' })
-    await expect(name).toHaveValue('')
-    await expect(name).toHaveAttribute('placeholder', 'map')
+    const name = dialog(page).getByRole('textbox', {
+        name: 'Name',
+        exact: true,
+    })
+    await expect(name).toHaveValue('Untitled map')
     await name.fill('Frontiers: Ep. 3')
-    expect((await download(page)).name).toBe('frontiers-ep-3-hex-6x5.png')
+    expect((await download(page)).name).toBe('Frontiers Ep. 3-hex-6x5.png')
 
     const file = await save(page, isMobile)
-    expect(file.suggestedFilename()).toBe('frontiers-ep-3-hex-6x5.json')
+    expect(file.suggestedFilename()).toBe('Frontiers Ep. 3-hex-6x5.json')
     const path = await file.path()
 
     await page.reload()
@@ -577,7 +579,7 @@ test('the name goes in every file name, and stays with the map', async ({
     await page.keyboard.press('Escape')
     await expect(dialog(page)).toHaveCount(0)
 
-    // A new map has none
+    // A new map is untitled
     await page
         .getByRole('button', {
             name: isMobile ? 'New map' : 'Maps',
@@ -592,7 +594,7 @@ test('the name goes in every file name, and stays with the map', async ({
         page.getByRole('application', { name: '25 × 25 square map' }),
     ).toBeVisible()
     await openExport(page, isMobile)
-    await expect(name).toHaveValue('')
+    await expect(name).toHaveValue('Untitled map')
     await page.keyboard.press('Escape')
     await expect(dialog(page)).toHaveCount(0)
 
@@ -635,7 +637,7 @@ for (const [kind, px, size, edge] of [
         )
         await format(page, 'PNG').click()
         const { name, bytes } = await download(page)
-        expect(name).toBe(`map-${kind}-50x50-${px}px.png`)
+        expect(name).toBe(`Untitled map-${kind}-50x50-${px}px.png`)
         expect(pngSize(bytes)).toEqual(size)
         const [x, y] = edge
         expect(await pixels(page, bytes, 'image/png', [[x, y]])).toEqual([
@@ -698,12 +700,16 @@ test('password managers leave the text fields alone', async ({
             await expect(field).toHaveAttribute(name, value)
     }
     await openExport(page, isMobile)
-    await expectIgnored(dialog(page).getByRole('textbox', { name: 'Name' }))
+    await expectIgnored(
+        dialog(page).getByRole('textbox', { name: 'Name', exact: true }),
+    )
     await page.keyboard.press('Escape')
     await expect(dialog(page)).toHaveCount(0)
     if (isMobile) return
     await page.getByRole('radio', { name: /Height 2|Size 1/ }).click()
-    await expectIgnored(page.getByRole('textbox', { name: 'Name' }))
+    await expectIgnored(
+        page.getByRole('textbox', { name: 'Name', exact: true }),
+    )
     await expectIgnored(page.getByRole('textbox', { name: 'Height' }))
     await page.getByRole('button', { name: BLUE }).click()
     await expectIgnored(page.getByRole('textbox', { name: 'Hex' }))
@@ -744,7 +750,7 @@ test('a slow export says so and locks the dialog, and closing drops it', async (
     await layer(page, 'Labels').click({ force: true })
     await expect(layer(page, 'Labels')).not.toBeChecked()
     await expect(
-        dialog(page).getByRole('textbox', { name: 'Name' }),
+        dialog(page).getByRole('textbox', { name: 'Name', exact: true }),
     ).not.toBeEditable()
 
     await dialog(page).getByRole('button', { name: 'Close' }).click()
@@ -793,7 +799,7 @@ test('when an image can’t be made, it says so and offers SVG', async ({
     await expect(exportButton(page)).toHaveText('Export SVG')
     await expect(exportButton(page)).toBeFocused()
     expect(downloads).toBe(0)
-    expect((await download(page)).name).toBe('map-hex-6x5.svg')
+    expect((await download(page)).name).toBe('Untitled map-hex-6x5.svg')
 })
 
 test('the dialog fits small screens and has no accessibility violations', async ({

@@ -132,7 +132,7 @@ test('object types go from one map to another, and doubles are skipped', async (
     )
     await openList(page, 'object types', isMobile)
     const { name, text } = await save(page, 'object types')
-    expect(name).toBe('frontiers-object-types.json')
+    expect(name).toBe('Frontiers-object-types.json')
     expect(JSON.parse(text)).toEqual({
         kind: 'object-types',
         version: 4,
@@ -214,7 +214,7 @@ test('custom zones can be saved once there are some, and come from a map file to
 
     await expect(locked).toHaveAttribute('aria-disabled', 'false')
     const { name, text } = await save(page, 'custom zones')
-    expect(name).toBe('frontiers-zones.json')
+    expect(name).toBe('Frontiers-zones.json')
     expect(JSON.parse(text)).toEqual(VALID_ZONE_TYPES)
 })
 

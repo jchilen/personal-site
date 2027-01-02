@@ -13,7 +13,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { DEFAULT_FILE_NAME } from './file-name'
 import { LOCK_REASONS } from './lock-reasons'
 import { canMakeWebp, largestTileSize } from './map-canvas'
 import { gridFor, MAX_MAP_NAME_LENGTH, type MapDoc } from './map-state'
@@ -73,6 +72,8 @@ export function ExportDialog({
 
 function ExportForm({ open, onClose, doc, onRename }: ExportFormProps) {
     const nameId = useId()
+    // What's typed so far. Like the one in the panel, it keeps its old name if it's left empty
+    const [draft, setDraft] = useState<string | null>(null)
     const [settings, setSettings] = useState(loadExportSettings)
     const { isBusy, hasFailed, clearFailure, start } = useImageExport({
         isOpen: open,
@@ -92,6 +93,14 @@ function ExportForm({ open, onClose, doc, onRename }: ExportFormProps) {
     const formatName = IMAGE_FORMAT_NAMES[format]
     const lockedReason = isBusy ? LOCK_REASONS.exporting : undefined
 
+    function saveName(): string {
+        const typed = cleanName(draft ?? '', MAX_MAP_NAME_LENGTH).trim()
+        setDraft(null)
+        if (typed === '' || typed === doc.name) return doc.name
+        onRename(typed)
+        return typed
+    }
+
     function change(changes: Partial<ExportSettings>): void {
         const next = { ...settings, ...changes }
         setSettings(next)
@@ -103,7 +112,11 @@ function ExportForm({ open, onClose, doc, onRename }: ExportFormProps) {
         <form
             onSubmit={(event) => {
                 event.preventDefault()
-                start(doc, { ...settings, format }, tileSize)
+                start(
+                    { ...doc, name: saveName() },
+                    { ...settings, format },
+                    tileSize,
+                )
             }}
             className="flex flex-col gap-5"
         >
@@ -113,16 +126,12 @@ function ExportForm({ open, onClose, doc, onRename }: ExportFormProps) {
                 </label>
                 <Input
                     id={nameId}
-                    value={doc.name}
-                    placeholder={DEFAULT_FILE_NAME}
+                    value={draft ?? doc.name}
                     maxLength={MAX_MAP_NAME_LENGTH}
                     {...notALogin}
                     readOnly={isBusy}
-                    onChange={(event) =>
-                        onRename(
-                            cleanName(event.target.value, MAX_MAP_NAME_LENGTH),
-                        )
-                    }
+                    onChange={(event) => setDraft(event.target.value)}
+                    onBlur={saveName}
                     className={cn(underlineInputClass, isBusy && lockedClass)}
                 />
             </div>

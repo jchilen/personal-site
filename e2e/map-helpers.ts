@@ -110,7 +110,7 @@ export async function savedMap(page: Page): Promise<Saved> {
 
 /** The panel's title when it's one that can be changed */
 export const nameField = (page: Page): Locator =>
-    page.getByRole('textbox', { name: 'Name' })
+    page.getByRole('textbox', { name: 'Name', exact: true })
 
 /** Checks that the title shows an automatic name, with nothing typed */
 export async function expectAutoName(page: Page, name: string): Promise<void> {
@@ -185,4 +185,32 @@ export async function expectNoAxeViolations(
         .disableRules(['color-contrast'])
         .analyze()
     expect(violations).toEqual([])
+}
+
+/** The open map's name. On a phone it's in the drawer */
+export const mapName = (page: Page): Locator =>
+    page.getByRole('textbox', { name: 'Map name' })
+
+export async function showMapName(
+    page: Page,
+    isMobile: boolean,
+): Promise<void> {
+    if (isMobile)
+        await page.getByRole('button', { name: /(Objects|Zones)$/ }).click()
+    await expect(mapName(page)).toBeVisible()
+}
+
+/** Gives the open map a name, and closes the drawer again */
+export async function renameMap(
+    page: Page,
+    isMobile: boolean,
+    name: string,
+): Promise<void> {
+    await showMapName(page, isMobile)
+    await mapName(page).fill(name)
+    await mapName(page).press('Enter')
+    if (!isMobile) return
+    const drawer = page.getByRole('dialog', { name: 'Brush and selection' })
+    await drawer.getByRole('button', { name: 'Close' }).click()
+    await expect(drawer).toHaveCount(0)
 }

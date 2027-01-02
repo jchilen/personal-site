@@ -139,12 +139,15 @@ export const MAX_CUSTOM_ZONE_TYPES = 24
 /** Zones on the map with a different type, name or color. All the built-in ones fit on top of the custom ones */
 export const MAX_PLACED_ZONES = 32
 
-/** The longest name a map can have, and the longest start of a file name */
-export const MAX_MAP_NAME_LENGTH = 40
+/** The longest name a map can have */
+export const MAX_MAP_NAME_LENGTH = 60
+
+/** What a map is called until it's given a name */
+export const UNTITLED = 'Untitled map'
 
 export type MapDoc = MapContent &
     MapTemplates & {
-        /** What its files are called. Empty until it's given one, and undo doesn't cover it */
+        /** Undo doesn't cover it */
         name: string
     }
 
@@ -173,7 +176,7 @@ export const DEFAULT_TEMPLATES: MapTemplates = {
     zoneStampSizes: {},
 }
 
-/** An empty map with no name, in the default colors. Without templates, it gets the default legend and no custom zones. */
+/** An empty, untitled map in the default colors. Without templates, it gets the default legend and no custom zones. */
 export function newMapDoc(
     grid: GridSize,
     {
@@ -183,7 +186,7 @@ export function newMapDoc(
     }: MapTemplates = DEFAULT_TEMPLATES,
 ): MapDoc {
     return {
-        name: '',
+        name: UNTITLED,
         grid,
         colors: DEFAULT_MAP_COLORS,
         tiles: new Map(),

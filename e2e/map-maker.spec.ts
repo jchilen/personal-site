@@ -130,7 +130,7 @@ test('Save first downloads the map, which loads back in', async ({ page }) => {
     const download = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Save first' }).click()
     const file = await download
-    expect(file.suggestedFilename()).toBe('map-hex-6x5.json')
+    expect(file.suggestedFilename()).toBe('Untitled map-hex-6x5.json')
     await createMap(page, 'Square')
     await expect(
         page.getByRole('application', { name: '25 × 25 square map' }),

@@ -175,7 +175,7 @@ describe('loading a map', () => {
 })
 
 describe('naming a map', () => {
-    test('it stays through undo, and a new map has none', () => {
+    test('it stays through undo, and a new map is untitled', () => {
         const undone = after(
             start(),
             paint(RED, '0,0'),
@@ -185,7 +185,9 @@ describe('naming a map', () => {
         expect(docOf(undone).name).toBe('Ep. 3')
         expect(docOf(undone).tiles.size).toBe(0)
         const grid = docOf(undone).grid
-        expect(docOf(after(undone, { type: 'newMap', grid })).name).toBe('')
+        expect(docOf(after(undone, { type: 'newMap', grid })).name).toBe(
+            'Untitled map',
+        )
     })
 })
 

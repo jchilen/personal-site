@@ -279,7 +279,7 @@ describe('parseMap', () => {
             expect(restored?.legend).toEqual([
                 { ...type, height: 'infinite', lastNumber: 1 },
             ])
-            expect(restored?.name).toBe('')
+            expect(restored?.name).toBe('Untitled map')
         })
 
         test('a piece saved as "Size 2" gets that footprint instead of the name', () => {
@@ -384,7 +384,7 @@ describe('parseMap', () => {
     })
 
     test.each([
-        [2, ''],
+        [2, 'Untitled map'],
         [4, FULL.name],
     ])(
         'version %i keeps everything, with solid objects and faint zones',
@@ -415,6 +415,11 @@ describe('parseMap', () => {
             expect(FULL.zones.has(FIRE_KEY)).toBe(true)
         },
     )
+
+    test('a map without a name is untitled', () => {
+        const text = JSON.stringify({ ...toSaved(FULL), name: ' ' })
+        expect(parseMap(text).doc?.name).toBe('Untitled map')
+    })
 
     test('a file from before maps had colors gets the usual ones', () => {
         const { colors, ...rest } = toSaved(FULL)

@@ -284,7 +284,9 @@ test('a map can be made, painted, resized and exported with only the keyboard', 
     await expectSays(page, 'Placed Size 1')
     await tabTo(page, button(page, 'Add custom zone'))
     await keyboard.press('Enter')
-    await expect(page.getByRole('textbox', { name: 'Name' })).toBeFocused()
+    await expect(
+        page.getByRole('textbox', { name: 'Name', exact: true }),
+    ).toBeFocused()
     await keyboard.type('Fire')
     await tabTo(page, map)
     await keyboard.press('Enter')
@@ -319,13 +321,15 @@ test('a map can be made, painted, resized and exported with only the keyboard', 
     await tabTo(page, button(page, 'Export'))
     await keyboard.press('Enter')
     const labels = dialog.getByRole('switch', { name: 'Labels' })
-    await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused()
+    await expect(
+        dialog.getByRole('textbox', { name: 'Name', exact: true }),
+    ).toBeFocused()
     await tabTo(page, labels)
     await keyboard.press('Space')
     await expect(labels).toBeChecked()
     await tabTo(page, dialog.getByRole('button', { name: /^Export/ }))
     const file = page.waitForEvent('download')
     await keyboard.press('Enter')
-    expect((await file).suggestedFilename()).toBe('map-hex-25x25.png')
+    expect((await file).suggestedFilename()).toBe('Untitled map-hex-25x25.png')
     await expect(button(page, 'Export')).toBeFocused()
 })

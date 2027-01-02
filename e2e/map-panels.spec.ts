@@ -6,6 +6,7 @@ import {
     expectNoAxeViolations,
     expectSays,
     expectTiles,
+    mapName,
     nameField,
     openMap,
     placedNote,
@@ -605,7 +606,9 @@ test.describe('in the desktop layout', () => {
             )
             await expect(footprint(page, '1 square')).toBeChecked()
             await expect(nameField(page)).toHaveCount(0)
-            await expect(button(page, /^Rename /)).toHaveCount(0)
+            await expect(button(page, /^Rename (?!Untitled map)/)).toHaveCount(
+                0,
+            )
             await expect(button(page, 'Delete type')).toHaveCount(0)
         })
     })
@@ -854,7 +857,8 @@ test.describe('in the desktop layout', () => {
     })
 
     test.describe('the name in the title', () => {
-        const pencil = (page: Page): Locator => button(page, /^Rename /)
+        const pencil = (page: Page): Locator =>
+            button(page, /^Rename (?!Untitled map)/)
 
         test('Enter and clicking away save it, and Esc puts it back', async ({
             page,
@@ -1091,6 +1095,8 @@ test.describe('in the desktop layout', () => {
     }) => {
         await openMap(page, MAP)
         const stops = [
+            mapName(page),
+            button(page, 'Rename Untitled map'),
             button(page, 'Reset object types'),
             button(page, 'Save object types'),
             button(page, 'Load object types'),

@@ -74,7 +74,7 @@ test.describe('in the desktop layout', () => {
     // The panel's part with its title, and not the pictures of footprints under it
     const title = (page: Page): Locator =>
         page
-            .getByRole('textbox', { name: 'Name' })
+            .getByRole('textbox', { name: 'Name', exact: true })
             .or(page.getByRole('heading', { level: 3 }))
             .locator('xpath=ancestor::div[contains(@class,"gap-3")][1]')
 

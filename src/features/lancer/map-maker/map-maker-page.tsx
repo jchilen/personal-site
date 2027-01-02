@@ -33,6 +33,7 @@ import {
     SettingsDialog,
 } from './map-dialogs'
 import { MapHelp } from './map-help'
+import { MapName } from './map-name'
 import {
     downloadCustomZones,
     downloadMap,
@@ -189,6 +190,10 @@ export function MapMakerPage() {
         dispatch({ type: 'loadMap', doc: next })
         editor.pickBrush(null)
         finishAtMap()
+    }
+
+    function renameMap(name: string): void {
+        dispatch({ type: 'renameMap', name })
     }
 
     function continueAfterDiscard(): void {
@@ -460,6 +465,7 @@ export function MapMakerPage() {
                     <LegendZonesPanel
                         doc={doc}
                         legendRef={legendRef}
+                        onRename={renameMap}
                         {...picker}
                     />
                 )}
@@ -547,6 +553,13 @@ export function MapMakerPage() {
                     tabRef={drawerTabRef}
                     barRef={brushBarRef}
                     onMapEscape={editor.cancel}
+                    mapName={
+                        <MapName
+                            phoneLayout
+                            name={doc.name}
+                            onRename={renameMap}
+                        />
+                    }
                 >
                     {{
                         legend: (
@@ -610,7 +623,7 @@ export function MapMakerPage() {
                     {...dialogProps}
                     open={dialog === 'export'}
                     doc={doc}
-                    onRename={(name) => dispatch({ type: 'renameMap', name })}
+                    onRename={renameMap}
                 />
             )}
             {doc && shapeType && (

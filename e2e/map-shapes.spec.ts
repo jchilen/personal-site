@@ -290,9 +290,9 @@ test('an object on the map can become a type, ready to stamp', async ({
     }
     await addButton(page).click()
     await expectSays(page, 'Added Custom 1')
-    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(
-        'Custom 1',
-    )
+    await expect(
+        page.getByRole('textbox', { name: 'Name', exact: true }),
+    ).toHaveValue('Custom 1')
     await expect(footprint(page, 'Edit custom shape')).toBeChecked()
     await expect
         .poll(async () => (await savedMap(page)).legend.at(-1))
@@ -459,7 +459,7 @@ test('R and Shift + R turn it while stamping or drawing', async ({
     await tool(page, 'Erase').click()
     await page.keyboard.press('r')
     await tool(page, 'Stamp').click()
-    await page.getByRole('textbox', { name: 'Name' }).press('r')
+    await page.getByRole('textbox', { name: 'Name', exact: true }).press('r')
     await expect(page.getByText('60°', { exact: true })).toBeVisible()
 })
 

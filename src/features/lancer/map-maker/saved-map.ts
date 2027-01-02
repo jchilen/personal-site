@@ -19,6 +19,7 @@ import {
     MAX_LEGEND_TYPES,
     MAX_MAP_NAME_LENGTH,
     MAX_PLACED_ZONES,
+    UNTITLED,
     type Border,
     type CustomShape,
     type CustomZoneType,
@@ -647,7 +648,7 @@ function readMap(save: Fields, savedVersion: number): MapDoc {
         gridFor(grid).cells.map((cell) => [cellId(cell), cellId(cell)]),
     )
     return {
-        name: readName(field(save, 'name'), MAX_MAP_NAME_LENGTH),
+        name: readName(field(save, 'name'), MAX_MAP_NAME_LENGTH) || UNTITLED,
         grid,
         colors: readMapColors(field(save, 'colors')),
         tiles: readTiles(
