@@ -24,9 +24,9 @@ import { BrushPicker, type TypesNotice } from './brush-picker'
 import { PEEK, TALL, type DrawerTab } from './drawer'
 import { ExportDialog } from './export-dialog'
 import { objectTypesToAdd, zoneTypesToAdd } from './legend'
+import { LeaveDialog } from './leave-dialog'
 import { LOCK_REASONS } from './lock-reasons'
 import {
-    DiscardDialog,
     LoadErrorDialog,
     NewMapDialog,
     ResetLegendDialog,
@@ -69,6 +69,7 @@ import { notSavingWarning, refusedText } from './saved-text'
 import { SavedMapsDialog } from './saved-maps-dialog'
 import { isUntitled, type SavedMapEntry } from './saved-maps'
 import { readMapText } from './saved-maps-storage'
+import type { SaveResult } from './saved-maps-store'
 import { SelectedDetails, SelectedPanel } from './selected-panel'
 import { ShapeDialog } from './shape-dialog'
 import { EraserSizes, ToolButtons } from './toolbar-parts'
@@ -100,7 +101,7 @@ type LoadedMap = { doc: MapDoc; id?: string }
 type OpenDialog =
     | 'newMap'
     | 'saved'
-    | 'discard'
+    | 'leave'
     | 'loadError'
     | 'settings'
     | 'resetLegend'
@@ -132,8 +133,12 @@ export function MapMakerPage() {
     const [dialog, setDialog] = useState<OpenDialog | null>(null)
     // Kept once it's been opened, so it can fade out
     const [resizeWasOpened, setResizeWasOpened] = useState(false)
-    // A loaded map waiting for the discard warning. Without one, the warning leads to a new map
-    const [loadedMap, setLoadedMap] = useState<LoadedMap | null>(null)
+    // Why the open map isn't saved, while asking what to do about that, and the map to go to after.
+    // Without one, it's on to making a new one. Kept while the question fades out
+    const [leaving, setLeaving] = useState<{
+        reason: SaveResult
+        next: LoadedMap | null
+    } | null>(null)
 
     // The type whose footprint is being drawn. Kept while the dialog fades out
     const [shapeType, setShapeType] = useState<LegendType | null>(null)
@@ -201,13 +206,26 @@ export function MapMakerPage() {
     async function leaveMap(next: LoadedMap | null): Promise<void> {
         const isBlank = doc && isUntitled(doc.name) && !hasContent(doc)
         if (doc && !isBlank) {
-            const { kind } = await saved.saveNow(openId, doc)
-            if (kind !== 'saving') {
-                setLoadedMap(next)
-                return openDialog('discard')
+            const reason = await saved.saveNow(openId, doc)
+            if (reason.kind !== 'saving') {
+                setLeaving({ reason, next })
+                return openDialog('leave')
             }
         }
         goTo(next)
+    }
+
+    async function saveAndLeave(
+        current: MapDoc,
+        name: string,
+        next: LoadedMap | null,
+    ): Promise<SaveResult> {
+        const result = await saved.saveNow(openId, { ...current, name })
+        if (result.kind === 'saving') {
+            renameMap(name)
+            goTo(next)
+        }
+        return result
     }
 
     function goTo(next: LoadedMap | null): void {
@@ -722,15 +740,17 @@ export function MapMakerPage() {
                 onOpen={(entry) => void openSaved(entry)}
             />
             <MapHelp {...dialogProps} open={dialog === 'help'} />
-            <DiscardDialog
-                {...dialogProps}
-                open={dialog === 'discard'}
-                onSaveFirst={() => {
-                    if (doc) downloadMap(doc)
-                    goTo(loadedMap)
-                }}
-                onDiscard={() => goTo(loadedMap)}
-            />
+            {doc && leaving && (
+                <LeaveDialog
+                    {...dialogProps}
+                    open={dialog === 'leave'}
+                    openMap={{ id: openId, name: doc.name }}
+                    maps={maps ?? []}
+                    reason={leaving.reason}
+                    onDiscard={() => goTo(leaving.next)}
+                    onSave={(name) => saveAndLeave(doc, name, leaving.next)}
+                />
+            )}
             <ResetLegendDialog
                 {...dialogProps}
                 open={dialog === 'resetLegend'}

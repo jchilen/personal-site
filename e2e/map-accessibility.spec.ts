@@ -97,7 +97,7 @@ const STATES: State[] = [
         },
     },
     {
-        name: 'the discard warning',
+        name: 'the question before leaving an untitled map',
         open: async (page) => {
             await pickMapAction(page, 'New map')
             await expect(page.getByRole('alertdialog')).toBeVisible()

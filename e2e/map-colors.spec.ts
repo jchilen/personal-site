@@ -248,12 +248,12 @@ test('colors come back from a file, and an older file gets the usual ones', asyn
             mimeType: 'application/json',
             buffer: Buffer.from(text),
         })
-        await page.getByRole('button', { name: /^Discard/ }).click()
+        // Both maps have names of their own, so they're saved and it doesn't ask
         await expect(area).toBeFocused()
     }
     const { colors, ...older } = JSON.parse(bytes.toString())
     expect(colors).toEqual(PAPER)
-    await load(JSON.stringify({ ...older, version: 5 }))
+    await load(JSON.stringify({ ...older, name: 'Older', version: 5 }))
     await expectColors(page, DEFAULTS)
     await expect(page.getByTestId('map-background')).toHaveAttribute(
         'fill',

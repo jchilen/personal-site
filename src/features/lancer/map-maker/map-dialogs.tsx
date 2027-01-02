@@ -10,7 +10,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
 import {
     Dialog,
     DialogContent,
@@ -49,50 +48,6 @@ export function NewMapDialog({
                 <NewMapForm onCreate={onCreate} />
             </DialogContent>
         </Dialog>
-    )
-}
-
-/** Asks before replacing a map that has anything on it */
-export function DiscardDialog({
-    open,
-    onClose,
-    onCloseAutoFocus,
-    onSaveFirst,
-    onDiscard,
-}: MapDialogProps & { onSaveFirst: () => void; onDiscard: () => void }) {
-    return (
-        <AlertDialog open={open} onOpenChange={onClose}>
-            <AlertDialogContent
-                onCloseAutoFocus={onCloseAutoFocus}
-                className={reducedMotionClass}
-            >
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Discard current map?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        This can't be undone.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    {/* Plain buttons: AlertDialogAction would close the dialog itself, right after
-                        these had opened the next one */}
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={onSaveFirst}
-                    >
-                        Save first
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="destructive"
-                        onClick={onDiscard}
-                    >
-                        Discard
-                    </Button>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
     )
 }
 

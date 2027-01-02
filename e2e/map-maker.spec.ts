@@ -100,9 +100,9 @@ test('warns before replacing a painted map', async ({ page }) => {
 
     await pickMapAction(page, 'New map')
     const warning = page.getByRole('alertdialog', {
-        name: 'Discard current map?',
+        name: '"Untitled map" isn\'t saved.',
     })
-    await warning.getByRole('button', { name: 'Cancel' }).click()
+    await warning.getByRole('button', { name: 'Stay' }).click()
     await expect(warning).toBeHidden()
     await expect(map).toBeVisible()
 
@@ -123,14 +123,15 @@ test('warns before replacing a painted map', async ({ page }) => {
     ).toBeVisible()
 })
 
-test('Save first downloads the map, which loads back in', async ({ page }) => {
+test('a downloaded map uploads again', async ({ page }) => {
     await seedMap(page, PAINTED_MAP)
     await page.goto(PAGE)
-    await pickMapAction(page, 'New map')
     const download = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Save first' }).click()
+    await pickMapAction(page, 'Download')
     const file = await download
     expect(file.suggestedFilename()).toBe('Untitled map-hex-6x5.json')
+    await pickMapAction(page, 'New map')
+    await page.getByRole('button', { name: 'Discard' }).click()
     await createMap(page, 'Square')
     await expect(
         page.getByRole('application', { name: '25 × 25 square map' }),
@@ -145,7 +146,7 @@ test('Save first downloads the map, which loads back in', async ({ page }) => {
     ).toBeVisible()
 })
 
-test('loads a saved map from the empty page', async ({ page }) => {
+test('uploads a map from the empty page', async ({ page }) => {
     await page.goto(PAGE)
     const picker = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: 'Upload a map' }).click()
@@ -155,14 +156,14 @@ test('loads a saved map from the empty page', async ({ page }) => {
     ).toBeVisible()
 })
 
-test('warns before loading over a painted map', async ({ page }) => {
+test('warns before uploading over a painted map', async ({ page }) => {
     await seedMap(page, PAINTED_MAP)
     await page.goto(PAGE)
     const picker = page.waitForEvent('filechooser')
     await pickMapAction(page, 'Upload')
     await (await picker).setFiles('e2e/fixtures/square-map.json')
     await page
-        .getByRole('alertdialog', { name: 'Discard current map?' })
+        .getByRole('alertdialog', { name: '"Untitled map" isn\'t saved.' })
         .getByRole('button', { name: 'Discard' })
         .click()
     await expect(

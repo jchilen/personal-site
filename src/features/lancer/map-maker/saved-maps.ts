@@ -50,6 +50,11 @@ export type SavingStatus =
     /** There's no room for one more */
     | { kind: 'full' }
 
+/** Whether a map can be saved: it already is, or there aren't 50 others */
+export function hasRoom(id: string, saved: readonly SavedMapEntry[]): boolean {
+    return saved.length < MAX_SAVED || saved.some((entry) => entry.id === id)
+}
+
 export function savingStatus(
     { id, name }: { id: string; name: string },
     saved: readonly SavedMapEntry[],
@@ -60,10 +65,7 @@ export function savingStatus(
         name,
     )
     if (other) return { kind: 'taken', name: other.name }
-    const isInList = saved.some((entry) => entry.id === id)
-    return !isInList && saved.length >= MAX_SAVED
-        ? { kind: 'full' }
-        : { kind: 'saving' }
+    return { kind: hasRoom(id, saved) ? 'saving' : 'full' }
 }
 
 /** "Warehouse 2", or a higher number if that's taken too. Cut to fit, so the number always does */

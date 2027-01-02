@@ -99,6 +99,8 @@ export class SavedMaps {
         try {
             const { status, isChanged } = await saveMap(id, doc)
             if (isChanged) await this.#changed()
+            // Something another tab saved that this one hasn't heard about
+            else if (status.kind !== 'saving') await this.#refresh()
             if (status.kind === 'saving') this.#failed(false)
             // It can save once there's room, or its name is free
             else if (this.#open === open) this.#isWaiting = true

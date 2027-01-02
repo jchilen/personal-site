@@ -587,7 +587,6 @@ test('the name goes in every file name, and stays with the map', async ({
         })
         .click()
     if (!isMobile) await page.getByRole('menuitem', { name: 'New map' }).click()
-    await page.getByRole('button', { name: 'Discard' }).click()
     await page.getByRole('radio', { name: 'Square' }).click()
     await page.getByRole('button', { name: 'Create map' }).click()
     await expect(

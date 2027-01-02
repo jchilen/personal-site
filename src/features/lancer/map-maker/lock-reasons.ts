@@ -52,6 +52,8 @@ export const LOCK_REASONS = {
     sameAtEveryAngle: 'This shape looks the same at every angle',
     objectTooLong: 'This object is too long to be an object type',
     exporting: 'Exporting…',
+    noName: 'Give it a name first',
+    nameTaken: 'Another saved map has this name',
     savedMapsFull: `You have ${MAX_SAVED} saved maps. Delete one to make room.`,
 } as const
 

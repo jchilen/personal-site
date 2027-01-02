@@ -38,6 +38,33 @@ export function notSavingLine(status: SaveResult): string | null {
     }
 }
 
+/** What the question says when the open map would be lost */
+export function leaveText(
+    name: string,
+    reason: SaveResult,
+    hasRoom: boolean,
+): { title: string; text: string } {
+    const title =
+        reason.kind === 'untitled'
+            ? `"${name}" isn't saved.`
+            : "This map isn't saving."
+    if (!hasRoom) return { title, text: LOCK_REASONS.savedMapsFull }
+    switch (reason.kind) {
+        case 'taken':
+            return {
+                title,
+                text: `Another saved map is named "${reason.name}". Give it a unique name to keep it.`,
+            }
+        case 'failed':
+            return {
+                title,
+                text: "Your browser couldn't store it. Download it to keep a copy.",
+            }
+        default:
+            return { title, text: 'Give it a name to keep it in Saved maps.' }
+    }
+}
+
 /** "saved today at 6:12 PM", "saved yesterday", or "saved Dec 3", with the year if it's another one */
 export function savedWhen(
     savedAt: number,
